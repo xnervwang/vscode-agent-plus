@@ -249,4 +249,32 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([list.store().record('claude-code', 'slow').temp.closedAt, notice()], [now0 + MIN + 5000, 1], 'once the process ends, this window, which closed the tab, tells the user');
     list.dispose();
   }
+
+  /* ── A list that fails to come in time at the refresh that sees the tab close: the notice still comes here ── */
+  {
+    const t = setup();
+    const claude = source('claude-code', [conv('late', { title: 'Late list', createdAt: now0, lastUserAt: now0 })]);
+    let failing = false;
+    const listed = claude.listSessions;
+    claude.listSessions = async (a) => (failing ? { sessions: null } : listed(a));
+    t.entries.push({ id: 'claude-code', source: claude });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    list.addTemporary('claude-code', 'late', { by: 'source' });
+    t.control.setTabs([{ label: 'late', input: { source: 'claude-code', sid: 'late' } }], 0);
+    await list.refresh({ relist: true });
+    failing = true;
+    t.control.setTabs([], 0);
+    clock = now0 + 10e3;
+    await list.refresh({ relist: true });
+    failing = false;
+    clock = now0 + 20e3;
+    await list.refresh({ relist: true });
+    clock = now0 + 30e3;
+    await list.refresh({ relist: true });
+    const said = t.control.state.said.filter((x) => /Temporary conversation "Late list" was closed/.test(x.message)).length;
+    eq([list.store().record('claude-code', 'late').temp.closedAt > 0, said], [true, 1],
+      "a source whose list did not come in time when the tab closed: once it does, this window, which showed it, tells the user");
+    list.dispose();
+  }
 };

@@ -534,9 +534,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const startedAt = now();
   const tempListeners = new Set();
   const tempSig = new Map();
-  /* Temporary conversations this window closed whose process, or a turn, still had them at that refresh: the closing
-     notice waits for them, so a process that exits a few seconds after its tab still gets the notice here. */
-  const tempLeftHere = new Set();
+  /* Temporary conversations this window has shown since it last saw them closed: the window whose tab closed one tells
+     the user, however many refreshes later its process ends or its source's list is complete again. */
+  const tempSeenHere = new Set();
   let tempTimer = null, tempDeleting = null;
   const graceMs = () => Math.max(1, Math.min(1440, Math.round(+settings().tempMinutes) || 10)) * 60e3;
   const canTemp = (sourceId) => { const e = entryOf(sourceId); return !!e && sources.supports(e.source, 'temporary'); };
@@ -614,7 +614,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (closed || (host.trusted && !host.trusted())) return;
     const ms = graceMs();
     for (const r of rows.values()) {
-      if (!r.temp) continue;
+      if (!r.temp) { tempSeenHere.delete(r.key); continue; }
+      if (r.here) tempSeenHere.add(r.key);
+      else if (r.elsewhere.some((x) => x.kind === 'vscode')) tempSeenHere.delete(r.key);
       const st = lists.get(r.sourceId);
       if (!st || !st.complete) continue;
       const pair = [[r.sourceId, r.sessionId]];
@@ -625,19 +627,18 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         schedule(0);
         continue;
       }
-      if (r.here || r.elsewhere.some((x) => x.kind === 'vscode')) tempLeftHere.delete(r.key);
-      else if (was.here.has(r.key)) tempLeftHere.add(r.key);
       if (openNow(r)) {
         if (r.temp.closedAt) { setTemp(pair, Object.assign({}, r.temp, { closedAt: 0, deleteAt: 0 })); r.temp = Object.assign({}, r.temp, { closedAt: 0, deleteAt: 0 }); }
         continue;
       }
-      const closedHere = tempLeftHere.delete(r.key);
+      const closedHere = tempSeenHere.delete(r.key) || was.here.has(r.key);
       if (r.temp.closedAt) continue;
       if (!closedHere && now() - startedAt < TEMP_SETTLE_MS) continue;
       const at = now();
       r.temp = Object.assign({}, r.temp, { closedAt: at, deleteAt: at + ms });
       setTemp(pair, r.temp);
-      say(`session list: temporary conversation "${r.title || r.sessionId}" closed; deleted at ${stampOf(at + ms)} unless kept`);
+      say(`session list: temporary conversation "${r.title || r.sessionId}" closed; deleted at ${stampOf(at + ms)} unless kept; `
+        + (closedHere ? 'this window showed it, so it tells the user' : 'this window did not show it, so it tells nobody'));
       if (closedHere) tellTempClosed(r, ms);
     }
     for (const [sourceId, sessionId, t] of store.temps()) {
