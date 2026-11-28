@@ -225,4 +225,28 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(list.isTemporary('codex', 'later2'), true, 'stays temporary once listed');
     list.dispose();
   }
+
+  /* ── A process that outlives its tab: the window that closed the tab still tells the user once the process ends ── */
+  {
+    const t = setup();
+    const claude = source('claude-code', [conv('slow', { title: 'Slow to exit', createdAt: now0, lastUserAt: now0 })]);
+    const tabOf = (sid) => ({ label: sid, input: { source: 'claude-code', sid } });
+    t.entries.push({ id: 'claude-code', source: claude });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    list.addTemporary('claude-code', 'slow', { by: 'source' });
+    t.control.setTabs([tabOf('slow')], 0);
+    await list.refresh({ relist: true });
+    claude.sessions = [conv('slow', { title: 'Slow to exit', createdAt: now0, lastUserAt: now0, elsewhere: [{ kind: 'other', label: 'claude', detail: ['pid 41'], running: true }] })];
+    t.control.setTabs([], 0);
+    clock = now0 + MIN;
+    await list.refresh({ relist: true });
+    const notice = () => t.control.state.said.filter((x) => /Temporary conversation "Slow to exit" was closed/.test(x.message)).length;
+    eq([list.store().record('claude-code', 'slow').temp.closedAt, notice()], [0, 0], 'with its process still running after the tab closed, it is not closed yet');
+    claude.sessions = [conv('slow', { title: 'Slow to exit', createdAt: now0, lastUserAt: now0 })];
+    clock = now0 + MIN + 5000;
+    await list.refresh({ relist: true });
+    eq([list.store().record('claude-code', 'slow').temp.closedAt, notice()], [now0 + MIN + 5000, 1], 'once the process ends, this window, which closed the tab, tells the user');
+    list.dispose();
+  }
 };

@@ -534,6 +534,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const startedAt = now();
   const tempListeners = new Set();
   const tempSig = new Map();
+  /* Temporary conversations this window closed whose process, or a turn, still had them at that refresh: the closing
+     notice waits for them, so a process that exits a few seconds after its tab still gets the notice here. */
+  const tempLeftHere = new Set();
   let tempTimer = null, tempDeleting = null;
   const graceMs = () => Math.max(1, Math.min(1440, Math.round(+settings().tempMinutes) || 10)) * 60e3;
   const canTemp = (sourceId) => { const e = entryOf(sourceId); return !!e && sources.supports(e.source, 'temporary'); };
@@ -622,12 +625,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         schedule(0);
         continue;
       }
+      if (r.here || r.elsewhere.some((x) => x.kind === 'vscode')) tempLeftHere.delete(r.key);
+      else if (was.here.has(r.key)) tempLeftHere.add(r.key);
       if (openNow(r)) {
         if (r.temp.closedAt) { setTemp(pair, Object.assign({}, r.temp, { closedAt: 0, deleteAt: 0 })); r.temp = Object.assign({}, r.temp, { closedAt: 0, deleteAt: 0 }); }
         continue;
       }
+      const closedHere = tempLeftHere.delete(r.key);
       if (r.temp.closedAt) continue;
-      const closedHere = was.here.has(r.key);
       if (!closedHere && now() - startedAt < TEMP_SETTLE_MS) continue;
       const at = now();
       r.temp = Object.assign({}, r.temp, { closedAt: at, deleteAt: at + ms });
