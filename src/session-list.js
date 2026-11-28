@@ -575,11 +575,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (host.trusted && !host.trusted()) return { ok: false, reason: 'this window is in Restricted Mode' };
     if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return { ok: false, reason: 'that is not a conversation id' };
     if (!canTemp(sourceId)) return { ok: false, reason: 'that agent has no temporary conversations' };
-    if (isTemporary(sourceId, sessionId)) return { ok: true, reason: '' };
+    if (isTemporary(sourceId, sessionId)) { if (by !== 'supervisor') tempSeenHere.add(keyOf(sourceId, sessionId)); return { ok: true, reason: '' }; }
     const r = rows.get(keyOf(sourceId, sessionId));
     if (r && tooOldToAdd(r, now())) return { ok: false, reason: 'only a new conversation can be made temporary this way' };
     setTemp([[sourceId, sessionId]], { by: by === 'supervisor' ? 'supervisor' : 'source', addedAt: now() });
     if (by !== 'supervisor') tempSeenHere.add(keyOf(sourceId, sessionId));
+    say(`session list: ${sourceId} ${sessionId} registered as temporary by its ${by === 'supervisor' ? 'supervisor' : 'source'}`
+      + (by === 'supervisor' ? '' : '; this window tells the user when it is closed'));
     schedule(0);
     return { ok: true, reason: '' };
   }
@@ -587,6 +589,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const r = rows.get(key);
     if (!r || !r.temp) return;
     setTemp([[r.sourceId, r.sessionId]], null);
+    tempSeenHere.delete(key);
     say(`session list: "${r.title || r.sessionId}" is kept as an ordinary conversation`);
     schedule(0);
   }
@@ -617,14 +620,18 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const ms = graceMs();
     for (const [sourceId, sessionId] of store.temps()) { const k = keyOf(sourceId, sessionId); if (look.here.has(k)) tempSeenHere.add(k); }
     for (const r of rows.values()) {
-      if (!r.temp) { tempSeenHere.delete(r.key); continue; }
+      if (!r.temp) continue;
       if (r.here) tempSeenHere.add(r.key);
-      else if (r.elsewhere.some((x) => x.kind === 'vscode')) tempSeenHere.delete(r.key);
+      else if (tempSeenHere.has(r.key) && r.elsewhere.some((x) => x.kind === 'vscode')) {
+        tempSeenHere.delete(r.key);
+        say(`session list: temporary conversation "${r.title || r.sessionId}" is open in ${r.elsewhere.filter((x) => x.kind === 'vscode').map((x) => x.label || 'another window').join(', ')}; that window tells the user when it closes`);
+      }
       const st = lists.get(r.sourceId);
       if (!st || !st.complete) continue;
       const pair = [[r.sourceId, r.sessionId]];
       if ((r.temp.by === 'source' || r.temp.by === 'supervisor') && tooOldToAdd(r, r.temp.addedAt)) {
         setTemp(pair, null);
+        tempSeenHere.delete(r.key);
         r.temp = null;
         say(`session list: "${r.title || r.sessionId}" is not temporary: it is older than a conversation added as temporary can be`);
         schedule(0);
@@ -634,20 +641,22 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         if (r.temp.closedAt) { setTemp(pair, Object.assign({}, r.temp, { closedAt: 0, deleteAt: 0 })); r.temp = Object.assign({}, r.temp, { closedAt: 0, deleteAt: 0 }); }
         continue;
       }
-      const closedHere = tempSeenHere.delete(r.key) || was.here.has(r.key);
+      const seen = tempSeenHere.delete(r.key), before = was.here.has(r.key);
+      const closedHere = seen || before;
       if (r.temp.closedAt) continue;
       if (!closedHere && now() - startedAt < TEMP_SETTLE_MS) continue;
       const at = now();
       r.temp = Object.assign({}, r.temp, { closedAt: at, deleteAt: at + ms });
       setTemp(pair, r.temp);
       say(`session list: temporary conversation "${r.title || r.sessionId}" closed; deleted at ${stampOf(at + ms)} unless kept; `
-        + (closedHere ? 'this window showed it, so it tells the user' : 'this window did not show it, so it tells nobody'));
+        + (closedHere ? 'this window showed it, so it tells the user' : 'this window did not show it, so it tells nobody')
+        + ` (shown here: ${seen ? 'yes' : 'no'}; open here at the last look: ${before ? 'yes' : 'no'}; held elsewhere by: ${r.elsewhere.map((x) => x.kind).join(', ') || 'nothing'})`);
       if (closedHere) tellTempClosed(r, ms);
     }
     for (const [sourceId, sessionId, t] of store.temps()) {
       const st = lists.get(sourceId);
       if (!st || !st.complete || rows.has(keyOf(sourceId, sessionId))) continue;
-      if (now() - Math.max(t.addedAt, t.closedAt) > TEMP_GONE_MS) setTemp([[sourceId, sessionId]], null);
+      if (now() - Math.max(t.addedAt, t.closedAt) > TEMP_GONE_MS) { setTemp([[sourceId, sessionId]], null); tempSeenHere.delete(keyOf(sourceId, sessionId)); }
     }
     armTempTimer();
   }
@@ -682,7 +691,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         if (!mine.length || !sources.supports(e.source, 'temporary')) continue;
         for (const res of await runAction(e, 'delete', mine.map((r) => r.sessionId), { temporary: true })) {
           const r = rows.get(keyOf(e.id, res.sessionId)) || {};
-          if (res.outcome === 'done') { store.setTemp([[e.id, res.sessionId]], null); if (r.temp) r.temp = null; deleted.push(r.title || res.sessionId); }
+          if (res.outcome === 'done') { store.setTemp([[e.id, res.sessionId]], null); tempSeenHere.delete(keyOf(e.id, res.sessionId)); if (r.temp) r.temp = null; deleted.push(r.title || res.sessionId); }
           else left.push(`"${r.title || res.sessionId}" (${res.reason || res.outcome})`);
         }
       }
