@@ -534,8 +534,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const startedAt = now();
   const tempListeners = new Set();
   const tempSig = new Map();
-  /* Temporary conversations this window has shown since it last saw them closed: the window whose tab closed one tells
-     the user, however many refreshes later its process ends or its source's list is complete again. */
+  /* Temporary conversations this window has shown, or registered, since it last saw them closed: the window whose tab
+     closed one tells the user, however many refreshes later its process ends, its source's list is complete again or
+     its source lists it at all. */
   const tempSeenHere = new Set();
   let tempTimer = null, tempDeleting = null;
   const graceMs = () => Math.max(1, Math.min(1440, Math.round(+settings().tempMinutes) || 10)) * 60e3;
@@ -578,6 +579,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const r = rows.get(keyOf(sourceId, sessionId));
     if (r && tooOldToAdd(r, now())) return { ok: false, reason: 'only a new conversation can be made temporary this way' };
     setTemp([[sourceId, sessionId]], { by: by === 'supervisor' ? 'supervisor' : 'source', addedAt: now() });
+    if (by !== 'supervisor') tempSeenHere.add(keyOf(sourceId, sessionId));
     schedule(0);
     return { ok: true, reason: '' };
   }
@@ -613,6 +615,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function checkTemps(was) {
     if (closed || (host.trusted && !host.trusted())) return;
     const ms = graceMs();
+    for (const [sourceId, sessionId] of store.temps()) { const k = keyOf(sourceId, sessionId); if (look.here.has(k)) tempSeenHere.add(k); }
     for (const r of rows.values()) {
       if (!r.temp) { tempSeenHere.delete(r.key); continue; }
       if (r.here) tempSeenHere.add(r.key);
@@ -754,7 +757,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const made = res.find((x) => x.outcome === 'done');
     if (!made) { warn(`No new conversation: ${(res[0] && res[0].reason) || 'the agent did not start one'}`); return 'failed'; }
     if (temporary) {
-      if (made.sessionId) setTemp([[sourceId, made.sessionId]], { by: 'user', addedAt: now() });
+      if (made.sessionId) { setTemp([[sourceId, made.sessionId]], { by: 'user', addedAt: now() }); tempSeenHere.add(keyOf(sourceId, made.sessionId)); }
       schedule();
       return 'done';
     }
@@ -843,6 +846,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     } catch (_) { pick = undefined; }
     if (pick !== 'Make Temporary') return 'cancelled';
     setTemp(go.map((r) => [r.sourceId, r.sessionId]), { by: 'convert', addedAt: now() });
+    for (const r of go) tempSeenHere.add(r.key);
     schedule(0);
     return 'done';
   }

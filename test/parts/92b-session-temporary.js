@@ -277,4 +277,27 @@ module.exports = async ({ eq, tmp, root }) => {
       "a source whose list did not come in time when the tab closed: once it does, this window, which showed it, tells the user");
     list.dispose();
   }
+
+  /* ── A new conversation its source lists only a refresh after its tab has closed ── */
+  {
+    const t = setup();
+    const claude = source('claude-code', []);
+    t.entries.push({ id: 'claude-code', source: claude });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    eq(list.addTemporary('claude-code', 'unlisted', { by: 'source' }).ok, true, 'the source registers a conversation its list does not have yet');
+    t.control.setTabs([{ label: 'unlisted', input: { source: 'claude-code', sid: 'unlisted' } }], 0);
+    clock = now0 + 3000;
+    await list.refresh({ relist: true });
+    t.control.setTabs([], 0);
+    clock = now0 + 5000;
+    await list.refresh({ relist: true });
+    claude.sessions = [conv('unlisted', { title: 'Listed late', createdAt: now0, lastUserAt: now0 })];
+    clock = now0 + 8000;
+    await list.refresh({ relist: true });
+    const said = t.control.state.said.filter((x) => /Temporary conversation "Listed late" was closed/.test(x.message)).length;
+    eq([list.store().record('claude-code', 'unlisted').temp.closedAt, said], [now0 + 8000, 1],
+      'once its source lists it, closed, the window that registered it tells the user');
+    list.dispose();
+  }
 };
