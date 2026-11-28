@@ -95,7 +95,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const shared = tmp('shared');
     const folder = tmp('ws');
     const t1 = setup({ shared, folder });
-    const c1 = source('codex', [conv('t2', { title: 'Left behind', lastUserAt: now0 })]);
+    const c1 = source('codex', [conv('t2', { title: 'Left behind', createdAt: now0, lastUserAt: now0 })]);
     t1.entries.push({ id: 'codex', source: c1 });
     const one = L.createSessionList(t1.host, { now });
     await one.refresh();
@@ -112,7 +112,7 @@ module.exports = async ({ eq, tmp, root }) => {
     clock = due + 30 * MIN;
     const t2 = setup({ shared, folder });
     clock = due + 30 * MIN;
-    const c2 = source('codex', [conv('t2', { title: 'Left behind', lastUserAt: now0 })]);
+    const c2 = source('codex', [conv('t2', { title: 'Left behind', createdAt: now0, lastUserAt: now0 })]);
     t2.entries.push({ id: 'codex', source: c2 });
     const two = L.createSessionList(t2.host, { now });
     await two.refresh();
@@ -125,7 +125,8 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── Keep, Delete Now, a refused delete, and one shown again ── */
   {
     const t = setup();
-    const codex = source('codex', [conv('a', { title: 'Kept one', lastUserAt: now0 }), conv('b', { title: 'Gone now', lastUserAt: now0 }), conv('c', { title: 'Back again', lastUserAt: now0 })]);
+    const fresh = { createdAt: now0, lastUserAt: now0 };
+    const codex = source('codex', [conv('a', { title: 'Kept one', ...fresh }), conv('b', { title: 'Gone now', ...fresh }), conv('c', { title: 'Back again', ...fresh })]);
     t.entries.push({ id: 'codex', source: codex });
     const list = L.createSessionList(t.host, { now });
     await list.refresh();
@@ -197,6 +198,31 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.refresh();
     eq([list.isTemporary('codex', 'mine'), list.store().record('codex', 'mine').temp.by, allRows(list).includes('mine')], [true, 'convert', false],
       'it is temporary and leaves the list');
+    list.dispose();
+  }
+
+  /* ── A source that leaves lastUserAt out, and one the list has not shown yet ── */
+  {
+    const t = setup();
+    const codex = source('codex', [conv('aged', { title: 'Archived long ago', lastUserAt: 0, createdAt: now0 - 25 * DAY }), conv('bare', { title: 'No times', createdAt: 0, lastUserAt: 0 })]);
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    eq([list.addTemporary('codex', 'aged', { by: 'supervisor' }).ok, list.isTemporary('codex', 'aged')], [false, false],
+      'without lastUserAt, a conversation started over two minutes ago is refused');
+    eq([list.addTemporary('codex', 'bare', { by: 'source' }).ok, list.isTemporary('codex', 'bare')], [false, false],
+      'and one the list gives neither time for does not count as new');
+    eq(list.addTemporary('codex', 'later', { by: 'source' }), { ok: true, reason: '' }, 'one the list has not shown yet is taken');
+    codex.sessions.push(conv('later', { title: 'Old after all', createdAt: now0 - 3 * DAY, lastUserAt: 0 }));
+    await list.refresh({ relist: true });
+    eq([list.isTemporary('codex', 'later'), list.store().record('codex', 'later').temp], [false, null],
+      'and once it is listed and turns out older than that, its record goes before it can be closed and deleted');
+    await list.refresh();
+    eq(allRows(list).includes('later'), true, 'and it shows in the list again');
+    eq(list.addTemporary('codex', 'later2', { by: 'source' }).ok, true, 'a new one the list has not shown yet');
+    codex.sessions.push(conv('later2', { title: 'New indeed', createdAt: now0, lastUserAt: now0 }));
+    await list.refresh({ relist: true });
+    eq(list.isTemporary('codex', 'later2'), true, 'stays temporary once listed');
     list.dispose();
   }
 };

@@ -69,7 +69,7 @@ const ELSEWHERE_KINDS = ['vscode', 'terminal', 'desktop', 'exec', 'other'];
 /* After the list starts, how long a temporary conversation that looks closed waits before its grace period starts:
    restored tabs can take that long to tell which conversation they show. One already past due is deleted at once. */
 const TEMP_SETTLE_MS = 60000;
-/* addTemporary() takes a conversation the user wrote to no longer ago than this. */
+/* addTemporary() takes only a conversation started, and last written to by the user, no longer ago than this. */
 const TEMP_NEW_MS = 120000;
 /* A temporary record whose conversation its source no longer lists is dropped after this long. */
 const TEMP_GONE_MS = 3600e3;
@@ -561,15 +561,19 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
   }
   const setTemp = (pairs, value) => { store.setTemp(pairs, value); store.flush(); tellTemp(); };
-  /* For a conversation the source started as temporary itself. Only a new one: one the user wrote to before
-     TEMP_NEW_MS ago, as the list has it, is refused. */
+  /* Whether a listed conversation is too old for addTemporary() at `at`: started, or last written to by the user,
+     before TEMP_NEW_MS ago. A source may leave lastUserAt out, so a row with neither time does not count as new. */
+  const tooOldToAdd = (r, at) => (!(r.createdAt > 0) && !(r.lastUserAt > 0))
+    || (r.createdAt > 0 && r.createdAt < at - TEMP_NEW_MS) || (r.lastUserAt > 0 && r.lastUserAt < at - TEMP_NEW_MS);
+  /* For a conversation the source started as temporary itself. Only a new one: one the list shows as too old is
+     refused; one the list has not shown yet is taken, and checked once it is listed (checkTemps). */
   function addTemporary(sourceId, sessionId, { by = 'source' } = {}) {
     if (host.trusted && !host.trusted()) return { ok: false, reason: 'this window is in Restricted Mode' };
     if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return { ok: false, reason: 'that is not a conversation id' };
     if (!canTemp(sourceId)) return { ok: false, reason: 'that agent has no temporary conversations' };
     if (isTemporary(sourceId, sessionId)) return { ok: true, reason: '' };
     const r = rows.get(keyOf(sourceId, sessionId));
-    if (r && r.lastUserAt > 0 && r.lastUserAt < now() - TEMP_NEW_MS) return { ok: false, reason: 'only a new conversation can be made temporary this way' };
+    if (r && tooOldToAdd(r, now())) return { ok: false, reason: 'only a new conversation can be made temporary this way' };
     setTemp([[sourceId, sessionId]], { by: by === 'supervisor' ? 'supervisor' : 'source', addedAt: now() });
     schedule(0);
     return { ok: true, reason: '' };
@@ -599,8 +603,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /*
    * After each build: a temporary row shown again has its grace period cleared; one closed gets its closing time and
    * due time written to the store at once, and the window that closed it tells the user. `was` is the look before this
-   * refresh. Records whose conversation the source no longer lists, when its list is complete, are dropped after
-   * TEMP_GONE_MS.
+   * refresh. A record a source or a supervisor added before the list showed its conversation is dropped if the
+   * conversation turns out too old for addTemporary(). Records whose conversation the source no longer lists, when
+   * its list is complete, are dropped after TEMP_GONE_MS.
    */
   function checkTemps(was) {
     if (closed || (host.trusted && !host.trusted())) return;
@@ -610,6 +615,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const st = lists.get(r.sourceId);
       if (!st || !st.complete) continue;
       const pair = [[r.sourceId, r.sessionId]];
+      if ((r.temp.by === 'source' || r.temp.by === 'supervisor') && tooOldToAdd(r, r.temp.addedAt)) {
+        setTemp(pair, null);
+        r.temp = null;
+        say(`session list: "${r.title || r.sessionId}" is not temporary: it is older than a conversation added as temporary can be`);
+        schedule(0);
+        continue;
+      }
       if (openNow(r)) {
         if (r.temp.closedAt) { setTemp(pair, Object.assign({}, r.temp, { closedAt: 0, deleteAt: 0 })); r.temp = Object.assign({}, r.temp, { closedAt: 0, deleteAt: 0 }); }
         continue;
