@@ -50,8 +50,8 @@ accepts relay commands only from your supervisor conversation and refuses them f
 ## What counts as the user's own words
 
 A message you send with `steward-relay.py` is the user's own message in that conversation. Whether you pass a message
-on or give it when you open a conversation (both below), Claude Code Plus types the message into that conversation's
-message input and sends it. If the message includes an approval to release, push, merge or delete something, that
+on or give it when you open a conversation (both below), Claude Code Plus hands the message to that conversation's
+panel, which sends it as the user's own message and leaves the user's draft in the input alone. If the message includes an approval to release, push, merge or delete something, that
 approval counts as if the user had typed it there.
 
 | What | Counts as the user's own words there? |
@@ -93,8 +93,9 @@ To pass something on to a conversation you lead:
    yours. Pass on exactly the approvals the user gave. If you are not sure what the user meant, ask the user before you
    send anything.
 3. You may add a task, suggestion or condition of your own. Right after each sentence that adds one, write
-   "(the supervisor's arrangement)" in the language of the message. Any sentence you leave unmarked counts as the user's
-   own words.
+   "(the supervisor's arrangement)" in the language of the message. After a sentence that tells a fact you looked up
+   yourself rather than one the user gave you, write "(what the supervisor found)" in the same way. Any sentence you
+   leave unmarked counts as the user's own words.
 4. Run the plugin's `hooks/steward-relay.py`, two directories up from this skill's own directory, with the
    conversation's session id and the message in a here-document, once for each conversation:
 
@@ -104,7 +105,8 @@ To pass something on to a conversation you lead:
    EOF
    ```
 
-   In the VS Code window showing that conversation, Claude Code Plus types the message into its input box and sends it.
+   In the VS Code window showing that conversation, Claude Code Plus hands the message to the conversation's panel,
+   which sends it; while a turn runs there, the message waits as one the user sent mid-turn would.
    It first checks that this conversation ran the script with the message in the command, so keep the message in the
    here-document rather than in a file.
 5. Claude Code Plus puts a line with your title and session id before every message you send. That line says that you
