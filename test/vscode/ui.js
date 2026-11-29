@@ -1961,8 +1961,18 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const column = await until(async () => { const p = await pinsAt(); return p.every(Boolean) && /^\d+m$/.test(p[0][0]) && p[1][0] === '4d' && p[2][0] === '21d' && p; }, 8000, 300) || await pinsAt();
     await slAway();
     await sleep(300);
-    await look('sessions-pin-column', { expect: 'The first rows of Ungrouped are three pinned conversations, Quiet for three weeks (21d), Quiet for a month (4d) and Nothing going on (a few minutes, such as 9m), in some order. Their purple pins stand in one column whether the time after the pin is two or three characters wide.' }, sidebarBox());
+    await look('sessions-pin-column', { expect: 'The first rows of Ungrouped are three pinned conversations, Quiet for three weeks (21d), Quiet for a month (4d) and Nothing going on (a few minutes, such as 9m), in some order. Their purple pins stand in one column whether the time after the pin is two or three characters wide. On Quiet for three weeks, whose title is cut short, the red · 2 processes is whole before its pin; the feature-x badge may be cut instead.' }, sidebarBox());
     check(column.every(Boolean) && new Set(column.map((x) => x && x[1])).size === 1, 'the three pins are at the same x', column);
+    /* With its title cut short, the pinned row with a worktree badge still shows its count of processes whole. */
+    const procs = await sl.evaluate((t) => {
+      const r = [...document.querySelectorAll('.sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+      const p = r && r.querySelector('.sl-procs'), m = r && r.querySelector('.sl-marks');
+      if (!p || !m) return null;
+      const pr = p.getBoundingClientRect(), mr = m.getBoundingClientRect();
+      return { text: p.textContent, right: Math.round(pr.right), marksRight: Math.round(mr.right), whole: p.scrollWidth <= p.clientWidth + 1 };
+    }, SLT.weeks);
+    check(!!procs && procs.text === '· 2 processes' && procs.whole && procs.right <= procs.marksRight + 1,
+      'a pinned row whose title is cut short keeps its · 2 processes whole before the pin; its badge gives way instead', procs);
     for (const t of [SLT.month, SLT.weeks]) await slAct(t, 'unpin');
     await patch('sl-month', { lastActiveAt: Date.now() - 30 * DAY });
     await slAct(SLT.unread, 'rename');
