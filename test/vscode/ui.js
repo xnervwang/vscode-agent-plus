@@ -410,7 +410,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       .filter((t) => /Agent Plus|Conversation/i.test(t)));
     check(!editorActions.length, 'and no button of its own at the top right of the editor', editorActions);
     /* toasts: keep the notice on screen, as the next picture is of it. */
-    await look('alone-window', { toasts: true, expect: 'The whole window with only Agent Plus installed. The activity bar on the left has VS Code\'s own icons only, without the robot icon of Agent Plus - Conversations or the list icon of Agent Plus. The bottom panel has no Conversations or Answer tab, and neither the status bar nor the top right of the editor shows anything of Agent Plus. A notification may show at the bottom right.' });
+    await look('alone-window', { toasts: true, expect: 'The whole window with only Agent Plus installed. The activity bar on the left has VS Code\'s own icons only, without the icon of Agent Plus - Conversations (a box over two boxes) or the list icon of Agent Plus. The bottom panel has no Conversations or Answer tab, and neither the status bar nor the top right of the editor shows anything of Agent Plus. A notification may show at the bottom right.' });
     check(!!await toastWith(ALONE, 5000), 'the notice is still on screen after the whole-window picture', await toasts());
     await look('alone-notice', { toasts: true, expect: 'A notification at the bottom right saying that Agent Plus is used by Claude Code Plus and Codex Plus, which install it themselves, and does nothing on its own, with the buttons Install Claude Code Plus and Install Codex Plus. No Agent Plus icon in the activity bar on the left, and no Conversations, bell or token mode entry in the status bar.' },
       toastLoc(ALONE));
@@ -1962,7 +1962,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }), 6000, 200)) || '';
     check(/^Agent Plus - Conversations/.test(said), 'and the hover of its activity bar entry says Agent Plus - Conversations', said);
     const barBox = await page.locator('#workbench\\.parts\\.activitybar').boundingBox().catch(() => null);
-    await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left with the pointer on its robot entry, and to the right of that entry a hover saying Agent Plus - Conversations (a number of conversations needing you may follow it), over the side bar.' },
+    await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left with the pointer on the entry of Agent Plus - Conversations (a box over two boxes), and to the right of that entry a hover saying Agent Plus - Conversations (a number of conversations needing you may follow it), over the side bar.' },
       barBox ? { x: barBox.x, y: barBox.y, width: barBox.width + 360, height: barBox.height } : null);
     await page.mouse.move(5, 5);
     await look('sessions-title-dark', { expect: 'The top line of the side bar in a dark theme: the title Agent Plus - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it, then the search, filter and more buttons at the right.' },
@@ -2878,8 +2878,15 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       const on = await pixelOf(half, 3, 3);
       return { off, on, hover, contrast: off && on ? contrast(off, on) : 0 };
     };
+    /* The button's hover box would cover the chip All that the pictures compare its colour with. The page puts the box
+       away when its window loses focus, which leaves the pointer, and so the button's colour, where they are. */
+    const tipAway = async () => {
+      await sl.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await until(() => sl.evaluate(() => document.querySelector('.sl-hover').classList.contains('sl-hidden')), 3000, 100);
+    };
     let h = await hovered();
     check(h.contrast >= 1.25, 'dark: New in tab plainly changes colour under the pointer', h);
+    await tipAway();
     await look('sessions-new-hover-dark', { pointer: true, expect: 'The New bar in a dark theme with the pointer on New in tab: its blue is plainly darker than the button blue VS Code draws elsewhere, such as the chosen chip All under it; the white text on it is still easy to read.' },
       sl.locator('.sl-top'));
     /* The theme's button colour and button hover colour both set to one purple, not the default blue, so that the
@@ -2889,12 +2896,14 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await sleep(1000);
     h = await hovered();
     check(h.contrast >= 1.25, 'and also in a theme whose button hover colour is the button colour itself', Object.assign({ hoverBackground: hex }, h));
+    await tipAway();
     await look('sessions-new-hover-same', { pointer: true, expect: 'The New bar in a dark theme with purple buttons that keep the same purple under the pointer. The chosen chip All, under the bar, is that purple; New in tab, with the pointer on it, is plainly a darker purple, its text white and readable.' },
       sl.locator('.sl-top'));
     await setting('workbench.colorCustomizations', null);
     await slTheme(THEMES.light);
     h = await hovered();
     check(h.contrast >= 1.25, 'light: New in tab plainly changes colour under the pointer', h);
+    await tipAway();
     await look('sessions-new-hover-light', { pointer: true, expect: 'The same in a light theme: New in tab, under the pointer, is a darker blue than the chip All below it, and its white text is still readable.' },
       sl.locator('.sl-top'));
     await slTheme(THEMES.dark);
