@@ -385,7 +385,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const editorActions = await page.evaluate(() => [...document.querySelectorAll('.editor-actions .action-label')].map((a) => a.getAttribute('aria-label') || '')
       .filter((t) => /Agent Plus|Conversation/i.test(t)));
     check(!editorActions.length, 'and no button of its own at the top right of the editor', editorActions);
-    await look('alone-window', { expect: 'The whole window with only Agent Plus installed. The activity bar on the left has VS Code\'s own icons only, without the robot icon of Agent Plus - Conversations or the list icon of Agent Plus. The bottom panel has no Conversations or Answer tab, and neither the status bar nor the top right of the editor shows anything of Agent Plus. A notification may show at the bottom right.' });
+    /* toasts: the notice stays on screen for the next picture, which is of the notice itself. */
+    await look('alone-window', { toasts: true, expect: 'The whole window with only Agent Plus installed. The activity bar on the left has VS Code\'s own icons only, without the robot icon of Agent Plus - Conversations or the list icon of Agent Plus. The bottom panel has no Conversations or Answer tab, and neither the status bar nor the top right of the editor shows anything of Agent Plus. A notification may show at the bottom right.' });
+    check(!!await toastWith(ALONE, 5000), 'the notice is still on screen after the picture of the whole window', await toasts());
     await look('alone-notice', { toasts: true, expect: 'A notification at the bottom right saying that Agent Plus is used by Claude Code Plus and Codex Plus, which install it themselves, and does nothing on its own, with the buttons Install Claude Code Plus and Install Codex Plus. No Agent Plus icon in the activity bar on the left, and no Conversations, bell or token mode entry in the status bar.' },
       toastLoc(ALONE));
   });
