@@ -43,11 +43,12 @@ module.exports = {
   answerOpen: '去对话',
   answerSuggested: (from) => `${from ? `主管「${from}」` : '主管'}建议的回答。`,
   answerSend: '发送',
-  answerNotRunning: '没在运行。去那个对话里回答。',
+  answerNotRunning: '没在运行。点发送会先打开那个对话，再发出回答。',
   answerGone: '这一行已经不问这个了。去那个对话看它现在要什么。',
   answerRestricted: '受限模式：这个窗口不发送回答。信任这个工作区之后才能发。',
   answerState: (kind, time, reason) => ({
     waiting: '正在发送……',
+    opening: '正在打开那个对话，能接消息后就发出……',
     submitted: `${time} 已发出。`,
     drafted: `${time} 已放进那个对话的输入框，还没发出。到那边按回车发送。`,
     notReceived: reason === 'nobody'

@@ -456,9 +456,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   const shownTimer = setInterval(() => publishShown(true), SHOWN_EVERY_MS);
   if (shownTimer.unref) shownTimer.unref();
-  /* project key -> Set of row keys, for the windows other than this one. */
+  /* project key -> Set of row keys, for the windows other than this one; `labels` maps each project key to its name. */
   function shownElsewhere() {
     const out = new Map();
+    out.labels = new Map();
     const dir = path.dirname(shownFile());
     let names = [];
     try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return out; }
@@ -470,6 +471,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (!d || d.format !== 1 || typeof d.project !== 'string' || !Array.isArray(d.keys) || !(now() - d.at < SHOWN_STALE_MS)) continue;
       try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; }
       if (!out.has(d.project)) out.set(d.project, new Set());
+      if (typeof d.label === 'string' && d.label) out.labels.set(d.project, d.label.slice(0, 120));
       for (const k of d.keys) if (Array.isArray(k) && k.length === 2) out.get(d.project).add(keyOf(k[0], k[1]));
     }
     return out;
@@ -732,35 +734,43 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const tell = (text) => { try { noticeTime.info(vscode, text); } catch (_) { /* nothing to show it in */ } };
   const warn = (text) => { try { noticeTime.warning(vscode, text); } catch (_) { /* nothing to show it in */ } };
 
-  async function openRow(key, where) {
+  async function openRow(key, where) { return (await opening(key, where, false)).outcome; }
+
+  /* openRow's work, as { outcome, reason }. With `quiet`, as when an answer opens the conversation, nothing is shown to
+     the user, and a conversation another VS Code window shows is left there rather than brought forward. */
+  async function opening(key, where, quiet) {
     const r = rows.get(key);
-    if (!r) return 'gone';
+    if (!r) return { outcome: 'gone', reason: 'the session list of this window does not list it' };
     /* A conversation opened from the list counts as seen, even one marked unread while it was already in front. */
     if (heldUnread.delete(key)) { if (frontKey === key) frontSince = now(); schedule(); }
     const e = entryOf(r.sourceId);
-    if (!e) return 'gone';
-    if (r.here) { await sources.call(e.source, 'reveal', [r.sessionId, { title: r.title, cwd: r.cwd }], false); return 'here'; }
+    if (!e) return { outcome: 'gone', reason: 'its agent is not registered in this window' };
+    if (r.here) { await sources.call(e.source, 'reveal', [r.sessionId, { title: r.title, cwd: r.cwd }], false); return { outcome: 'here', reason: '' }; }
     /* A conversation shown in another window is brought forward in that window. If that window does not answer, it is
        not opened here as well, since two windows would then write the same conversation. */
     const vs = r.elsewhere.find((x) => x.kind === 'vscode');
     if (vs) {
+      if (quiet) return { outcome: 'elsewhere', reason: `it is open in ${vs.label}` };
       const got = host.open ? await host.open({ sourceId: r.sourceId, sessionId: r.sessionId, title: r.title, cwd: r.cwd }) : 'nowhere';
-      if (got && got !== 'nowhere') return 'sent';
+      if (got && got !== 'nowhere') return { outcome: 'sent', reason: '' };
       tell(`"${r.title || r.sessionId}" is open in ${vs.label}, which did not answer. Close it there, or reload that window, to open it here.`);
-      return 'elsewhere';
+      return { outcome: 'elsewhere', reason: `it is open in ${vs.label}, which did not answer` };
     }
     const out = r.elsewhere.find((x) => x.kind !== 'vscode');
     if (out) {
-      tell(`"${r.title || r.sessionId}" is open in ${out.label}. Close it there first, so that two programs do not write the same conversation.`);
-      return 'elsewhere';
+      if (!quiet) tell(`"${r.title || r.sessionId}" is open in ${out.label}. Close it there first, so that two programs do not write the same conversation.`);
+      return { outcome: 'elsewhere', reason: `it is open in ${out.label}; close it there first, so that two programs do not write the same conversation` };
     }
     const caps = capsOf(e.source);
     const closedWhere = (closedList().find((c) => c.k === key) || {}).where;
     const at = caps.open.includes(where) ? where : caps.open.includes(closedWhere) ? closedWhere : caps.open[0];
-    if (!at) { warn(`${sources.labelOf(e.source)} cannot open conversations from this list.`); return 'nowhere'; }
+    if (!at) {
+      if (!quiet) warn(`${sources.labelOf(e.source)} cannot open conversations from this list.`);
+      return { outcome: 'nowhere', reason: `${sources.labelOf(e.source)} cannot open conversations from the session list` };
+    }
     const [res] = await runAction(e, 'open', [r.sessionId], { where: at });
-    if (res.outcome !== 'done') warn(`"${r.title || r.sessionId}" could not be opened: ${res.reason || res.outcome}`);
-    return res.outcome;
+    if (res.outcome !== 'done' && !quiet) warn(`"${r.title || r.sessionId}" could not be opened: ${res.reason || res.outcome}`);
+    return { outcome: res.outcome, reason: res.outcome === 'done' ? '' : String(res.reason || res.outcome) };
   }
 
   /* With `temporary`, a source that cannot tell the new id yet answers '' and registers the conversation itself once
@@ -1212,6 +1222,19 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     quiet: () => quietList,
     /* Whether the list has a row for that conversation, hidden or not. */
     has: (sourceId, sessionId) => rows.has(keyOf(sourceId, sessionId)),
+    /* For an answer to a conversation that is not running: whether this window is the one to open it, its list having
+       a row for it that no other VS Code window shows; and opening it, as a click on its row would, without a notice. */
+    opensHere: (sourceId, sessionId) => {
+      const r = rows.get(keyOf(sourceId, sessionId));
+      return !!r && !r.elsewhere.some((x) => x.kind === 'vscode');
+    },
+    openFor: (sourceId, sessionId) => opening(keyOf(sourceId, sessionId), undefined, true),
+    /* The names of the projects whose list in another open window has a row for that conversation. */
+    listedElsewhere: (sourceId, sessionId) => {
+      if (host.trusted && !host.trusted()) return [];
+      const k = keyOf(sourceId, sessionId), others = shownElsewhere();
+      return [...others].filter(([, keys]) => keys.has(k)).map(([pk]) => others.labels.get(pk) || pk);
+    },
     manages: () => !closed && (host.trusted ? host.trusted() : true),
     deletionDue: dueOf,
     onDidChangeDeletionDue(fn) { dueListeners.add(fn); return { dispose: () => dueListeners.delete(fn) }; },

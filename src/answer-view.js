@@ -24,6 +24,9 @@
  *
  * A supervisor can suggest an answer (suggest()): it becomes the question's draft unless the reader has typed or cleared
  * one, and the reader may change it and send it as their own.
+ *
+ * A question whose conversation is not running can be answered too: the host opens the conversation first (state
+ * 'opening', which counts as on its way), and sends the answer once the conversation can take it.
  */
 const crypto = require('crypto');
 const { textFor } = require('./conversations-text');
@@ -112,7 +115,7 @@ class AnswerView {
     if (m.type === 'draft' && typeof m.text === 'string') {
       this.drafts.set(m.key, m.text);
       this.trim();
-    } else if (m.type === 'send' && typeof m.text === 'string' && m.text.trim() && this.current.running && !this.restricted
+    } else if (m.type === 'send' && typeof m.text === 'string' && m.text.trim() && !this.current.gone && !this.restricted
       && !this.sending(m.key)) {
       this.drafts.set(m.key, m.text);
       this.sent.set(m.key, m.text);
@@ -250,15 +253,21 @@ class AnswerView {
 
   sending(key) {
     const st = this.states.get(key);
-    return !!(st && st.kind === 'waiting');
+    return !!(st && (st.kind === 'waiting' || st.kind === 'opening'));
   }
 
-  /** Marks an answer to question `key` as on its way, and returns the ticket its outcome is to come back with. */
-  begin(key) {
+  /** Marks an answer to question `key` as on its way, or as waiting for its conversation to open (`kind` 'opening'), and
+      returns the ticket its outcome is to come back with. */
+  begin(key, kind = 'waiting') {
     const ticket = ++this.ticketSeq;
     this.tickets.set(key, ticket);
-    this.setState(key, { kind: 'waiting' }, ticket);
+    this.setState(key, { kind }, ticket);
     return ticket;
+  }
+
+  /** Whether `ticket` is still the sending of question `key`: false once the row has gone on to ask something else. */
+  holds(key, ticket) {
+    return this.tickets.get(key) === ticket;
   }
 
   /**
@@ -310,10 +319,12 @@ class AnswerView {
       suggested: hint ? hint.text : '',
       suggestedBy: hint ? t.answerSuggested(hint.from) : '',
       running: !!q.running && !this.restricted,
-      busy: !!(state && state.kind === 'waiting'),
+      /* A row still asking takes an answer whether or not its conversation runs: one not running is opened first. */
+      can: !q.gone && !this.restricted,
+      busy: this.sending(q.key),
       notRunning: this.restricted ? t.answerRestricted : q.gone ? t.answerGone : t.answerNotRunning,
       status: state ? t.answerState(state.kind, this.clock(state.at), state.reason || '') : '',
-      failed: !!(state && !['submitted', 'drafted', 'waiting'].includes(state.kind)),
+      failed: !!(state && !['submitted', 'drafted', 'waiting', 'opening'].includes(state.kind)),
     });
   }
 
@@ -393,11 +404,11 @@ class AnswerView {
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   const $ = (id) => document.getElementById(id);
-  let key = '', running = false, busy = false, suggested = '', suggestedBy = '';
+  let key = '', can = false, busy = false, suggested = '', suggestedBy = '';
   const placeholder = $('text').placeholder;
   /* The line naming who suggested the answer is wrong once the reader edits the text. */
   const hint = () => { $('suggested').textContent = suggested && $('text').value === suggested ? suggestedBy : ''; };
-  const ready = () => { $('send').disabled = !running || busy || !$('text').value.trim(); hint(); };
+  const ready = () => { $('send').disabled = !can || busy || !$('text').value.trim(); hint(); };
   const send = () => { if (!$('send').disabled) vscode.postMessage({ type: 'send', key, text: $('text').value }); };
   $('text').addEventListener('input', () => { ready(); vscode.postMessage({ type: 'draft', key, text: $('text').value }); });
   $('text').addEventListener('keydown', (e) => {
@@ -450,7 +461,7 @@ class AnswerView {
     $('main').style.display = 'flex';
     const fresh = m.key !== key;
     key = m.key;
-    running = m.running;
+    can = m.can;
     busy = m.busy;
     $('conversation').textContent = m.conversation;
     $('row').textContent = m.row;
@@ -461,12 +472,13 @@ class AnswerView {
     if (fresh) { $('text').value = m.draft; $('more').open = false; }
     suggested = m.suggested || '';
     suggestedBy = m.suggestedBy || '';
-    $('text').disabled = !running;
-    $('text').placeholder = running ? placeholder : '';
-    $('status').textContent = running ? m.status : m.notRunning;
+    $('text').disabled = !can;
+    $('text').placeholder = can ? placeholder : '';
+    /* A conversation not running says that Send opens it first, until an answer to it has an outcome to show. */
+    $('status').textContent = !can ? m.notRunning : m.status || (m.running ? '' : m.notRunning);
     $('status').className = m.failed ? 'failed' : '';
     ready();
-    if (m.focus && running) $('text').focus();
+    if (m.focus && can) $('text').focus();
   });
   try { vscode.postMessage({ type: 'tz', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || '' }); } catch (_) { /* unknown */ }
 </script></body></html>`;
