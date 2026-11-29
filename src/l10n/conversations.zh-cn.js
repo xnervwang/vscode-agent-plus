@@ -27,6 +27,7 @@ module.exports = {
   statusMore: (n) => `还有 ${n} 个`,
   statusAsking: '在等你回答计划里问题的：',
   statusWaits: '在等你批准或回答的：',
+  inProject: (name) => (name ? `在工程 ${name}` : '在别的工程'),
   aboutRow: (row, title) => `关于第 ${row} 行（${title}）：`,
   prefillCopied: (why) => `Agent Plus 没能放进对话的输入框：${why}。已改为复制到剪贴板。`,
   prefillUnsure: 'Agent Plus 不确定是否已放进对话的输入框，也已复制到剪贴板。',

@@ -295,6 +295,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       attentionWarmupMs: 0, attentionBatchMs: 10 } });
     const { vscode, control } = b;
     vscode.window.state = { focused: true };
+    /* The conversation is in this window's folder, so the hover names no other project. */
+    vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file('/w') }];
     let listed = [waiting('n', 'Needs you', { kind: 'permission', tool: 'Bash' })];
     const shownHere = new Set(), changed = new fake.EventEmitter();
     b.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['shows'], listConversations: async () => [],

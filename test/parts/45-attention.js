@@ -261,8 +261,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await turn(true);
     seen.push(bell());
     const W = undefined;
-    eq(seen, [[1, W, undefined], [0, undefined, undefined], [1, W, undefined], [0, undefined, undefined], [2, W, undefined]],
-      'turning the notifications off empties the count and turning them back on restores it at once, even for a conversation that changed meanwhile');
+    eq(seen, [[1, W, undefined], [1, W, undefined], [1, W, undefined], [2, W, undefined], [2, W, undefined]],
+      'turning the notifications off leaves the count as it was, and a conversation that starts to wait meanwhile is counted');
     b.close();
   }
 };
