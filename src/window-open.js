@@ -29,8 +29,8 @@ const FORMAT = 1;
 const ANSWER_FORMAT = 2;
 /* How long an asking window waits for another to take its request. */
 const WAIT_MS = 5000;
-/* How long a window that opened a conversation for an answer waits for it to take messages, and how much longer the
-   asking window waits for that window to say so. */
+/* READY_MS: how long a window that opened a conversation for an answer waits for it to take messages. READY_SLACK_MS:
+   the extra time the asking window allows for the <id>.done that reports it. */
 const READY_MS = 120000;
 const READY_SLACK_MS = 5000;
 /* Files older than this are deleted. */

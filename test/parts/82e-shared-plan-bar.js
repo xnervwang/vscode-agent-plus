@@ -157,7 +157,7 @@ module.exports = async ({ eq, root, wait }) => {
   'with a summary it shows Plan, a bubble for each state with rows, tinted with its colour, "to decide", the arrow and a spoken label');
   eq([bubbles()[1].getAttribute('data-state'), bubbles()[1].style.background, Object.keys(bar.QUIET)],
     ['waiting', 'color-mix(in srgb, ' + bar.COLOR.waiting + ' var(--apb-quiet), transparent)', ['waiting']],
-    'the waiting bubble alone is tinted at half the strength, so its grey stays quiet');
+    'the waiting bubble alone is tinted at half the strength');
   b.fit(narrow);
   eq([b.el.getAttribute('data-compact'), !!b.el.find('apb-name'), bubbles().length, b.el.find('apb-q').textContent, !!b.el.find('apb-chev')],
     ['1', false, 4, '3', false], 'narrowed below the threshold it drops Plan and the arrow, keeps the bubbles, and "to decide" shows just the number');

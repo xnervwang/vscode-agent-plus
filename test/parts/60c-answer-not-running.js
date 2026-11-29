@@ -148,7 +148,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'while it opens, the view says so and Send is not available, so a second click sends nothing');
     eq([calls.filter((c) => c[1].includes('here')), typed.filter((t) => t[0] === 'here').map((t) => t[1]), view.states.get(key).kind, view.drafts.get(key)],
       [[['open', ['here'], { where: 'tab' }]], [answers.message('1', 'Merge here?', text)], 'submitted', ''],
-      'its session list opens it here as a click on its row would, and once it can take a message the answer goes, with the text as it was in the box; the draft is cleared');
+      'its session list opens it here as a click on its row would, and once it can take a message the answer goes; the draft is cleared');
     eq(answers.message('1', 'Merge here?', text).endsWith('\n' + text), true, 'the message ends with the box\'s text, its lines kept');
   }
 
@@ -174,7 +174,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await done(key);
     const st = view.states.get(key);
     eq([st.kind, st.reason, view.drafts.get(key), control.state.clipboard, calls.some((c) => c[1].includes('gone'))],
-      ['notReceived', 'no VS Code window on this machine has its project open; open the folder it was started in, then send it again', text,
+      ['notReceived', 'no VS Code window on this machine has its project open; open the folder it was started in, then send the answer again', text,
         answers.message('1', 'Merge gone?', text), false],
       'when no window has its project open, it is not sent and the view says why; the draft stays');
   }
@@ -187,7 +187,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fs.writeFileSync(file, JSON.stringify({ format: 1, at: Date.now(), project: 'other-key', label: 'billing-service', keys: [['codex', 'listed']] }));
     const { key } = await answer('listed', 'Ship it.');
     await done(key);
-    eq(view.states.get(key).reason, 'the VS Code window of "billing-service" lists it but did not answer; it may run an older Agent Plus, so reload that window and send it again',
+    eq(view.states.get(key).reason, 'the VS Code window of "billing-service" lists it but did not answer; it may run an older Agent Plus, so reload that window and send the answer again',
       'when another window\'s session list has it and that window did not take the request, the view names that project');
     fs.unlinkSync(file);
   }

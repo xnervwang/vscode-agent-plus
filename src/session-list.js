@@ -1222,8 +1222,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     quiet: () => quietList,
     /* Whether the list has a row for that conversation, hidden or not. */
     has: (sourceId, sessionId) => rows.has(keyOf(sourceId, sessionId)),
-    /* For an answer to a conversation that is not running: whether this window is the one to open it, its list having
-       a row for it that no other VS Code window shows; and opening it, as a click on its row would, without a notice. */
+    /* Used by src/views.js to open a conversation for an answer (its opensForAnswer() says which window does it);
+       openFor() opens it as a click on its row would, without a notice. */
     opensHere: (sourceId, sessionId) => {
       const r = rows.get(keyOf(sourceId, sessionId));
       return !!r && !r.elsewhere.some((x) => x.kind === 'vscode');

@@ -351,17 +351,17 @@ function create(host, opts = {}) {
   const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
   /*
-   * Opens a conversation in this window for an answer and waits until its source can take a message: { ready, reason }.
-   * It goes by the source's canDeliver, which is true only once a message handed over now reaches the conversation.
+   * Opens a conversation in this window for an answer and waits until the source's canDeliver is true:
+   * { ready, reason }.
    */
   const readyHere = async (sourceId, sessionId, row) => {
-    if (closing || !trusted() || !registry.get(sourceId)) return { ready: false, reason: 'the window that was to open it can no longer do so' };
+    if (closing || !trusted() || !registry.get(sourceId)) return { ready: false, reason: 'the window that was going to open it no longer can' };
     if (!canTake(sourceId, sessionId)) {
       if (showsHere(sourceId, sessionId)) await revealHere(sourceId, sessionId, row);
       else if (listed && listed.opensHere(sourceId, sessionId)) {
         const r = await listed.openFor(sourceId, sessionId);
         if (r.outcome !== 'done' && r.outcome !== 'here') return { ready: false, reason: `it could not be opened: ${r.reason || r.outcome}` };
-      } else return { ready: false, reason: 'the window that was to open it can no longer do so' };
+      } else return { ready: false, reason: 'the window that was going to open it no longer can' };
     }
     const end = Date.now() + answerReadyMs;
     while (!canTake(sourceId, sessionId)) {
@@ -783,14 +783,13 @@ function create(host, opts = {}) {
       answerView.setState(q.key, { kind: 'error' }, ticket);
     }
   };
-  /* Why no window opened a conversation for an answer, when none took the request. */
   const nobodyOpens = (q) => {
     const labels = listed ? listed.listedElsewhere(q.sourceId, q.sessionId) : [];
     if (labels.length) {
       return `the VS Code window of ${labels.map((l) => `"${l}"`).join(', ')} lists it but did not answer; it may run an older Agent Plus, `
-        + 'so reload that window and send it again';
+        + 'so reload that window and send the answer again';
     }
-    return 'no VS Code window on this machine has its project open; open the folder it was started in, then send it again';
+    return 'no VS Code window on this machine has its project open; open the folder it was started in, then send the answer again';
   };
   /*
    * The conversation is opened first: here when this window shows it, or its session list has it and no other VS Code
@@ -808,7 +807,7 @@ function create(host, opts = {}) {
         r = got.taken ? got : { ready: false, reason: nobodyOpens(q) };
       }
     } catch (e) { r = { ready: false, reason: String((e && e.message) || e).slice(0, 200) }; }
-    /* The reader has moved on to what the row asks now, or the window is closing: this answer is not theirs to send. */
+    /* Once the row asks something else, or the window is closing, this answer is neither sent nor reported. */
     if (closing || !answerView.holds(q.key, ticket)) return;
     if (r.ready) {
       const now = questionNow(conversationsTree.data, q.key);

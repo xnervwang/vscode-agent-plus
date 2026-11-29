@@ -818,7 +818,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   });
 
   /* A question whose conversation is not running: Send opens the conversation first, here through its row in the session
-     list, as this window is its project's, and the answer goes once the conversation can take it. */
+     list, as this window has its project open, and the answer goes once the conversation can take it. */
   const Q3 = 'Keep the old importer for one more release?';
   await step('answer-not-running', async () => {
     needs('question-rows');
