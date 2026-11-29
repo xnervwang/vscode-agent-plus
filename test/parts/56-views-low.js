@@ -45,6 +45,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([before, cached()], [['A.json', 'B.json'], ['A.json']], 'the plan of a conversation that is no longer listed is not kept parsed');
     b.close();
   }
+  /* The same with the Conversations view turned off, where only the notifications and the session list read plans. */
+  {
+    let built = null;
+    const b = boot(root, tmp, { viewOptions: { listWaitMs: 20, slowMs: 1e9, refreshMs: 30 }, config: { 'agentPlus.conversationsView': false },
+      views: (h, o) => (built = require(path.join(root, 'src', 'views.js')).create(h, o)) });
+    const ws = tmp('ws');
+    b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(ws) }];
+    const plans = tmp('plans');
+    for (const id of ['A', 'B']) fs.writeFileSync(path.join(plans, id + '.json'), JSON.stringify({ nodes: [{ title: id, state: 'todo' }] }));
+    b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans, id + '.json'), planDir: () => plans,
+      listConversations: async () => [{ sessionId: 'A', title: 'A', cwd: ws, state: 'idle', running: true, lastUserAt: Date.now() - 60e3 }] });
+    await wait(120);
+    const cached = () => built._parts.plans().map((f) => path.basename(f)).sort();
+    b.api.planSummary('codex', 'B');
+    const asked = cached();
+    await wait(200);
+    eq([asked, cached()], [['A.json', 'B.json'], ['A.json']],
+      'with the Conversations view off, a plan read once is let go, and one the notifications read on every pass is kept');
+    b.close();
+  }
 
   /* A source that reports a change while it is being listed is listed again, but not at once in a loop. */
   {
