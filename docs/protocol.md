@@ -97,7 +97,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | `listConversations()` | `Promise<Conversation[]>`; the array may carry a string `problem`, shown above the source's rows |
 | `onDidChangeConversations` | `vscode.Event<void>` |
 | `reveal(sessionId, row)` | `Promise<boolean>`; `row` is `{ title, cwd }`. Focus a tab already in this window; never open a second copy of a conversation running elsewhere. `false` makes the core try the other windows (see Notifications, Opening) |
-| `canDeliver(sessionId)` | Whether this window can type into that conversation now |
+| `canDeliver(sessionId)` | Whether this window can deliver a message to the conversation now. The core also checks this after opening a conversation for an answer. Return `true` only when a message handed over now will reach the conversation. Return `false` while its page is still loading. |
 | `deliverAnswer(sessionId, text, { deliveryId })` | `Promise<{ outcome, reason? }>`, see Answers |
 | `prefill(sessionId, text)` | With `'prefill'` in `features`. `Promise<{ outcome, reason? }>`, see Writing about a row |
 | `planNotice()` | `null` or `{ title, description, detail, command, arguments }`: a row above the plan, such as a plugin that failed to install |
@@ -145,7 +145,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | While no window has the focus | Each window keeps what it would have shown. The first window that gets the focus again shows each pending notice once if the conversation still needs the user. The window skips conversations it shows and any that no longer need the user, such as those with an answered wait or a reply the user has read. It also skips a pending notice if another window's `settled` list has an entry for that conversation from after this window saved the notice. The next window that gets the focus does not repeat what the first window has told the user about |
 | Text | `"<title>" is waiting for you to approve <tool>.`, `is waiting for your approval.`, `has a question for you.`, `has a plan for you to review.`, `is waiting for you to choose.`, `has a question for you in its plan.`, or `is waiting for you.` without a reason; `"<title>" finished.` for an unread reply. With more than one source registered, the source's label comes first: `Codex: "<title>" finished.` |
 | Buttons | A plain message with two buttons, Open and Dismiss. Open brings that notice's conversation to the front (see Opening). The core cannot close the message: VS Code moves it into its notification list after a few seconds |
-| Opening | `open()` when the source has it; else `reveal` in this window, then a request in `open/` under the shared folder that the window showing the conversation takes; that window reveals the conversation and brings itself to the front with VS Code's command line. A request nobody takes in 5 seconds is withdrawn, and the user is told no window has the conversation, with an Open it here button when the source lists `openHere` in its `features` |
+| Opening | `open()` when the source has it; else `reveal` in this window, then a request in `open/` under the shared folder that the window showing the conversation takes; that window reveals the conversation and brings itself to the front with VS Code's command line. A request nobody takes in 5 seconds is withdrawn, and the user is told no window has the conversation, with an Open it here button when the source lists `openHere` in its `features`. The core also uses `open/` to ask another window to open a conversation for an answer (see Answers). |
 | Settings | `agentPlus.notifications.enabled`, `.finished`, `.waiting` |
 
 ## Opening a conversation from another extension
@@ -236,7 +236,14 @@ A conversation asks to be renamed through the work plan plugin (`shared/plugin/`
 | `uncertain` | Handed over with no outcome in time, or the source cannot tell | Keeps the draft; says to look before sending again; no clipboard copy |
 
 - `submitted` clears the draft only while the box still holds the text that was sent; anything typed while the answer was on its way is kept.
-- A row that stopped asking, or whose conversation stopped, takes no answer: the view says so instead. A row now asking something else keeps its draft and drops the outcome of the question before it.
+- A row that stopped asking takes no answer. The Answer view says so. A row now asking something else keeps its draft and drops the outcome of the question before it.
+- If the conversation is not running and its row still asks the question, the Answer view accepts an answer unless the window is in Restricted Mode. Before Send, if there is no outcome to show, the line beside the buttons reads `Not running. Send opens the conversation first, then sends the answer.`
+- On Send, this window reveals the conversation if it already shows it. If the session list has the row and no other VS Code window shows the conversation, this window opens it as a click on the row would, using the session list's `'open'` action without a notification. While the conversation opens, Send is disabled and the line reads `Opening the conversation. The answer goes once it can take messages...`.
+- Otherwise, this window asks the other VS Code windows on this machine to open the conversation. It writes `<id>.json` in `open/` under the shared folder with `format: 2`, `kind: 'answer'` and the same fields as a request to bring a conversation to the front: `at`, `from`, `sourceId`, `sessionId`, `title`, `cwd`. An older build reads only `format: 1` and leaves the request alone.
+- A window can take the request if it shows the conversation, or if its session list has the row and no other VS Code window shows the conversation. It renames the request to `<id>.taken` and reveals or opens the conversation the same way, without coming to the front. If no window takes the request within 5 seconds, the asking window renames it to `<id>.gone`. If a window takes it, the asking window waits up to 125 more seconds for `<id>.done`.
+- The window that opened the conversation checks the source's `canDeliver` every 250 ms for up to 120 seconds. A window that took a request writes `<id>.done` with `{ format: 2, at, by, ready, reason }` when the conversation can take messages or the attempt fails. Once the conversation can take messages, the core checks that the row still asks the same question before sending the answer through the answers folder as usual.
+- The core does not send the answer if no window takes the request within 5 seconds, the conversation cannot open, it cannot take messages within 120 seconds, or the row no longer asks the same question. The line reads `Not sent: <reason>. Copied to the clipboard.` The draft stays in the box and the answer is on the clipboard.
+- If no window took the request, the reason says that no VS Code window on this machine has the conversation's project open. If another window's session list has the row, the reason instead names that window's project and says the window may be running an older Agent Plus and should be reloaded.
 - A draft from `answerDraft()` is sent like one the user typed, and with the same message.
 
 - A timeout is `uncertain`, never a failure: the answer may still arrive.
@@ -364,7 +371,7 @@ The session list is a webview view in an activity bar container of Agent Plus's 
 
 | `action` | `args` | The source |
 | --- | --- | --- |
-| `'open'` | `{ where }`, `'tab'` or `'sidebar'` | Opens the conversation in this window. The core never sends it for a conversation another VS Code window shows (it brings that window forward instead) or one `elsewhere` lists as open: two processes writing one conversation would lose turns |
+| `'open'` | `{ where }`, `'tab'` or `'sidebar'` | Opens the conversation in this window when someone clicks its row or answers a question in a conversation that is not running. If another VS Code window shows the conversation, the core does not send `'open'`. For a click, it brings that window forward. For an answer, it asks that window to open the conversation in the background (see Answers). The core also skips `'open'` if `elsewhere` lists the conversation as open. Two processes writing to the same conversation would lose turns. |
 | `'create'` | `{ where }` | Starts a new conversation; `sessionIds` is empty. Answers `[{ sessionId, outcome }]` with the new id: the source may wait for the new conversation to get its id before answering, within the 60 seconds. Without one it answers `''` with `'done'`, and the core takes the next new conversation of that source shown in this window as the one started |
 | `'rename'` | `{ title }` | Gives it that title. The core does not send it for a conversation that runs in another process, which writes its old title back |
 | `'delete'` | `{}` | Deletes it. The core sends only what its rules allow (Deleting below); the source checks again that nothing has it open and nothing runs, and refuses otherwise |
@@ -481,6 +488,7 @@ What the core does:
 | Change during a list call | One more call after it |
 | Answer waiting to be taken | 15 seconds |
 | Taken answer waiting for its outcome | 20 seconds |
+| Conversation opened for an answer to start taking messages | 120 seconds |
 | Answers folder read on its own interval | 2 seconds |
 | Message sent through `deliver()` | 20000 characters |
 | A `deliver()` call settles | Within about 40 seconds: 15 to be taken, 20 for the outcome, 5 to spare |
