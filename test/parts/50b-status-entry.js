@@ -79,32 +79,35 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       { title: 'ask', state: 'waiting', waitingOn: 'user', question: 'Which one?' }] }));
     ask('a');
     ask('b');
+    ask('e');
     const at = Date.now() - 60e3;
     const listed = [
       { sessionId: 'a', title: 'Alpha', cwd: ws2, state: 'prompt', activity: 'waiting', running: true, lastActiveAt: at, waitingFor: { kind: 'permission', tool: 'Bash' } },
       { sessionId: 'b', title: 'Beta', cwd: ws2, state: 'idle', running: true, lastActiveAt: at - 1000 },
       { sessionId: 'c', title: 'Gamma', cwd: ws2, state: 'prompt', activity: 'waiting', running: true, lastActiveAt: at - 2000 },
       { sessionId: 'd', title: 'Delta', cwd: ws2, state: 'unread', activity: 'stopped', unseen: true, running: true, lastActiveAt: at - 3000 },
+      { sessionId: 'e', title: 'Epsilon', cwd: ws2, state: 'needs', activity: 'waiting', running: true, lastActiveAt: at - 4000, waitingFor: { kind: 'planQuestion' } },
     ];
     const moved = new q.vscode.EventEmitter();
     q.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans2, id + '.json'), planDir: () => plans2,
       listConversations: async () => listed.map((c) => Object.assign({}, c)), onDidChangeConversations: moved.event });
     const it = () => q.control.state.status.find((i) => i.id === 'agentPlus.conversations');
     const settle = async (want) => { for (let t = 0; t < 5000 && !(it().shown && it().text.includes(want)); t += 50) await wait(50); return it(); };
-    const both = await settle('3 conversations need you');
+    const both = await settle('4 conversations need you');
     eq([both.text, both.tooltip, both.command, both.backgroundColor, both.color && both.color.id],
-      ['$(comment-discussion) 3 conversations need you',
-        '3 conversations need you:\nWaiting for your answer to a question in their plan:\nAlpha · 1 question\nBeta · 1 question'
-        + '\nWaiting for you to approve something or answer:\nAlpha (approve Bash)\nGamma',
+      ['$(comment-discussion) 4 conversations need you',
+        '4 conversations need you:\nWaiting for your answer to a question in their plan:\nBeta · 1 question\nEpsilon · 1 question'
+        + '\nWaiting for you to approve something or answer:\nAlpha (approve Bash) · 1 question\nGamma',
         'agentPlus.showConversations', undefined, undefined],
-      'one entry counts both the conversations with a question in their plan and those waiting for the user, Alpha only once though it is both');
+      'one entry counts both the conversations with a question in their plan and those waiting for the user, and its hover names each once: '
+      + 'Epsilon, waiting on its plan\'s question, with the plan\'s questions, and Alpha, waiting to approve Bash, with the waiting ones');
     eq(views._parts.needs.items().filter((it) => it.sessionId === 'd').map((it) => it.kind), ['finished'],
       'Delta, stopped with an unread reply, is among those needing the user but is left to its notification, not counted');
     q.control.state.config['agentPlus.conversationsView'] = false;
     q.control.changeConfig(['agentPlus.conversationsView']);
-    const off = await settle('2 conversations need you');
+    const off = await settle('3 conversations need you');
     eq([off.text, off.tooltip.split('\n')[1], off.command],
-      ['$(comment-discussion) 2 conversations need you', 'Waiting for you to approve something or answer:', 'agentPlus.showAttention'],
+      ['$(comment-discussion) 3 conversations need you', 'Waiting for you to approve something or answer:', 'agentPlus.showAttention'],
       'with the Conversations view turned off, it counts only the waiting ones and opens their list');
     q.close();
   }

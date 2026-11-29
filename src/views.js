@@ -200,17 +200,27 @@ function create(host, opts = {}) {
     const listed = conversationsOn();
     const running = conversationsTree.data.running, asking = listed ? running.filter((c) => c.asksYou) : [];
     const seen = attentionItems.filter((it) => it.kind === 'waiting');
-    const count = new Set([...asking, ...seen].map((c) => `${c.sourceId}\n${c.sessionId}`)).size;
+    const keyOf = (c) => `${c.sourceId}\n${c.sessionId}`;
+    const count = new Set([...asking, ...seen].map(keyOf)).size;
     if (!active || (!listed && !count)) { statusEntry.hide(); return; }
     statusEntry.command = listed ? 'agentPlus.showConversations' : 'agentPlus.showAttention';
     statusEntry.text = '$(comment-discussion) ' + (count ? t.status(count) : t.statusIdle(running.length));
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
     const why = (it) => { const b = waitReason.brief(it.waitingFor); return b ? ` (${b})` : ''; };
+    /* The hover names each conversation once, as the count does. One that waits on its plan's question, or on nothing it
+       names, is listed with its questions; one that waits for something else is listed with the waiting ones, its
+       questions after what it waits for. */
+    const questionsOf = new Map(asking.map((c) => [keyOf(c), c.questions.length]));
+    const other = (it) => !!it.waitingFor && it.waitingFor.kind !== 'planQuestion';
+    const movedOut = new Set(seen.filter((it) => questionsOf.has(keyOf(it)) && other(it)).map(keyOf));
+    const plain = asking.filter((c) => !movedOut.has(keyOf(c)));
+    const waiting = seen.filter((it) => !questionsOf.has(keyOf(it)) || movedOut.has(keyOf(it)));
+    const asked = (it) => (questionsOf.has(keyOf(it)) ? ` · ${t.questions(questionsOf.get(keyOf(it)))}` : '');
     statusEntry.tooltip = count
       ? [t.statusWho(count),
-        ...group(t.statusAsking, asking, (c) => `${c.title} · ${t.questions(c.questions.length)}`),
-        ...group(t.statusWaits, seen, (it) => `${it.title}${why(it)}`)].join('\n')
+        ...group(t.statusAsking, plain, (c) => `${c.title} · ${t.questions(c.questions.length)}`),
+        ...group(t.statusWaits, waiting, (it) => `${it.title}${why(it)}${asked(it)}`)].join('\n')
       : t.statusTip;
     /* The entry keeps the status bar's own colours; its text says when conversations need the user. A warning
        background shouts, and the amber of the plan bar's "to decide" is hard to read on a light or a blue status bar. */

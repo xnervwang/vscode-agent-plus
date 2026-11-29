@@ -817,9 +817,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const st = await entry('conversations');
     check(!!st && /1 conversation needs you/.test(st.text), 'the status bar entry says 1 conversation needs you', st);
     const tip = await hoverText(entryLoc('conversations'));
-    check(tip.startsWith('1 conversation needs you:') && tip.includes('Asked about the release branch · 1 question') && !tip.includes('Asked days ago'),
-      'hovering it lists that conversation with how many questions it has, and not Asked days ago', tip);
-    await look('status-hover', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 1 conversation needs you, reading 1 conversation needs you:, then Asked about the release branch · 1 question on a line of its own; Asked days ago is not in it.' },
+    check(tip.startsWith('1 conversation needs you:') && tip.includes('Asked about the release branch · 1 question') && !tip.includes('Asked days ago')
+      && tip.split('Asked about the release branch').length === 2,
+    'hovering it lists that conversation once, with how many questions it has, and not Asked days ago', tip);
+    await look('status-hover', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 1 conversation needs you, reading 1 conversation needs you:, then Asked about the release branch · 1 question on a line of its own. That conversation is named only once, and Asked days ago is not in it.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
     await exec('workbench.action.closePanel');
