@@ -41,6 +41,11 @@
  * A window of an older version writes `state` alone, and only `prompt` and `unread`, read here as waiting and as
  * stopped with an unread reply. Such a window never reports a turn running, so its unread reply is announced on
  * turning up, after the stable period, as that version announced it.
+ *
+ * Each window also writes what its session list counts as needing the user (`needs`), the keys of the conversations
+ * that list would count but hides (`quiet`), and the name of its project, so that the status bar of every window counts
+ * the conversations of every project open on this machine by that project's own rules. A window of an older version
+ * writes none of them, and only its waits reach the other windows.
  */
 const fs = require('fs');
 const path = require('path');
@@ -67,6 +72,7 @@ const HOLD_MS = 5000;
 const MAX_ITEMS = 200;
 const MAX_SEEN = 2000;
 const MAX_TITLE = 120;
+const MAX_PROJECT = 120;
 /* A window keeps its note that it told the user about a conversation this long: as long as another window may still
    hold a notification of it, kept while no window had the focus. */
 const SETTLED_MS = 24 * 3600 * 1000;
@@ -121,15 +127,32 @@ function itemsOf(lists, shown = () => false) {
   return out.sort((a, b) => need(a) - need(b)).slice(0, MAX_ITEMS);
 }
 
+/* What a window's file says its session list counts as needing the user, `rows` in the shape src/session-list.js
+   needing() gives them less `listKey`, and the keys of the rows it hides (`quiet`); each row carries `project`. */
+function needsOf(d) {
+  const project = clip(d.project, MAX_PROJECT);
+  const rows = [];
+  for (const raw of Array.isArray(d.needs) ? d.needs.slice(0, MAX_ITEMS) : []) {
+    if (!raw || typeof raw.sourceId !== 'string' || typeof raw.sessionId !== 'string') continue;
+    rows.push({ key: keyOf(raw.sourceId, raw.sessionId), sourceId: raw.sourceId, sessionId: raw.sessionId,
+      title: clip(raw.title, MAX_TITLE) || raw.sessionId, cwd: typeof raw.cwd === 'string' ? raw.cwd : '', dialog: raw.dialog === true,
+      questions: Number.isInteger(raw.questions) && raw.questions > 0 ? raw.questions : 0, waitingFor: waitReason.reasonOf(raw.waitingFor), project });
+  }
+  const quiet = new Set((Array.isArray(d.quiet) ? d.quiet.slice(0, MAX_ITEMS) : [])
+    .filter((p) => Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string').map((p) => keyOf(p[0], p[1])));
+  return { project, rows, quiet };
+}
+
 /*
  * Every live window's items, by key, each with `from` (the windows that reported it), `kind` and `waitingFor`. `live` is
  * the set of windows whose file is fresh; `front` maps each of them to the keys it shows in front while it has the focus;
- * `settled` maps each of them to the conversations it told the user about, key -> time.
+ * `settled` maps each of them to the conversations it told the user about, key -> time; `needed` maps each of them to
+ * what its session list counts (needsOf above).
  */
 function readAll(dir, now, kept = null) {
-  const merged = new Map(), live = new Set(), front = new Map(), settled = new Map();
+  const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), needed = new Map();
   let names = [];
-  try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled }; }
+  try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled, needed }; }
   /* On Windows a read can fail while that window renames its new copy into place; that read uses the kept copy
      instead, so the window's conversations stay in the union. */
   if (kept) for (const n of [...kept.keys()]) if (!names.includes(n)) kept.delete(n);
@@ -149,6 +172,7 @@ function readAll(dir, now, kept = null) {
       if (!(notes.get(k) >= p[2])) notes.set(k, p[2]);
     }
     settled.set(n, notes);
+    needed.set(n, needsOf(d));
     for (const raw of d.items.slice(0, MAX_ITEMS)) {
       if (!raw || typeof raw.sourceId !== 'string' || typeof raw.sessionId !== 'string') continue;
       const { activity, unseen, legacy } = reading(raw);
@@ -174,7 +198,7 @@ function readAll(dir, now, kept = null) {
     }
   }
   for (const it of merged.values()) it.kind = kindOf(it);
-  return { merged, live, front, settled };
+  return { merged, live, front, settled, needed };
 }
 
 /* The text of the notification about conversation `it`. A waiting conversation's reason is named where the source gave
@@ -205,6 +229,10 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   let toldElsewhere = new Map();
   /* What this window last reported, and the keys it shows in front, sorted. */
   let ownItems = [], ownFront = [];
+  /* What this window's session list counts and hides (setNeeds), and the same of the other live windows as of the last
+     refresh, each conversation once. */
+  let ownNeeds = { project: '', needs: [], quiet: [] };
+  let away = { rows: [], quiet: new Set() };
   /* The keys some window with the focus shows in front, as of the last refresh. */
   let looking = new Set();
   const pending = new Map();
@@ -228,11 +256,11 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   function write() {
     if (closed || !canWrite()) return;
     const front = ownFront.map((k) => JSON.parse(k));
-    const text = JSON.stringify([ownItems, front, told]);
+    const text = JSON.stringify([ownItems, front, told, ownNeeds]);
     if (text === written && now() - writtenAt < BEAT_MS) return;
     try {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-      writeAtomic(own, JSON.stringify({ format: FORMAT, at: now(), items: ownItems, front, settled: told }) + '\n', 0o600);
+      writeAtomic(own, JSON.stringify(Object.assign({ format: FORMAT, at: now(), items: ownItems, front, settled: told }, ownNeeds)) + '\n', 0o600);
       written = text;
       writtenAt = now();
     } catch (e) { log('attention: writing ' + own + ': ' + ((e && e.message) || e)); }
@@ -259,6 +287,18 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     }
     if (!canWrite()) return;
     ownItems = itemsOf(lists, here);
+    write();
+  }
+
+  /* What this window's session list counts as needing the user: `rows` as its needing() gives them, `quiet` the
+     [sourceId, sessionId] of those it would count but hides, `project` the name of its project. */
+  function setNeeds({ project = '', rows = [], quiet = [] } = {}) {
+    if (closed) return;
+    ownNeeds = { project: clip(project, MAX_PROJECT),
+      needs: (rows || []).slice(0, MAX_ITEMS).map((r) => ({ sourceId: String(r.sourceId), sessionId: String(r.sessionId), title: clip(r.title, MAX_TITLE),
+        cwd: typeof r.cwd === 'string' ? r.cwd : '', dialog: r.dialog === true, questions: Number.isInteger(r.questions) && r.questions > 0 ? r.questions : 0,
+        waitingFor: waitReason.reasonOf(r.waitingFor) })),
+      quiet: (quiet || []).slice(0, MAX_ITEMS).filter((p) => Array.isArray(p)).map((p) => [String(p[0]), String(p[1])]) };
     write();
   }
 
@@ -336,7 +376,14 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   function refresh() {
     if (closed) return [];
     const t = now();
-    const { merged: next, live, front, settled } = readAll(dir, t, lastRead);
+    const { merged: next, live, front, settled, needed } = readAll(dir, t, lastRead);
+    const rows = new Map(), quiet = new Set();
+    for (const [n, l] of needed) {
+      if (n === ownName) continue;
+      for (const r of l.rows) if (!rows.has(r.key)) rows.set(r.key, r);
+      for (const k of l.quiet) quiet.add(k);
+    }
+    away = { rows: [...rows.values()], quiet };
     const focus = isFocused();
     const mine = focus ? [...next.values()].filter((it) => it.kind && inFront(it)).map((it) => it.key).sort() : [];
     if (mine.join('\n') !== ownFront.join('\n')) { ownFront = mine; write(); }
@@ -402,7 +449,11 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
      refresh. The notification settings do not change it: they turn off notifications, not the count. */
   const waiting = () => (union ? [...union.values()].filter((it) => it.kind === 'waiting' && !held(it.key)) : []);
 
-  return { publish, refresh, dispose, waiting,
+  /* What the session lists of the other live windows count as needing the user, each conversation once, with the
+     project of the window that lists it; and the keys of the conversations those lists hide. As of the last refresh. */
+  const elsewhere = () => away;
+
+  return { publish, setNeeds, refresh, dispose, waiting, elsewhere,
     items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []) };
 }
 

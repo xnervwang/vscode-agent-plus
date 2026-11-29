@@ -168,8 +168,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
   const lastFront = new Map();
   let rows = new Map();
-  /* The rows the Needs you filter keeps, as the last build made them (see build()). */
+  /* The rows the Needs you filter keeps, as the last build made them (see build()), and the hidden rows it would keep. */
   let needList = Object.freeze([]);
+  let quietList = Object.freeze([]);
   let modelValue = null;
   let closed = false;
   let timer = null;
@@ -351,6 +352,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     needList = Object.freeze([...rows.values()].filter((r) => !r.hidden && rules.passes(r, 'needs')).map((r) => Object.freeze({
       key: r.key, sourceId: r.sourceId, sessionId: r.sessionId, title: withoutMarks(r.title) || r.sessionId, cwd: r.cwd || '',
       waitingFor: r.activity === 'waiting' ? r.waitingFor || null : null, dialog: rules.dialogOf(r), questions: r.questions || 0 })));
+    quietList = Object.freeze([...rows.values()].filter((r) => r.hidden && rules.passes(r, 'needs')).map((r) => Object.freeze([r.sourceId, r.sessionId])));
   }
 
   /* When the list will delete each conversation, by source; onDidChangeSessionDeletionDue fires when that changes. */
@@ -1206,6 +1208,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* The conversations that need the user, as the Needs you filter and its count have them since the last build:
        [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog, questions }], frozen. */
     needing: () => needList,
+    /* [sourceId, sessionId] of the hidden rows that Needs you would keep, as of the last build. */
+    quiet: () => quietList,
+    /* Whether the list has a row for that conversation, hidden or not. */
+    has: (sourceId, sessionId) => rows.has(keyOf(sourceId, sessionId)),
     manages: () => !closed && (host.trusted ? host.trusted() : true),
     deletionDue: dueOf,
     onDidChangeDeletionDue(fn) { dueListeners.add(fn); return { dispose: () => dueListeners.delete(fn) }; },

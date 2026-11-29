@@ -8,8 +8,8 @@
  * that links to conversations: the list holds each source's machine-wide conversations and this window's, is gathered
  * only while someone listens or the notifications are on, and listeners hear of a change only when a conversation
  * comes, goes, or is retitled. Also how such a link opens its conversation: agentPlus.openConversation with the
- * sourceId, sessionId, title and cwd of a list entry. With the notifications off and someone listening, the window's
- * attention file still lists its running conversations, for the other windows and dependent extensions that read it.
+ * sourceId, sessionId, title and cwd of a list entry. With the notifications off, the window's attention file still
+ * lists its running conversations, for the other windows and dependent extensions that read it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -94,8 +94,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => items(q.home).length);
     await wait(150);
     eq([before, items(q.home), q.control.state.said.filter((m) => String(m.message).includes('Waits for approval')).length,
-      /need you/.test(q.control.state.status.find((x) => x.id === 'agentPlus.conversations').text)], [[], [['opencode-plus', W, 'waiting']], 0, false],
-      'with the notifications off, the attention file lists the running conversations once something listens, and this window still shows no notification and no count');
+      q.control.state.status.find((x) => x.id === 'agentPlus.conversations').text],
+    [[['opencode-plus', W, 'waiting']], [['opencode-plus', W, 'waiting']], 0, '$(comment-discussion) 1 conversation needs you'],
+    'with the notifications off, the attention file lists the running conversations before and after something listens, '
+      + 'and this window shows no notification and counts the waiting one');
     listening.dispose();
     q.close();
   }

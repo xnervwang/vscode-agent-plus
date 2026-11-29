@@ -4,17 +4,40 @@
 
 'use strict';
 /*
- * One count of the conversations that need the user (src/views.js needing, src/session-rules.js needsYou), shown in four
+ * The count of the conversations that need the user (src/views.js needing, src/session-rules.js needsYou), shown in four
  * places: the status bar entry, the Conversations view's badge, the session list's Needs you count and the session
  * list's badge. A source with a session list here: a conversation waiting for a dialog, one stopped with a question in
  * its plan, one asking while a turn runs, the one in front waiting, each counts once in all four, and they change
- * together when a plan gains or loses a question or another window reports a wait.
+ * together when a plan gains or loses a question or another window reports a wait for a conversation of this project.
+ * The window writes what its list counts and hides into its attention file (src/attention.js). Conversations of another
+ * project that another window's list counts, or that wait with no list claiming them, add to the status bar entry and
+ * the Conversations view's badge only; one that window's list hides, or one this window's list has, adds nothing.
  */
 const fs = require('fs');
 const path = require('path');
 const { boot } = require('../boot');
 
 module.exports = async ({ eq, tmp, root, wait }) => {
+  /* Two windows' attention files: each reads what the other's session list counts and hides, and not its own. */
+  {
+    const at = require(path.join(root, 'src', 'attention.js'));
+    const adir = tmp('attention-two');
+    const mk = (windowId, canWrite = () => true) => at.createAttention({ dir: adir, windowId, focused: () => false, canWrite, show: () => {},
+      settings: () => ({ enabled: true, finished: true, waiting: true }) });
+    const a = mk('aa-00000001'), c = mk('cc-00000002'), r = mk('rr-00000003', () => false);
+    a.setNeeds({ project: 'alpha', rows: [{ sourceId: 's', sessionId: '1', title: 'One', cwd: '/a', dialog: true, questions: 2,
+      waitingFor: { kind: 'permission', tool: 'Bash' } }], quiet: [['s', '2']] });
+    r.setNeeds({ project: 'restricted', rows: [{ sourceId: 's', sessionId: '3', title: 'Three', cwd: '/r' }], quiet: [] });
+    a.refresh();
+    c.refresh();
+    const got = c.elsewhere();
+    eq([got.rows.map((x) => [x.sessionId, x.title, x.cwd, x.project, x.dialog, x.questions, x.waitingFor && x.waitingFor.tool]), [...got.quiet],
+      a.elsewhere().rows.length, fs.readdirSync(adir).sort()],
+    [[['1', 'One', '/a', 'alpha', true, 2, 'Bash']], [JSON.stringify(['s', '2'])], 0, ['aa-00000001.json']],
+    'a window reads what another window\'s session list counts and hides, with its project, and not its own; a window in Restricted Mode writes none');
+    for (const w of [a, c, r]) w.dispose();
+  }
+
   const fake = require(path.join(root, 'test', 'fake-vscode.js'));
   const ws = tmp('ws'), plans = tmp('plans');
   let views = null;
@@ -115,5 +138,52 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   changed.fire();
   control.state.watchers.forEach((w) => w.fire('change'));
   eq(await settle(2), [2, 2, 2, 2], 'answered and approved, they leave all four together');
+
+  /* What this window's list counts and hides goes into its attention file, with its project. */
+  const own = () => {
+    const n = fs.readdirSync(dir).find((x) => /\.json$/.test(x) && path.join(dir, x) !== other);
+    try { return n ? JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')) : {}; } catch (_) { return {}; }
+  };
+  const written = () => { const d = own(); return [(d.needs || []).map((r) => r.sessionId).sort(), d.quiet || [], d.project]; };
+  for (let t = 0; t < 5000 && written()[0].join() !== 'busy,front'; t += 20) await wait(20);
+  eq(written(), [['busy', 'front'], [['codex', 'kid']], views.sessionList.project().label],
+    'the window writes the conversations its list counts, the waiting sub-agent it hides, and its project\'s name');
+
+  /* A window of another project: what its list counts, one it hides, and a wait no list claims. */
+  const away = path.join(dir, `${Date.now().toString(36)}-89abcdef.json`);
+  const ago = Date.now() - 60e3;
+  fs.writeFileSync(away, JSON.stringify({ format: 1, at: Date.now(), front: [], settled: [], project: 'billing',
+    needs: [{ sourceId: 'codex', sessionId: 'far', title: 'Far, stopped with a question', cwd: '/x/billing', dialog: false, questions: 1 },
+      { sourceId: 'codex', sessionId: 'old', title: 'Asked before the last message', cwd: ws, dialog: false, questions: 1 }],
+    quiet: [['codex', 'far-kid']],
+    items: [
+      { sourceId: 'codex', sessionId: 'far-kid', title: 'Hidden over there', cwd: '/x/billing', state: 'prompt', activity: 'waiting', unseen: false,
+        lastActiveAt: ago, waitingFor: { kind: 'permission', tool: 'Bash' } },
+      { sourceId: 'codex', sessionId: 'lone', title: 'No list has it', cwd: '/x/scripts', state: 'prompt', activity: 'waiting', unseen: false,
+        lastActiveAt: ago, waitingFor: { kind: 'permission', tool: 'Edit' } }] }));
+  const awayAll = async (ms) => {
+    const seen = [];
+    for (let t = 0; t < ms; t += 5) { seen.push(four()); await wait(5); }
+    return seen.filter((x) => x[0] !== x[1] || x[2] !== 2 || x[3] !== 2);
+  };
+  const during3 = awayAll(400);
+  const want = async (w) => { for (let t = 0; t < 5000 && four().join() !== w.join(); t += 20) await wait(20); return four(); };
+  eq(await want([4, 4, 2, 2]), [4, 4, 2, 2],
+    'another project\'s conversations count in the status bar and the Conversations tab\'s badge only: the one its list counts and the wait no list claims');
+  eq(await during3, [], 'the status bar and the tab\'s badge agree at every moment, and the session list keeps its count');
+  const tip2 = entry().tooltip.split('\n');
+  eq([tip2[0], tip2.includes('Far, stopped with a question · 1 question · in billing'), tip2.includes('No list has it (approve Edit) · in scripts'),
+    tip2.some((l) => l.startsWith('Hidden over there')), tip2.some((l) => l.startsWith('Asked before the last message')),
+    tip2.some((l) => l.startsWith('In front, waiting') && !l.includes(' · in '))],
+  ['4 conversations need you:', true, true, false, false, true],
+  'the hover names the project of each conversation of another project, leaves out the one that project\'s list hides and the one this list has, '
+    + 'and names no project for this one\'s');
+  let picked = null;
+  vscode.window.showQuickPick = async (items) => { picked = items.map((x) => [x.label, x.description]); return undefined; };
+  await vscode.commands.executeCommand('agentPlus.showAttention');
+  eq((picked || []).filter((p) => /in billing|in scripts/.test(p[1])).map((p) => p[0]).sort(), ['Far, stopped with a question', 'No list has it'],
+    'the list a click on the entry opens names the project of each of them too');
+  fs.unlinkSync(away);
+  eq(await want([2, 2, 2, 2]), [2, 2, 2, 2], 'once that window is gone, the four agree again');
   b.close();
 };

@@ -188,30 +188,56 @@ function create(host, opts = {}) {
   let listed = null;
   const keyOfPair = (c) => `${c.sourceId}\n${c.sessionId}`;
   /*
-   * The conversations that need the user, each once: those the session list's Needs you filter keeps as of its last
-   * build (src/session-rules.js needsYou), which also takes in the waits other windows report. A source that keeps no
-   * session list adds its conversations in the Conversations view that need the user, and those any window reports
-   * waiting for it. The status bar entry, the Conversations view's badge, the list's Needs you count and its badge
-   * therefore show one number. [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog, questions, listKey }], `listKey`
-   * being the session list's key of a row it has.
+   * The folder test resolves symbolic links, and it is asked about the folder of every conversation on every pass, so
+   * the answers are kept. It is built again, with nothing kept, whenever the workspace folders change; a symbolic link
+   * repointed while the window stays open is not noticed.
+   */
+  let folderKey = null, folderIn = null;
+  const folderTestFor = (list) => {
+    const key = JSON.stringify(list);
+    if (key !== folderKey || !folderIn) { folderKey = key; folderIn = folders.folderTest(list, new Map()); }
+    return folderIn;
+  };
+  /*
+   * The conversations that need the user, each once. Those of this window's project are what the session list's Needs
+   * you filter keeps as of its last build (src/session-rules.js needsYou), which also takes in the waits other windows
+   * report; the list's Needs you count and its badge show that number. The status bar entry and the Conversations view's
+   * badge add the conversations of the other projects open on this machine: what the session list of each other window
+   * keeps, by that project's own rules (src/attention.js), and the waits any window reports for a conversation that no
+   * session list here has and none elsewhere hides. A source that keeps no session list adds its conversations in the
+   * Conversations view that need the user, and those any window reports waiting for it.
+   * [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog, questions, listKey, elsewhere, project }], `listKey` being
+   * the session list's key of a row it has, `elsewhere` true for a conversation of another project and `project` that
+   * project's name, '' when it is not known.
    */
   const needing = () => {
     const out = new Map();
-    for (const r of listed ? listed.needing() : []) out.set(keyOfPair(r), Object.assign({}, r, { key: keyOfPair(r), listKey: r.key }));
+    for (const r of listed ? listed.needing() : []) out.set(keyOfPair(r), Object.assign({}, r, { key: keyOfPair(r), listKey: r.key, elsewhere: false, project: '' }));
     const outside = (id) => { const s = registry.get(id); return !s || !sources.supports(s, 'sessions'); };
     const tree = conversationsOn() ? conversationsTree.data : NO_CONVERSATIONS;
     for (const c of tree.running.concat(tree.stopped)) {
       if (!c.needs || !outside(c.sourceId) || out.has(keyOfPair(c))) continue;
       const waitingFor = c.activity === 'waiting' ? c.waitingFor || null : null;
       out.set(keyOfPair(c), { key: keyOfPair(c), sourceId: c.sourceId, sessionId: c.sessionId, title: c.title, cwd: c.cwd || '', waitingFor,
-        dialog: sessionRules.dialogOf({ activity: c.activity, waitingFor }), questions: c.asksYou ? c.questions.length : 0 });
+        dialog: sessionRules.dialogOf({ activity: c.activity, waitingFor }), questions: c.asksYou ? c.questions.length : 0, elsewhere: false, project: '' });
+    }
+    const ours = (it) => !!listed && listed.has(it.sourceId, it.sessionId);
+    const roots = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+    const inFolder = folderTestFor(roots);
+    const away = needs.elsewhere();
+    for (const r of away.rows) {
+      if (ours(r) || out.has(keyOfPair(r))) continue;
+      out.set(keyOfPair(r), { key: keyOfPair(r), sourceId: r.sourceId, sessionId: r.sessionId, title: r.title, cwd: r.cwd, waitingFor: r.waitingFor,
+        dialog: r.dialog, questions: r.questions, elsewhere: true, project: r.project || (r.cwd ? path.basename(r.cwd) : '') });
     }
     /* A window reports no questions with a wait, so those of the plan are read here. */
     const asked = (it) => { const got = planOf(it.sourceId, it.sessionId); return got.plan && !got.plan.error ? folders.planQuestions(got.plan.nodes).length : 0; };
     for (const it of needs.waiting()) {
-      if (!outside(it.sourceId) || out.has(keyOfPair(it))) continue;
+      if (out.has(keyOfPair(it))) continue;
+      if (!outside(it.sourceId) && (ours(it) || away.quiet.has(it.key))) continue;
+      const elsewhere = !!it.cwd && !inFolder(it.cwd);
       out.set(keyOfPair(it), { key: keyOfPair(it), sourceId: it.sourceId, sessionId: it.sessionId, title: it.title, cwd: it.cwd || '',
-        waitingFor: it.waitingFor || null, dialog: sessionRules.dialogOf(it), questions: asked(it) });
+        waitingFor: it.waitingFor || null, dialog: sessionRules.dialogOf(it), questions: asked(it), elsewhere, project: elsewhere && it.cwd ? path.basename(it.cwd) : '' });
     }
     return [...out.values()];
   };
@@ -233,15 +259,17 @@ function create(host, opts = {}) {
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
     const why = (it) => { const b = waitReason.brief(it.waitingFor); return b ? ` (${b})` : ''; };
-    /* The hover names each conversation once, as the count does. One that waits on its plan's questions is listed with
-       them; one that waits for something else is listed with the waiting ones, its questions after what it waits for. */
+    /* The hover names each conversation once, as the count does, and last the project of one in another project. One
+       that waits on its plan's questions is listed with them; one that waits for something else is listed with the
+       waiting ones, its questions after what it waits for. */
     const asked = (it) => (it.questions ? ` · ${t.questions(it.questions)}` : '');
+    const where = (it) => (it.elsewhere ? ` · ${t.inProject(it.project)}` : '');
     const plain = all.filter((it) => !it.dialog && it.questions > 0);
     const waiting = all.filter((it) => it.dialog || !(it.questions > 0));
     statusEntry.tooltip = count
       ? [t.statusWho(count),
-        ...group(t.statusAsking, plain, (it) => `${it.title} · ${t.questions(it.questions)}`),
-        ...group(t.statusWaits, waiting, (it) => `${it.title}${why(it)}${asked(it)}`)].join('\n')
+        ...group(t.statusAsking, plain, (it) => `${it.title} · ${t.questions(it.questions)}${where(it)}`),
+        ...group(t.statusWaits, waiting, (it) => `${it.title}${why(it)}${asked(it)}${where(it)}`)].join('\n')
       : t.statusTip;
     /* The entry keeps the status bar's own colours; its text says when conversations need the user. A warning
        background shouts, and the amber of the plan bar's "to decide" is hard to read on a light or a blue status bar. */
@@ -340,7 +368,11 @@ function create(host, opts = {}) {
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waitOf, openElsewhere }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
-  keep(listed.onDidChange(() => paintConversations()));
+  /* After each build the list's count goes into this window's attention file, for the status bars of the other windows. */
+  keep(listed.onDidChange(() => {
+    needs.setNeeds({ project: listed.project().label, rows: listed.needing(), quiet: listed.quiet() });
+    paintConversations();
+  }));
 
   let attentionLists = [];
   const listAll = async (entry, fallback) => {
@@ -377,13 +409,17 @@ function create(host, opts = {}) {
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
   };
-  /* After each list pass: what every source lists, through listAllConversations() where a source has it. Once gathered
-     it goes into this window's attention file whether or not the notifications are on here: other windows and dependent
-     extensions read that file, and showing a notification or a count is decided separately (src/attention.js). */
+  /* After each list pass: what every source lists, through listAllConversations() where a source has it and something
+     here uses it (the notifications, or a dependent extension listening for every conversation), else this window's own
+     lists. Once gathered it goes into this window's attention file whether or not the notifications are on here: the
+     status bars of the other windows count what it reports, and showing a notification is decided separately
+     (src/attention.js). */
   const publishAttention = async (pairs) => {
-    const notifying = notifySettings().enabled, linking = everyone.wanted();
-    if (!notifying && !linking) { attentionLists = []; needs.publish([]); needs.refresh(); return; }
-    const gathered = await Promise.all(pairs.map(async ({ entry, list }) => { const got = await listAll(entry, list); return { entry, list, all: got.list, askedAt: got.askedAt }; }));
+    const wide = notifySettings().enabled || everyone.wanted(), linking = everyone.wanted();
+    const gathered = await Promise.all(pairs.map(async ({ entry, list }) => {
+      const got = wide ? await listAll(entry, list) : { list, askedAt: (entry.list && entry.list.lastAskedAt) || 0 };
+      return { entry, list, all: got.list, askedAt: got.askedAt };
+    }));
     if (closing) return;
     if (linking) publishEveryone(gathered.filter((g) => registry.has(g.entry)));
     attentionLists = gathered.map(({ entry, all, askedAt }) => ({ sourceId: entry.id, label: sources.labelOf(entry.source),
@@ -471,17 +507,6 @@ function create(host, opts = {}) {
     });
   };
   const askAll = () => { for (const entry of registry.list()) listState(entry).askNext = true; };
-  /*
-   * The folder test resolves symbolic links, and it is asked about the folder of every conversation on every pass, so
-   * the answers are kept. It is built again, with nothing kept, whenever the workspace folders change; a symbolic link
-   * repointed while the window stays open is not noticed.
-   */
-  let folderKey = null, folderIn = null;
-  const folderTestFor = (list) => {
-    const key = JSON.stringify(list);
-    if (key !== folderKey || !folderIn) { folderKey = key; folderIn = folders.folderTest(list, new Map()); }
-    return folderIn;
-  };
   const rowIcons = new Map(), rowIconUris = new Map();
   const iconsDir = () => path.join(context.globalStorageUri.fsPath, 'conversation-icons');
   const rowIcon = (source, activity) => {
@@ -502,11 +527,9 @@ function create(host, opts = {}) {
       if (!conversationsOn()) {
         conversationsTree.set(NO_CONVERSATIONS, '', conversationsLang());
         paintConversations();
-        if (notifySettings().enabled || everyone.wanted()) {
-          const asked = registry.list();
-          const got = await Promise.all(asked.map((entry) => listFor(entry, cachedOnly)));
-          if (!closing) await publishAttention(asked.map((entry, i) => ({ entry, list: got[i].list })).filter((x) => registry.has(x.entry)));
-        }
+        const asked = registry.list();
+        const got = await Promise.all(asked.map((entry) => listFor(entry, cachedOnly)));
+        if (!closing) await publishAttention(asked.map((entry, i) => ({ entry, list: got[i].list })).filter((x) => registry.has(x.entry)));
         return;
       }
       const asked = registry.list();
@@ -1072,12 +1095,15 @@ function create(host, opts = {}) {
       const several = registry.size > 1;
       const labelOf = (id) => { const s = registry.get(id); return s ? sources.labelOf(s) : id; };
       const what = (it) => (it.dialog || !(it.questions > 0) ? waitReason.description(it.waitingFor) : t.questions(it.questions));
-      const pick = await vscode.window.showQuickPick(counted.map((it) => ({ label: it.title, description: `${what(it)}${several ? ' · ' + labelOf(it.sourceId) : ''}`,
-        detail: it.cwd || undefined, it })).concat(finished.map((it) => ({ label: it.title, description: `finished${several ? ' · ' + it.source : ''}`,
-        detail: it.cwd || undefined, it }))),
+      const where = (it) => (it.elsewhere ? ' · ' + t.inProject(it.project) : '');
+      const pick = await vscode.window.showQuickPick(counted.map((it) => ({ label: it.title,
+        description: `${what(it)}${where(it)}${several ? ' · ' + labelOf(it.sourceId) : ''}`, detail: it.cwd || undefined, it, counted: true }))
+        .concat(finished.map((it) => ({ label: it.title, description: `finished${several ? ' · ' + it.source : ''}`,
+          detail: it.cwd || undefined, it }))),
       { placeHolder: t.attentionPick });
       if (!pick) return;
       if (pick.it.listKey) await listed.open(pick.it.listKey);
+      else if (pick.counted) await commands.openConversation(pick.it);
       else await commands.openAttention(pick.it.sourceId, pick.it.sessionId);
     },
     statusLines: () => [

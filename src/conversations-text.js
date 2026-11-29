@@ -32,6 +32,8 @@ const TEXT = {
     statusMore: (n) => `and ${n} more`,
     statusAsking: 'Waiting for your answer to a question in their plan:',
     statusWaits: 'Waiting for you to approve something or answer:',
+    /* After a conversation of another project in the hover of the count and its list. */
+    inProject: (name) => (name ? `in ${name}` : 'in another project'),
     aboutRow: (row, title) => `About row ${row} (${title}): `,
     prefillCopied: (why) => `Agent Plus could not put it in the conversation's message box: ${why}. It is on the clipboard instead.`,
     prefillUnsure: 'Agent Plus could not tell whether it reached the conversation\'s message box. It is on the clipboard as well.',
