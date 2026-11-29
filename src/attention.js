@@ -399,8 +399,8 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   }
 
   /* The conversations some window reports waiting for the user, the one in front of them included, as of the last
-     refresh; none while notifications are off. */
-  const waiting = () => (union && settings().enabled ? [...union.values()].filter((it) => it.kind === 'waiting' && !held(it.key)) : []);
+     refresh. The notification settings do not change it: they turn off notifications, not the count. */
+  const waiting = () => (union ? [...union.values()].filter((it) => it.kind === 'waiting' && !held(it.key)) : []);
 
   return { publish, refresh, dispose, waiting,
     items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []) };
