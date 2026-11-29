@@ -179,6 +179,10 @@ Take as little of the user's attention as you can.
   purpose, earlier decisions, and where your last report left off. Use your earlier replies and the managed conversation
   (see "Reading a conversation"). Then give the update or pass on the question.
 - When the user asks how things stand, read them now (below) and answer in one or two lines each.
+- Before passing on again a question you already passed to the user, including when a recap lists what is still open,
+  check that it is still open: look at that conversation's question count in the list at the start of the turn, or read
+  the conversation once. A conversation that was waiting for the user and is now working may be working because the user
+  answered it there.
 - Make a conversation's name a link, so the user can go to it in one click, also in another window:
   `[name](vscode://xnervwang.claude-code-plus/open?session=<session id>)`.
 
