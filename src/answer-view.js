@@ -290,8 +290,12 @@ class AnswerView {
     color: var(--vscode-input-foreground); background: var(--vscode-input-background);
     border: 1px solid var(--vscode-input-border, transparent); }
   textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
-  #bar { display: flex; align-items: center; gap: 8px; }
-  #status { flex: 1; color: var(--vscode-descriptionForeground); }
+  /* In a narrow view the status takes a line of its own above the buttons rather than being squeezed into a column
+     beside them, and the buttons wrap to the right instead of running out of the view. */
+  #bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
+  #bar button { flex: none; max-width: 100%; }
+  #status { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; color: var(--vscode-descriptionForeground); }
+  #status:empty { display: none; }
   #status.failed { color: var(--vscode-errorForeground); }
   /* Dark Modern gives a secondary button no background, only the border VS Code draws round its own buttons. */
   button { font-family: inherit; font-size: inherit; padding: 2px 9px; border: 1px solid var(--vscode-button-border, transparent);
@@ -302,8 +306,10 @@ class AnswerView {
   button.secondary:hover { background: var(--vscode-button-secondaryHoverBackground); }
   button:disabled { opacity: 0.5; cursor: default; }
   #brief { display: none; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow: auto; }
-  #bhead { display: flex; align-items: center; gap: 8px; }
-  #btitle { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+  /* Likewise the brief's title keeps some width, and the button moves under it when both do not fit. */
+  #bhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
+  #bhead button { flex: none; max-width: 100%; }
+  #btitle { flex: 1 1 8em; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
   #bsections { display: flex; flex-direction: column; gap: 8px; }
   .head { font-weight: 600; }
   .when, .label, #bgone { color: var(--vscode-descriptionForeground); font-weight: normal; }

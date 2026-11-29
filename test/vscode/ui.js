@@ -676,6 +676,15 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const answerSays = (f) => f.evaluate(() => ({ row: document.getElementById('row').textContent, question: document.getElementById('question').textContent,
     status: document.getElementById('status').textContent, text: document.getElementById('text').value, send: !document.getElementById('send').disabled,
     box: !document.getElementById('text').disabled, placeholder: document.getElementById('text').placeholder }));
+  /* How the Answer view's page lies in its width: whether anything scrolls sideways, whether a button runs past the
+     view's edge, and how wide the status line is next to the view. */
+  const answerFits = (f) => f.evaluate(() => {
+    const width = document.documentElement.clientWidth, st = document.getElementById('status');
+    const out = [...document.querySelectorAll('#bar button')].filter((b) => b.offsetParent)
+      .some((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > width + 0.5; });
+    return { width, scroll: document.documentElement.scrollWidth, out, status: st.offsetParent ? Math.round(st.getBoundingClientRect().width) : 0 };
+  });
+  const fitsWide = (x) => !!x && x.scroll <= x.width && !x.out && x.status * 2 >= x.width;
   const answers = () => src('return src.state.answers;');
   let answer = null;
 
@@ -701,7 +710,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       'Send hands the conversation the answer with its row and question, through the window that shows it', got);
     const sent = await until(async () => { const s = await answerSays(answer); return /^Sent at \d\d:\d\d\.$/.test(s.status) && s; }, 15000, 300);
     check(!!sent && sent.text === '', 'and the view says when it was sent and empties the box', sent || await answerSays(answer));
-    await look('answer-sent', { expect: 'The Answer view with the same question, an empty box, and Sent at HH:MM. in grey beside the buttons. No error text.' }, pane('agentPlus.answer'));
+    await look('answer-sent', { expect: 'The Answer view with the same question, an empty box, and Sent at HH:MM. in grey beside the buttons, or on a line of its own above them where the view is narrow. No error text.' }, pane('agentPlus.answer'));
   });
 
   await step('answer-drafted', async () => {
@@ -713,7 +722,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!await until(async () => (await answers()).length > before, 20000, 300), 'Ctrl+Enter sends it too');
     const said = await until(async () => { const s = await answerSays(answer); return /^Put in the conversation's input box at \d\d:\d\d, not sent\./.test(s.status) && s; }, 15000, 300);
     check(!!said && said.text === 'From the hotfix branch.', 'for an answer left in the conversation\'s input box, the view says it is there and was not sent, and keeps the draft', said || await answerSays(answer));
-    await look('answer-drafted', { expect: 'The Answer view keeps From the hotfix branch. in the box, and says it was put in the conversation\'s input box at a time, not sent, and to press Enter there.' }, pane('agentPlus.answer'));
+    const fits = await answerFits(answer);
+    check(fitsWide(fits), 'in the panel\'s half width that line takes at least half the view, and nothing runs past the view\'s edge', fits);
+    await look('answer-drafted', { expect: 'The Answer view keeps From the hotfix branch. in the box, and says it was put in the conversation\'s input box at a time, not sent, and to press Enter there. That text runs across the view, on its own lines above the buttons where it does not fit beside them; both buttons are whole, inside the view, and nothing scrolls sideways.' }, pane('agentPlus.answer'));
   });
 
   await step('answer-not-received', async () => {
@@ -723,9 +734,11 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await answer.locator('#send').click();
     const said = await until(async () => { const s = await answerSays(answer); return /^Not sent: no VS Code window with this conversation open took it\. Copied to the clipboard\.$/.test(s.status) && s; }, 40000, 500);
     check(!!said, 'when no window takes an answer in 15 seconds, the view says it was not sent and copies it to the clipboard', said || await answerSays(answer));
+    const fits = await answerFits(answer);
+    check(fitsWide(fits), 'that line too takes at least half the view, and nothing runs past the view\'s edge', fits);
     const clip = await call('return vscode.env.clipboard.readText();');
     check(clip === `My answer to row 1 ("${Q1}"):\nFrom the hotfix branch.`, 'the clipboard holds the answer as it would have been sent', clip);
-    await look('answer-not-received', { expect: 'The Answer view keeps the draft and says, in red, Not sent: no VS Code window with this conversation open took it. Copied to the clipboard.' }, pane('agentPlus.answer'));
+    await look('answer-not-received', { expect: 'The Answer view keeps the draft and says, in red, Not sent: no VS Code window with this conversation open took it. Copied to the clipboard. The text runs across the view rather than in a narrow column, the buttons are whole and inside the view, and there is no sideways scroll bar.' }, pane('agentPlus.answer'));
     await src('return src.configure({ canDeliver: true });');
     await openNotes();
     await clearToasts();
@@ -756,7 +769,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       && /Next\s*Port the writer/.test(text.sections) && !/May be out of date/.test(text.sections),
     'with its summary and where it stands, and when each was written', text);
     check(/^Now: working · 1\. Port the importer \(doing for 5m\)$/.test(text.live), 'and a line for what runs now', text.live);
-    await look('brief-page', { expect: 'The Answer view shows the brief of Keeps a brief: its title with a Go to the conversation button, a blue line Now: working · 1. Port the importer (doing for 5m), a Summary section written 2m ago with one sentence about porting the importer, and Where it stands written 2m ago with Doing, Latest and Next lines. Nothing says it may be out of date.' },
+    const head = await f.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
+      title: Math.round(document.getElementById('btitle').getBoundingClientRect().width) }));
+    check(head.scroll <= head.width && head.title * 3 >= head.width, 'its title keeps at least a third of the view, the button beside it or under it, and nothing scrolls sideways', head);
+    await look('brief-page', { expect: 'The Answer view shows the brief of Keeps a brief: its title with a Go to the conversation button beside it, or under it at the right where the view is narrow (the title is not squeezed into a narrow column), a blue line Now: working · 1. Port the importer (doing for 5m), a Summary section written 2m ago with one sentence about porting the importer, and Where it stands written 2m ago with Doing, Latest and Next lines. Nothing says it may be out of date.' },
       pane('agentPlus.answer'));
     const plan = JSON.parse(fs.readFileSync(path.join(profile.plans, 'briefed.json'), 'utf8'));
     plan.brief.statusAt = iso(at - 900e3);
