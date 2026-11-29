@@ -114,13 +114,13 @@ module.exports = async ({ eq, root }) => {
   const cv = (title, t, o) => row(Object.assign({ title, here: true, lastActiveAt: t }, o));
   eq(show([cv('a', hm(10, 3)), cv('b', hm(10, 12)), cv('c', hm(10, 16))]), ['c', 'b', 'a'], 'the first call, with nothing kept, goes by last activity');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 12)), cv('c', hm(10, 28))]), ['c', 'b', 'a'],
-    'a new message in the same slot leaves a row where it was, below a row it is now newer than');
+    'a new message in the same slot leaves a row where it was');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28))]), ['b', 'c', 'a'],
     'a row whose last activity moves into a newer slot goes to the top of that slot');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30), { here: false, elsewhere: [{ kind: 'vscode', label: 'proj-b' }] })]),
     ['b', 'c', 'a', 'd'], 'a row just opened, here or elsewhere, goes to the end of the slot of its last activity, though a row there has older activity');
   eq(show([cv('a', hm(10, 14), { here: false }), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false })]),
-    ['b', 'c', 'd', 'e', 'a'], 'a row closed goes down among the closed rows, by its last activity');
+    ['b', 'c', 'd', 'e', 'a'], 'closing a row moves it down among the closed rows by its last activity');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false })]),
     ['b', 'c', 'd', 'a', 'e'], 'opened again, it counts as just opened and goes last in its slot');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false }),

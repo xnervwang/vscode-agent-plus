@@ -1704,9 +1704,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const slItem = (label, sub = false) => sl.locator(sub ? '.sl-ctx-sub .sl-ctx-item' : '.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: label }).first();
   const slAct = async (title, act, section) => { const r = slRowLoc(title, section); await r.hover(); await r.locator(`.sl-act[data-act="${act}"]`).click(); await page.mouse.move(5, 5); };
   const slHover = () => sl.evaluate(() => { const h = document.querySelector('.sl-hover'); return h && !h.classList.contains('sl-hidden') ? h.textContent : ''; });
-  /* Compares each solid dot's ring, the one that parts it from its logo, with what lies under the dot, top layer
-     first: the row's own background, its section's and the list page's. Gives the rows where they differ (`off`),
-     and in `lit` how many of the rows with a solid dot have a background of their own or from their section. */
+  /* Compares each solid dot's ring with what lies under the dot, top layer first: the row's own background, its
+     section's and the list page's. Gives the rows where they differ (`off`), and in `lit` how many of the rows with a
+     solid dot have a background of their own or from their section. */
   const slRings = () => sl.evaluate(() => {
     const colours = (css) => String(css || '').match(/(?:rgba?|color)\([^)]*\)/g) || [];
     const clear = (c) => c === 'rgba(0, 0, 0, 0)';
@@ -2138,7 +2138,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slAway();
     const after = await until(async () => { const c = await closedOnes(); return c[0] === FRESH && c[1] === SLT.weeks && c; }, 5000, 200);
     check(!!after, 'once the pointer moves off the sections, to the blank strip above the New bar, the closed rows take the order of their last messages', after || await order());
-    await look('sessions-order-after', { expect: 'The list with the pointer gone from the rows. UNGROUPED starts with the three conversations open somewhere, each with a stripe at its start: Fix the sessions page filter, then OpenCode in a terminal and Open in another window in either order. Below them, the first rows without a stripe are A conversation started just now and then Quiet for three weeks, which says now and has its feature-x badge and red · 2 processes; the running ones, with green dots, come further down by their last message.' },
+    await look('sessions-order-after', { expect: 'The list with the pointer gone from the rows. The first three rows of UNGROUPED are the conversations open somewhere, each with a stripe at its start: Fix the sessions page filter, then OpenCode in a terminal and Open in another window in either order. Below them, the first rows without a stripe are A conversation started just now and then Quiet for three weeks, which says now and has its feature-x badge and red · 2 processes; the running ones, with green dots, come further down by their last message.' },
       sidebarBox());
 
     await slAway();
