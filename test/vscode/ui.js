@@ -1153,75 +1153,82 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
 
   await step('plan-bar-colours', async () => {
     writeBarPlan();
-    await conversations([conv('bar', 'Plan bar colours', 'working', 'working')]);
-    await openConv('bar');
-    await frontIs('Plan bar colours');
-    const drew = await until(() => src('return src.showPlanBar(arg);', 'bar'), 15000, 500);
-    check(!!drew, 'the stand-in conversation draws the plan bar of shared/page/plan-bar.js from Agent Plus\'s plan summary', drew);
-    const BODY = { [THEMES.dark]: 'vscode-dark', [THEMES.light]: 'vscode-light', [THEMES.hcDark]: 'vscode-high-contrast', [THEMES.hcLight]: 'vscode-high-contrast-light' };
-    /* Checks the bar in theme `name` with its hover list open, and gives the box of the two for the picture. */
-    const barIn = async (name) => {
-      await theme(name);
-      const f = await barFrame();
-      if (!f) { check(false, `${name}: the plan bar is drawn`); return null; }
-      await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
-      await sleep(500);
-      /* The list icon at the bar's start: the word Plan is left out of a narrow bar. */
-      await f.locator('[data-agent-plus-plan-bar] > .apb-icon').first().hover();
-      await until(() => f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
-      const c = await barColours(f);
-      const icon = (s) => (c.bubbles[s] ? over(c.bubbles[s].icon, c.under) : null);
-      const states = ['doing', 'waiting', 'discussing', 'todo'];
-      check(states.every((s) => !!c.bubbles[s]) && !!c.ask, `${name}: the bar has the doing, waiting, discussing and to do bubbles and "1 to decide"`, c);
-      const pairs = [];
-      for (let i = 0; i < states.length; i++) for (let j = i + 1; j < states.length; j++) pairs.push([states[i], states[j], apart(icon(states[i]), icon(states[j]))]);
-      check(greyish(icon('waiting')) && !greyish(icon('discussing')) && !greyish(icon('doing')),
-        `${name}: the waiting bubble is a neutral grey, while doing and discussing keep their colours`, { waiting: icon('waiting'), doing: icon('doing'), discussing: icon('discussing') });
-      check(pairs.every((p) => p[2] >= 60), `${name}: no two bubbles' icons are close in colour`, pairs);
-      const fill = c.ask ? over(c.ask.fill, c.under) : null, words = c.ask ? over(c.ask.text, [c.ask.fill]) : null;
-      check(!!fill && apart(fill, icon('discussing')) <= 2 && ratio(words, fill) >= 4.5,
-        `${name}: "to decide" is filled with the amber of discussing, and its words are easy to read on it`, { fill, discussing: icon('discussing'), words, contrast: fill && words ? ratio(words, fill) : null });
-      const waitRow = over(c.listed['Wait for the CI run'], c.under), parkRow = over(c.listed['Port to Windows'], c.under), askRow = over(c.listed['Pick the grey'], c.under);
-      check(greyish(waitRow) && greyish(parkRow) && apart(waitRow, parkRow) >= 10,
-        `${name}: in the bar's hover list the waiting row's clock and the parked row's pause are both grey, the parked one fainter`, { waitRow, parkRow, apart: apart(waitRow, parkRow) });
-      check(apart(askRow, icon('discussing')) <= 2, `${name}: and the row waiting for the user's answer has the amber of discussing`, { askRow, discussing: icon('discussing') });
-      const bar = await f.locator('[data-agent-plus-plan-bar]').boundingBox().catch(() => null);
-      const list = await f.locator('[data-agent-plus-plan-bar-list]').boundingBox().catch(() => null);
-      return bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
-        height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
-    };
-    const barLook = (name) => ({ pointer: true, expect: `The plan bar in the ${name} theme, one line: a list icon (and the word Plan where the bar is wide enough), then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), a grey clock (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar), its words easy to read. The four bubbles are easy to tell apart by colour, the grey clock reads as quiet next to the others, and only the discussing bubble and to decide share the amber. Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is grey, the pause of Port to Windows a fainter grey, and Pick the grey has an amber question mark. The grey clock bubble on the bar is the palest of the four.` });
-    await look('plan-bar-dark', barLook(THEMES.dark), await barIn(THEMES.dark));
-    await unhover();
-    await look('plan-bar-light', barLook(THEMES.light), await barIn(THEMES.light));
-    await unhover();
-    await look('plan-bar-hc-dark', barLook(THEMES.hcDark), await barIn(THEMES.hcDark));
-    await unhover();
-    await look('plan-bar-hc-light', barLook(THEMES.hcLight), await barIn(THEMES.hcLight));
-    await unhover();
-    /* The Work plan view's icons say the same as the bar. */
-    await theme(THEMES.dark);
-    await showPlanView();
-    const statesIn = async (name) => {
-      await theme(name);
-      await sleep(800);
-      const rows = await until(async () => { const r = await treeRows('agentPlus.workPlan'); return r && r.some((x) => /Wait for the CI run$/.test(x.title)) && r; }, 15000, 300);
-      const of = (t) => (rows || []).find((x) => x.title.endsWith(t)) || {};
-      const want = { 'Draw the bubbles': 'charts.blue', 'Wait for the CI run': 'descriptionForeground', 'Talk over the palette': 'charts.yellow', 'Write the docs': 'charts.purple',
-        'Port to Windows': 'disabledForeground', 'Pick the grey': 'charts.yellow' };
-      const wrong = [];
-      for (const [t, colour] of Object.entries(want)) { const got = of(t).color, exp = await themeColor(colour); if (got !== exp) wrong.push({ row: t, got, want: `${colour} ${exp}` }); }
-      check(!!rows && !wrong.length && of('Pick the grey').icon === 'codicon-question',
-        `${name}: in the Work plan view, doing is blue, waiting on someone else grey, discussing and the question for the user amber, to do purple and parked a fainter grey`, wrong.length ? wrong : rows);
-    };
-    const statesLook = (name) => ({ expect: `The Agent Plus side bar's Work plan of Plan bar colours in the ${name} theme: Draw the bubbles with a blue triangle, Wait for the CI run with a grey clock, Talk over the palette with an amber speech bubble, Write the docs with a purple ring, Port to Windows with a fainter grey pause, Pick the grey with an amber question mark, and List the states done. Waiting and parked can be told apart, and nothing but the question and the discussing row is amber.` });
-    await statesIn(THEMES.dark);
-    await look('plan-states-dark', statesLook(THEMES.dark), page.locator('#workbench\\.parts\\.sidebar'));
-    await statesIn(THEMES.light);
-    await look('plan-states-light', statesLook(THEMES.light), page.locator('#workbench\\.parts\\.sidebar'));
-    await theme(THEMES.dark);
-    await src('return src.close(arg);', 'bar');
-    await openNotes();
+    /* The plan steps after this one work on the conversations listed before it, so this step's conversation goes beside
+       them and the list is put back at its end. */
+    const listed = await src('return src.conversations();');
+    await conversations([...listed.filter((c) => c.sessionId !== 'bar'), conv('bar', 'Plan bar colours', 'working', 'working')]);
+    try {
+      await openConv('bar');
+      await frontIs('Plan bar colours');
+      const drew = await until(() => src('return src.showPlanBar(arg);', 'bar'), 15000, 500);
+      check(!!drew, 'the stand-in conversation draws the plan bar of shared/page/plan-bar.js from Agent Plus\'s plan summary', drew);
+      const BODY = { [THEMES.dark]: 'vscode-dark', [THEMES.light]: 'vscode-light', [THEMES.hcDark]: 'vscode-high-contrast', [THEMES.hcLight]: 'vscode-high-contrast-light' };
+      /* Checks the bar in theme `name` with its hover list open, and gives the box of the two for the picture. */
+      const barIn = async (name) => {
+        await theme(name);
+        const f = await barFrame();
+        if (!f) { check(false, `${name}: the plan bar is drawn`); return null; }
+        await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
+        await sleep(500);
+        /* The list icon at the bar's start: the word Plan is left out of a narrow bar. */
+        await f.locator('[data-agent-plus-plan-bar] > .apb-icon').first().hover();
+        await until(() => f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
+        const c = await barColours(f);
+        const icon = (s) => (c.bubbles[s] ? over(c.bubbles[s].icon, c.under) : null);
+        const states = ['doing', 'waiting', 'discussing', 'todo'];
+        check(states.every((s) => !!c.bubbles[s]) && !!c.ask, `${name}: the bar has the doing, waiting, discussing and to do bubbles and "1 to decide"`, c);
+        const pairs = [];
+        for (let i = 0; i < states.length; i++) for (let j = i + 1; j < states.length; j++) pairs.push([states[i], states[j], apart(icon(states[i]), icon(states[j]))]);
+        check(greyish(icon('waiting')) && !greyish(icon('discussing')) && !greyish(icon('doing')),
+          `${name}: the waiting bubble is a neutral grey, while doing and discussing keep their colours`, { waiting: icon('waiting'), doing: icon('doing'), discussing: icon('discussing') });
+        check(pairs.every((p) => p[2] >= 60), `${name}: no two bubbles' icons are close in colour`, pairs);
+        const fill = c.ask ? over(c.ask.fill, c.under) : null, words = c.ask ? over(c.ask.text, [c.ask.fill]) : null;
+        check(!!fill && apart(fill, icon('discussing')) <= 2 && ratio(words, fill) >= 4.5,
+          `${name}: "to decide" is filled with the amber of discussing, and its words are easy to read on it`, { fill, discussing: icon('discussing'), words, contrast: fill && words ? ratio(words, fill) : null });
+        const waitRow = over(c.listed['Wait for the CI run'], c.under), parkRow = over(c.listed['Port to Windows'], c.under), askRow = over(c.listed['Pick the grey'], c.under);
+        check(greyish(waitRow) && greyish(parkRow) && apart(waitRow, parkRow) >= 10,
+          `${name}: in the bar's hover list the waiting row's clock and the parked row's pause are both grey, the parked one fainter`, { waitRow, parkRow, apart: apart(waitRow, parkRow) });
+        check(apart(askRow, icon('discussing')) <= 2, `${name}: and the row waiting for the user's answer has the amber of discussing`, { askRow, discussing: icon('discussing') });
+        const bar = await f.locator('[data-agent-plus-plan-bar]').boundingBox().catch(() => null);
+        const list = await f.locator('[data-agent-plus-plan-bar-list]').boundingBox().catch(() => null);
+        return bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
+          height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
+      };
+      const barLook = (name) => ({ pointer: true, expect: `The plan bar in the ${name} theme, one line: a list icon (and the word Plan where the bar is wide enough), then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), a grey clock (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar), its words easy to read. The four bubbles are easy to tell apart by colour, the grey clock reads as quiet next to the others, and only the discussing bubble and to decide share the amber. Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is grey, the pause of Port to Windows a fainter grey, and Pick the grey has an amber question mark. The grey clock bubble on the bar is the palest of the four.` });
+      await look('plan-bar-dark', barLook(THEMES.dark), await barIn(THEMES.dark));
+      await unhover();
+      await look('plan-bar-light', barLook(THEMES.light), await barIn(THEMES.light));
+      await unhover();
+      await look('plan-bar-hc-dark', barLook(THEMES.hcDark), await barIn(THEMES.hcDark));
+      await unhover();
+      await look('plan-bar-hc-light', barLook(THEMES.hcLight), await barIn(THEMES.hcLight));
+      await unhover();
+      /* The Work plan view's icons say the same as the bar. */
+      await theme(THEMES.dark);
+      await showPlanView();
+      const statesIn = async (name) => {
+        await theme(name);
+        await sleep(800);
+        const rows = await until(async () => { const r = await treeRows('agentPlus.workPlan'); return r && r.some((x) => /Wait for the CI run$/.test(x.title)) && r; }, 15000, 300);
+        const of = (t) => (rows || []).find((x) => x.title.endsWith(t)) || {};
+        const want = { 'Draw the bubbles': 'charts.blue', 'Wait for the CI run': 'descriptionForeground', 'Talk over the palette': 'charts.yellow', 'Write the docs': 'charts.purple',
+          'Port to Windows': 'disabledForeground', 'Pick the grey': 'charts.yellow' };
+        const wrong = [];
+        for (const [t, colour] of Object.entries(want)) { const got = of(t).color, exp = await themeColor(colour); if (got !== exp) wrong.push({ row: t, got, want: `${colour} ${exp}` }); }
+        check(!!rows && !wrong.length && of('Pick the grey').icon === 'codicon-question',
+          `${name}: in the Work plan view, doing is blue, waiting on someone else grey, discussing and the question for the user amber, to do purple and parked a fainter grey`, wrong.length ? wrong : rows);
+      };
+      const statesLook = (name) => ({ expect: `The Agent Plus side bar's Work plan of Plan bar colours in the ${name} theme: Draw the bubbles with a blue triangle, Wait for the CI run with a grey clock, Talk over the palette with an amber speech bubble, Write the docs with a purple ring, Port to Windows with a fainter grey pause, Pick the grey with an amber question mark, and List the states done. Waiting and parked can be told apart, and nothing but the question and the discussing row is amber.` });
+      await statesIn(THEMES.dark);
+      await look('plan-states-dark', statesLook(THEMES.dark), page.locator('#workbench\\.parts\\.sidebar'));
+      await statesIn(THEMES.light);
+      await look('plan-states-light', statesLook(THEMES.light), page.locator('#workbench\\.parts\\.sidebar'));
+    } finally {
+      await theme(THEMES.dark);
+      await src('return src.close(arg);', 'bar');
+      await conversations(listed);
+      await openNotes();
+    }
   });
 
   await step('plan-notice', async () => {
@@ -2878,8 +2885,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await w.hostUp(before);
     await src('return src.addOther(arg);', []);
     await showSessions('agentPlus.sessions');
-    const title = await until(() => sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'); return b && /Claude Code|Codex/.test(b.title) ? b.title : null; }), 15000, 300);
-    check(/start in Codex\b/.test(title || ''), 'after a reload the New bar still starts with Codex, the agent picked last', title);
+    /* Each agent comes back when its extension starts, and until Codex has, the bar names the first agent that has. */
+    const newTitle = () => sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'); return b ? b.title : null; });
+    const title = await until(async () => { const t = await newTitle(); return /start in Codex\b/.test(t || '') && t; }, 15000, 300);
+    check(!!title, 'after a reload the New bar still starts with Codex, the agent picked last', title || await newTitle());
   });
   await shut();
 
