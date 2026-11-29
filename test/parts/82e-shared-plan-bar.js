@@ -126,7 +126,7 @@ module.exports = async ({ eq, root, wait }) => {
     const view = fs.readFileSync(path.join(root, 'src', 'workplan-view.js'), 'utf8');
     const asked = (/ThemeIcon\('question', new vscode\.ThemeColor\('([\w.]+)'\)\)/.exec(view) || [])[1] || '';
     eq([bar.ASK.replace(/^var\(--vscode-([\w-]+).*$/, '$1'), asked.replace('.', '-')], [bar.COLOR.discussing.replace(/^var\(--vscode-([\w-]+).*$/, '$1'), 'charts-yellow'],
-      '"to decide" is filled with the colour the work plan view uses for its question mark, the amber of discussing');
+      '"to decide" has the colour of the work plan view\'s question mark, which discussing uses too');
     eq(new Set(Object.values(bar.COLOR)).size, Object.keys(bar.COLOR).length, 'no two states of the bar share a colour');
   }
   {

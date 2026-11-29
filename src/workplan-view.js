@@ -50,9 +50,9 @@ const LOOK = {
   doing: { icon: 'debug-start', color: 'charts.blue', word: 'doing' },
   /* Started, and now held up by someone outside the conversation - another team, a job running elsewhere, or the user,
      whose question then has the amber question mark instead. A clock face in neutral grey. The shape says time is
-     passing, which is the whole of what this state means; grey because nothing on the row is for the user to do, and
-     the amber of the user's decisions stays theirs. It is its own state because without it a row that is waiting gets
-     marked `doing`, and a tree that shows those as being worked on gets wrong the one thing it is watched for. */
+     passing, which is the whole of what this state means; grey because nothing on the row is for the user to do. It
+     is its own state because without it a row that is waiting gets marked `doing`, and a tree that shows those as
+     being worked on gets wrong the one thing it is watched for. */
   waiting: { icon: waitingIcon(vscode.version), color: 'descriptionForeground', word: 'waiting' },
   parked: { icon: 'debug-pause', color: 'disabledForeground', word: 'parked' },
   done: { icon: 'pass-filled', color: 'charts.green', word: 'done' },
