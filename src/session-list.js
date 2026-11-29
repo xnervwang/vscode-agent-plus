@@ -610,9 +610,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   const openNow = (r) => r.here || r.elsewhere.length > 0 || rules.busy(r);
   /*
-   * After each build: a temporary row shown again has its grace period cleared; one closed gets its closing time and
-   * due time written to the store at once. `was` is the previous `look`. A record a source or a supervisor
-   * added before the list showed its conversation is dropped if the conversation turns out too old for addTemporary().
+   * After each build, brings the closing and due times of temporary rows in the store up to date. `was` is the previous
+   * `look`. A record a source or a supervisor added before the list showed its conversation is dropped if the
+   * conversation turns out too old for addTemporary().
    * Records whose conversation the source no longer lists, when its list is complete, are dropped after TEMP_GONE_MS.
    */
   function checkTemps(was) {
