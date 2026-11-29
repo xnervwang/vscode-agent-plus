@@ -5,10 +5,9 @@
 /* Styles for the session list (src/page/session-list-page.js). Sizes follow Codex Plus's list, which follows Claude
    Code's: 28 px rows with 6 px corners, 26 px section headers, capitals for section labels. Each section header has a
    band of the theme's section header colour with a line above and below, to set the sections apart at a glance. Colours
-   come from VS Code theme variables, except the five status dots, which keep fixed colours so that they look the same
-   in every theme, and the blue of a conversation open in this window (--sl-here): one shade for each kind of theme,
-   each deeper than the blue dot of a waiting dialog. The row in front is tinted with it, so it stands out from the grey
-   section bands. */
+   come from VS Code theme variables, except the four status dots, which keep fixed colours so that they look the same
+   in every theme, and the blue of a conversation open in this window (--sl-here): one shade for each kind of theme.
+   The row in front is tinted with it, so it stands out from the grey section bands. */
 html, body { margin: 0; padding: 0; height: 100%; }
 body { --sl-here: #2563eb; }
 body.vscode-light { --sl-here: #1d4ed8; }
@@ -164,7 +163,6 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-logo { position: relative; flex: none; width: 16px; height: 16px; }
 .sl-dot { position: absolute; top: -3px; right: -4px; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
 .sl-dot.d-none { display: none; }
-.sl-dot.d-blue { background: #3b82f6; box-shadow: 0 0 0 1.5px var(--vscode-sideBar-background); }
 .sl-dot.d-red { background: #ef4444; box-shadow: 0 0 0 1.5px var(--vscode-sideBar-background); }
 .sl-dot.d-green { background: #22c55e; box-shadow: 0 0 0 1.5px var(--vscode-sideBar-background); }
 .sl-dot.d-redRing { border: 2px solid #ef4444; background: var(--vscode-sideBar-background); }
@@ -192,7 +190,7 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 }
 .sl-badge.sl-dim { opacity: .6; }
 .sl-procs { flex: none; font-size: .85em; color: var(--vscode-errorForeground, #f14c4c); }
-/* A pinned row's pin is filled and purple, as is its Unpin button: the dot already uses green, blue and red for what a
+/* A pinned row's pin is filled and purple, as is its Unpin button: the dot already uses green and red for what a
    conversation is doing, so purple is not read as one of those. */
 .sl-pinned { flex: none; display: flex; color: var(--vscode-charts-purple, #b180d7); }
 .sl-pinned svg.sl-icon { width: 14px; height: 14px; }

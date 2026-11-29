@@ -16,24 +16,27 @@
  */
 
 const DAY_MS = 24 * 3600 * 1000;
-const DOTS = ['blue', 'red', 'redRing', 'green', 'greenRing', ''];
+const DOTS = ['red', 'redRing', 'green', 'greenRing', ''];
 const FILTERS = ['all', 'open', 'running', 'needs'];
 
-/* A dialog waiting for the user takes precedence over a question in the plan, and both over a turn or background work
-   running. A question while a turn or background work runs is drawn as a ring, since the agent is not yet waiting on
-   it. */
+/* Red for whatever waits on the user: a dialog (a permission, a choice, a question form, a plan to review), or a question
+   in the plan asked after their last message. Both come before a turn or background work running. A question while a
+   turn or background work runs is drawn as a ring, since the agent is not yet waiting on it. */
 function dotOf(row) {
   const a = row && row.activity;
-  const kind = row && row.waitingFor && row.waitingFor.kind;
-  if (a === 'waiting' && kind !== 'planQuestion') return 'blue';
   const busy = a === 'working' || a === 'background';
-  if (row && (row.asks || (a === 'waiting' && kind === 'planQuestion'))) return busy ? 'redRing' : 'red';
+  if (row && (row.asks || a === 'waiting')) return busy ? 'redRing' : 'red';
   if (a === 'working') return 'green';
   if (a === 'background') return 'greenRing';
   return '';
 }
 
-const needsYou = (row) => ['blue', 'red', 'redRing'].includes(dotOf(row));
+/* Whether a dialog, rather than a question in the plan, is what the conversation waits on. */
+const dialogOf = (row) => !!row && row.activity === 'waiting' && !!row.waitingFor && row.waitingFor.kind !== 'planQuestion';
+
+/* Needs you: a red dot or ring. The session list's Needs you filter, its count and badge, the status bar's
+   "N conversations need you" and the Conversations tab's badge all count this. */
+const needsYou = (row) => ['red', 'redRing'].includes(dotOf(row));
 const runs = (row) => !!row && (row.activity === 'working' || row.activity === 'background');
 const busy = (row) => !!row && (runs(row) || row.activity === 'waiting');
 
@@ -91,10 +94,11 @@ function sections(rows, { groups = [], recent = 10 } = {}) {
   return out;
 }
 
+/* A row whose state its source has not read yet (`detail` false) draws no dot, so it is not in Needs you either. */
 function passes(row, filter) {
   if (filter === 'open') return !!row.here;
   if (filter === 'running') return runs(row);
-  if (filter === 'needs') return needsYou(row);
+  if (filter === 'needs') return row.detail !== false && needsYou(row);
   return true;
 }
 
@@ -150,5 +154,5 @@ function matches(row, query) {
   return q.length >= 4 && !/\s/.test(q) && String(row.sessionId || '').toLowerCase().includes(q);
 }
 
-module.exports = { dotOf, needsYou, runs, busy, stripeOf, unread, compare, sections, passes, counts, archiveDue, deleteBlocker,
+module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, compare, sections, passes, counts, archiveDue, deleteBlocker,
   deleteDueAt, deleteDue, matches, DAY_MS, DOTS, FILTERS };

@@ -9,7 +9,8 @@
  * listing, which stays in that extension's source.
  *
  * A conversation's state (turn running, permission prompt, unread reply, idle) is its source's. Its plan adds the
- * `doing` rows and the questions on rows waiting on the user; any question marks the conversation as needing the user.
+ * `doing` rows and the questions on rows waiting on the user; a question asked after the user's last message marks the
+ * conversation as needing the user, as its dot does (src/session-rules.js).
  *
  * The source also reports its activity (working, background, waiting, stopped), and a question put after the user's
  * last message (`lastUserAt`) makes it waiting.
@@ -18,7 +19,7 @@ const fs = require('fs');
 const { OPEN_STATES, countUnknown } = require('./workplan');
 const { folderTest, planQuestions } = require('./folders');
 const { topRows } = require('./brief');
-const { dotOf } = require('./session-rules');
+const { dotOf, needsYou } = require('./session-rules');
 const { ACTIVITIES, activityOfState } = require('./sources');
 
 /* Stopped conversations are listed only while their plan was written within this many days. */
@@ -62,20 +63,23 @@ function entry(c, plan, located) {
   const nodes = plan && plan.nodes;
   const questions = planQuestions(nodes).map((q) => ({
     row: q.num, title: q.title, question: q.question, since: q.since, state: q.state, note: q.note, detail: q.detail }));
-  let state = c.running ? c.state : 'idle';
-  if (questions.length && state !== 'prompt') state = 'needs';
   /* The dot, as the session list draws it (src/session-rules.js). */
   const own = c.running === false ? 'stopped' : ACTIVITIES.includes(c.activity) ? c.activity : activityOfState(c.state);
   const asks = c.lastUserAt > 0 && questions.some((q) => q.since > c.lastUserAt);
+  let state = c.running ? c.state : 'idle';
+  if (asks && state !== 'prompt') state = 'needs';
+  const dot = dotOf({ activity: own, waitingFor: own === 'waiting' ? c.waitingFor || null : null, asks });
   const top = nodes && nodes.find((n) => OPEN_STATES.includes(n.state));
+  const activity = activityOf(c, questions);
   return {
     sessionId: c.sessionId, cwd: c.cwd, running: c.running, state, questions,
-    activity: activityOf(c, questions), unseen: c.unseen === true,
-    dot: dotOf({ activity: own, waitingFor: own === 'waiting' ? c.waitingFor || null : null, asks }),
-    /* Whether the conversation waits on a question in its plan, as its dot and the session list's "Needs you" count
-       it: one asked after the user's last message. A source that gives no lastUserAt draws no such dot, so any question
-       counts. */
-    asksYou: c.lastUserAt > 0 ? asks : questions.length > 0,
+    activity, unseen: c.unseen === true,
+    /* What it waits for, as withPlan() gives it. */
+    waitingFor: activity !== 'waiting' ? null : own === 'waiting' ? c.waitingFor || null : { kind: 'planQuestion' },
+    dot,
+    /* Whether a question in its plan, asked after the user's last message, waits on the user; and whether anything
+       does, as the session list's Needs you counts it (src/session-rules.js needsYou). */
+    asksYou: asks, needs: needsYou({ activity: own, asks }),
     doing: doingRows(nodes), open: openCount(nodes), unknown: countUnknown(nodes),
     hasPlan: located || plan ? !!(plan && !plan.error) : c.hasPlan === true,
     title: c.title || (plan && plan.title) || (top && top.title) || c.sessionId,

@@ -152,7 +152,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const flat = (mm) => Object.fromEntries(mm.sections.map((s) => [s.key, s.rows.map((r) => r.title)]));
     const byTitle = (mm, title) => mm.sections.flatMap((s) => s.rows).find((r) => r.title === title);
     eq([flat(m).ungrouped, m.counts, byTitle(m, 'Alpha').stripe, byTitle(m, 'Beta').stripe, byTitle(m, 'Dialog').dot, byTitle(m, 'Asks').dot, byTitle(m, 'Beta').dot],
-      [['Beta', 'Alpha', 'Asks', 'Dialog', 'Other agent'], { all: 5, open: 2, running: 1, needs: 2 }, 'here', 'here', 'blue', 'red', 'green'],
+      [['Beta', 'Alpha', 'Asks', 'Dialog', 'Other agent'], { all: 5, open: 2, running: 1, needs: 2 }, 'here', 'here', 'red', 'red', 'green'],
       'rows of every source in one list, background and empty ones hidden, a tab or a sidebar here drawn as open here, with their dots and counts');
     eq(byTitle(m, 'Other agent').stripe, '', 'only a source that lists the shows feature is asked whether its sidebar shows a conversation');
     const placeLine = (mm, title) => byTitle(mm, title).hover.split('\n').filter((l) => l.startsWith('Open in this window'));

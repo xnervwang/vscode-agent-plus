@@ -24,12 +24,11 @@ const { textFor } = require('./conversations-text');
 const { envelope, onEnvelopeChange } = require('./envelope');
 const { keyPart } = require('./sources');
 
-/* The icon for each of the session list's dots (src/session-rules.js dotOf): blue for a dialog waiting, red for a question
-   asked once the agent stopped, hollow red for one asked while it still runs, green for a turn running, hollow green for
+/* The icon for each of the session list's dots (src/session-rules.js dotOf): red for a dialog or a question waiting for
+   the user, hollow red for a question asked while the agent still runs, green for a turn running, hollow green for
    background work only. A conversation with no dot has a blank of the same size, so its title stays where the others'
    are. The tooltip names the activity, for a reader who cannot tell the colours apart. */
 const LOOK = {
-  blue: ['circle-filled', 'charts.blue'],
   red: ['circle-filled', 'charts.red'],
   redRing: ['circle', 'charts.red'],
   green: ['circle-filled', 'charts.green'],
@@ -184,7 +183,7 @@ class ConversationsProvider {
       const q = element.q;
       const item = new vscode.TreeItem(`${q.row}. ${q.question}`);
       item.id = `conversations/${where}/?${q.row}`;
-      item.iconPath = new vscode.ThemeIcon('question', new vscode.ThemeColor('charts.orange'));
+      item.iconPath = new vscode.ThemeIcon('question', new vscode.ThemeColor('charts.yellow'));
       item.description = t.asked(ageSince(q.since));
       item.tooltip = `${q.question}\n\n${q.row}. ${q.title}`;
       item.command = { command: 'agentPlus.answerQuestion', title: 'Answer it', arguments: [questionOf(c, q, sourceId)] };

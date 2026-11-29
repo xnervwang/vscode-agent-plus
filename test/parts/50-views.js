@@ -29,7 +29,8 @@ function sources(vscode, dirs, logo) {
     planPath: (id) => path.join(dirs.codex, id + '.json'), planDir: () => dirs.codex,
     sessionForTab: (tab) => (tab.input === codexTab.input ? T : tab.input === freshTab.input ? '' : null),
     onDidFocus: codexFocus.event, isFocused: () => state.focused,
-    listConversations: async () => [{ sessionId: T, title: 'Codex task', cwd: dirs.ws, state: 'working', running: true, lastActiveAt: Date.now() }],
+    listConversations: async () => [{ sessionId: T, title: 'Codex task', cwd: dirs.ws, state: 'working', running: true, lastActiveAt: Date.now(),
+      lastUserAt: Date.now() - 3600e3 }],
     onDidChangeConversations: codexChanged.event,
     reveal: async (id) => { state.revealed.push(id); return false; },
   };
@@ -43,7 +44,8 @@ function sources(vscode, dirs, logo) {
 
 module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   const ws = tmp('ws'), codexDir = tmp('codex-plans'), claudeDir = tmp('claude-plans');
-  fs.writeFileSync(path.join(codexDir, T + '.json'), JSON.stringify({ nodes: [{ title: 'codex row', state: 'waiting', waitingOn: 'user', question: 'Merge it?' }] }));
+  fs.writeFileSync(path.join(codexDir, T + '.json'), JSON.stringify({ nodes: [{ title: 'codex row', state: 'waiting', waitingOn: 'user', question: 'Merge it?',
+    asked: new Date().toISOString() }] }));
   fs.writeFileSync(path.join(claudeDir, T + '.json'), JSON.stringify({ nodes: [{ title: 'claude row', state: 'todo' }] }));
   const logo = path.join(tmp('logo'), 'blossom.svg');
   fs.writeFileSync(logo, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M1 1h4"/></svg>');

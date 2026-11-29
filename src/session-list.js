@@ -147,9 +147,10 @@ function resultsOf(answer, ids, why) {
 }
 
 /*
- * `host` is { vscode, registry, say, trusted(), settings(), memento, globalMemento, asksOf(sourceId, session), open(target),
- * shared(name) }. `asksOf` says whether the conversation's plan asks the user a question put after their last
- * message; `open` brings another window's conversation forward (src/window-open.js).
+ * `host` is { vscode, registry, say, trusted(), settings(), memento, globalMemento, asksOf(sourceId, session), waitOf(sourceId,
+ * sessionId), open(target), shared(name) }. `asksOf` says how many questions the conversation's plan puts to the user
+ * after their last message; `waitOf` gives { waitingFor } while any window reports the conversation waiting for the
+ * user, else null; `open` brings another window's conversation forward (src/window-open.js).
  */
 function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid } = {}) {
   const { vscode, registry, say = () => {} } = host;
@@ -167,6 +168,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
   const lastFront = new Map();
   let rows = new Map();
+  /* The rows the Needs you filter keeps, as the last build made them (see build()). */
+  let needList = Object.freeze([]);
   let modelValue = null;
   let closed = false;
   let timer = null;
@@ -324,15 +327,19 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
            entry names the window. */
         const elsewhere = others.map((w) => ({ kind: 'vscode', label: windowLabel(w), detail: [], running: false, known: true }))
           .concat(x.elsewhere.filter((y) => y.kind !== 'vscode' || !others.length));
-        let asks = false;
-        /* Open here or elsewhere, or running, its plan is read however long ago it was last active, as the status bar's
-           count reads it. */
-        const near = look.here.has(k) || elsewhere.length > 0 || rules.busy(x);
-        try { asks = !!(host.asksOf && host.asksOf(e.id, x, { near })); } catch (_) { asks = false; }
-        const running = rules.runs(x);
-        if (running && !runFrom.has(k)) runFrom.set(k, +x.lastActiveAt || 0);
-        next.set(k, Object.assign({}, x, { key: k, sourceId: e.id, asks, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere,
-          sortAt: running ? runFrom.get(k) : +x.lastActiveAt || 0,
+        /* A wait another window reports, which this source's own list may not show yet, makes the row wait here too, so
+           that its dot and every count of the conversations that need the user change together. */
+        let wait = null;
+        try { wait = x.activity === 'waiting' || !host.waitOf ? null : host.waitOf(e.id, x.sessionId) || null; } catch (_) { wait = null; }
+        const own = wait ? Object.assign({}, x, { activity: 'waiting', waitingFor: wait.waitingFor || null, detail: true }) : x;
+        let questions = 0;
+        /* Open here or elsewhere, or running, its plan is read however long ago it was last active. */
+        const near = look.here.has(k) || elsewhere.length > 0 || rules.busy(own);
+        try { questions = host.asksOf ? Number(host.asksOf(e.id, own, { near })) || 0 : 0; } catch (_) { questions = 0; }
+        const running = rules.runs(own);
+        if (running && !runFrom.has(k)) runFrom.set(k, +own.lastActiveAt || 0);
+        next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere,
+          sortAt: running ? runFrom.get(k) : +own.lastActiveAt || 0,
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, pinned: rec.pinned, color: rec.color,
           pinnedAt: !rec.pinned ? 0 : rec.pinnedAt || pinSeen.get(k) || (pinSeen.set(k, now()), pinSeen.get(k)),
           seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) ? 0 : closedAt.get(k) || 0,
@@ -341,6 +348,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
     for (const k of [...runFrom.keys()]) if (!next.has(k) || !rules.runs(next.get(k))) runFrom.delete(k);
     rows = next;
+    needList = Object.freeze([...rows.values()].filter((r) => !r.hidden && rules.passes(r, 'needs')).map((r) => Object.freeze({
+      key: r.key, sourceId: r.sourceId, sessionId: r.sessionId, title: withoutMarks(r.title) || r.sessionId, cwd: r.cwd || '',
+      waitingFor: r.activity === 'waiting' ? r.waitingFor || null : null, dialog: rules.dialogOf(r), questions: r.questions || 0 })));
   }
 
   /* When the list will delete each conversation, by source; onDidChangeSessionDeletionDue fires when that changes. */
@@ -945,8 +955,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     ];
   }
 
-  const DOT_WORDS = { blue: 'A dialog waits for you', red: 'Asked you a question and stopped', redRing: 'Asked you a question and is still working',
+  /* The hover's words for a row's dot: the two reds say whether a dialog or a question in the plan waits. */
+  const DOT_WORDS = { red: 'Asked you a question and stopped', redRing: 'Asked you a question and is still working',
     green: 'A turn is running', greenRing: 'Background work is running', '': '' };
+  const dotWords = (r, dot) => (dot === 'red' && rules.dialogOf(r) ? 'A dialog waits for you' : DOT_WORDS[dot] || '');
 
   function rowView(r, sectionLabel, depth) {
     const e = entryOf(r.sourceId);
@@ -960,14 +972,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     for (const x of r.elsewhere) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of x.detail) where.push(`  ${d}`); }
     const hover = [`${sources.labelOf(e ? e.source : null)} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
-      DOT_WORDS[dot], ...where, r.processes ? `Open in ${r.processes} processes at once` : '', ...r.badges.map((b) => b.tooltip).filter(Boolean),
+      dotWords(r, dot), ...where, r.processes ? `Open in ${r.processes} processes at once` : '', ...r.badges.map((b) => b.tooltip).filter(Boolean),
       ...r.hover].filter(Boolean);
     return {
       key: r.key, s: r.sourceId, id: r.sessionId, title: withoutMarks(r.title) || '(untitled)', time: span, detail: r.detail, dot, stripe: rules.stripeOf(r),
       color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward,
       badges: r.badges, branch: r.branch, worktree: r.worktree, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!(r.group && store.groupKnown(r.group) && store.groups().some((g) => g.id === r.group)),
-      here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: !!r.detail && rules.needsYou(r),
+      here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'),
       ctx: { row: true, here: r.here, archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && canTemp(r.sourceId),
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'),
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
@@ -1154,7 +1166,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   return {
     refresh: (o) => { attach(); return refresh(o); },
-    schedule: () => { attach(); schedule(); },
+    /* `ms`, when given, is how long to wait before the refresh; otherwise the usual debounce. */
+    schedule: (ms) => { attach(); schedule(Number.isFinite(ms) ? ms : undefined); },
     model: () => modelValue || buildModel(),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     act, groupAct, create, chooseNew, rename, open: openRow, accountLink, noticeAction, sweep,
@@ -1190,6 +1203,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     reopenLast() { const c = closedList().find((x) => !look.here.has(x.k) && rows.has(x.k)); if (c) return openRow(c.k, c.where); return null; },
     /* Rows and their keys, for the find command and the tests. */
     rows: () => [...rows.values()],
+    /* The conversations that need the user, as the Needs you filter and its count have them since the last build:
+       [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog, questions }], frozen. */
+    needing: () => needList,
     manages: () => !closed && (host.trusted ? host.trusted() : true),
     deletionDue: dueOf,
     onDidChangeDeletionDue(fn) { dueListeners.add(fn); return { dispose: () => dueListeners.delete(fn) }; },

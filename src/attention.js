@@ -29,9 +29,9 @@
  * is not: a machine-wide list can be half a minute old, and a wait it still reports after that window saw the wait end
  * would hide the next one, which then goes unannounced.
  *
- * The user is looking at the conversation the focused window shows in front, so it gets no notification and no count
- * in any window. One that window shows anywhere else, in a tab behind others or a side bar, gets no notification
- * either: the user is already in the window where it is answered, and its tab's dot and the count show it.
+ * The user is looking at the conversation the focused window shows in front, so it gets no notification in any window.
+ * One that window shows anywhere else, in a tab behind others or a side bar, gets no notification either: the user is
+ * already in the window where it is answered, and its tab's dot and the count show it.
  *
  * A window without the focus keeps what it would have shown, and once it gets the focus shows, once, what of that still
  * needs the user. Every window notes in its file, with the time, each conversation it has told the user about or found
@@ -398,7 +398,12 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     if (written) { try { fs.unlinkSync(own); } catch (_) { /* gone */ } }
   }
 
-  return { publish, refresh, dispose, items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []) };
+  /* The conversations some window reports waiting for the user, the one in front of them included, as of the last
+     refresh; none while notifications are off. */
+  const waiting = () => (union && settings().enabled ? [...union.values()].filter((it) => it.kind === 'waiting' && !held(it.key)) : []);
+
+  return { publish, refresh, dispose, waiting,
+    items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []) };
 }
 
 module.exports = { createAttention, itemsOf, readAll, message, keyOf, kindOf, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, BATCH_MS, STABLE_MS,

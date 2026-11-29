@@ -27,12 +27,19 @@ module.exports = async ({ eq, root }) => {
     row({ title: 'background', activity: 'background' }),
     row({ title: 'stopped' }),
   ].map((r) => [r.title, R.dotOf(r)]);
-  eq(dots, [['dialog', 'blue'], ['dialog with a question too', 'blue'], ['no reason', 'blue'], ['asked, stopped', 'red'],
+  eq(dots, [['dialog', 'red'], ['dialog with a question too', 'red'], ['no reason', 'red'], ['asked, stopped', 'red'],
     ['asked through the plan', 'red'], ['asked, still working', 'redRing'], ['asked, background left', 'redRing'],
     ['working', 'green'], ['background', 'greenRing'], ['stopped', '']],
-  'a dialog waiting is blue and comes first; a plan question is red, or a red ring while a turn or background work runs; then a turn is green, background work alone a green ring, and the rest have no dot');
+  'a dialog waiting is red, as a plan question is, or a red ring while a turn or background work runs; then a turn is green, background work alone a green ring, and the rest have no dot');
+  eq(R.DOTS.includes('blue'), false, 'no dot is blue: blue is the stripe of a conversation open in this window');
   eq([R.needsYou(row({ title: 'a', activity: 'waiting' })), R.needsYou(row({ title: 'b', asks: true, activity: 'working' })),
-    R.needsYou(row({ title: 'c', activity: 'working' }))], [true, true, false], 'Needs you is blue and both reds');
+    R.needsYou(row({ title: 'c', activity: 'working' }))], [true, true, false], 'Needs you is both reds');
+  eq([R.dialogOf(row({ title: 'a', activity: 'waiting', waitingFor: { kind: 'permission' } })), R.dialogOf(row({ title: 'b', activity: 'waiting', waitingFor: { kind: 'planQuestion' } })),
+    R.dialogOf(row({ title: 'c', activity: 'waiting' })), R.dialogOf(row({ title: 'd', asks: true }))], [true, false, false, false],
+  'a dialog is a wait for a reason other than a question in the plan');
+  eq([R.passes(row({ title: 'a', activity: 'waiting' }), 'needs'), R.passes(row({ title: 'b', activity: 'waiting', detail: false }), 'needs'),
+    R.counts([row({ title: 'a', activity: 'waiting' }), row({ title: 'b', activity: 'waiting', detail: false }), row({ title: 'c', asks: true })]).needs],
+  [true, false, 2], 'a row whose state is not read yet draws no dot, so neither the filter nor the count has it');
 
   /* ── Stripes ── */
   eq([R.stripeOf(row({ title: 'a', here: true, elsewhere: [{ label: 'x' }], closedAt: 5 })),

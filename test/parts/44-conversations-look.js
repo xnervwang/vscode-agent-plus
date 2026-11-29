@@ -30,7 +30,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       row('bu', 'background', true, { dot: 'greenRing' }), row('q', 'waiting', false, { state: 'needs', questions: [question], dot: 'red' }), row('s', 'stopped', false, { dot: '' }),
       row('su', 'stopped', true, { dot: '' }),
       row('logo', 'background', true, { source: { id: 'codex', label: 'Codex' }, sourceId: 'codex', icon: { light: '/i/l.svg', dark: '/i/d.svg' }, dot: 'greenRing' }),
-      row('p', 'waiting', false, { state: 'prompt', dot: 'blue' }), row('qr', 'working', false, { state: 'needs', questions: [question], dot: 'redRing' })],
+      row('p', 'waiting', false, { state: 'prompt', dot: 'red' }), row('qr', 'working', false, { state: 'needs', questions: [question], dot: 'redRing' })],
     stopped: [], asks: 2 };
     const tree = new cv.ConversationsProvider();
     tree.set(data, '', 'en');
@@ -38,9 +38,9 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const items = top.map((e) => tree.getTreeItem(e));
     const look = (it) => (it.iconPath && it.iconPath.id ? [it.iconPath.id, it.iconPath.color && it.iconPath.color.id] : ['logo', it.iconPath.light]);
     eq(items.map(look), [['circle-filled', 'charts.green'], ['circle-filled', 'charts.green'], ['circle', 'charts.green'], ['circle', 'charts.green'],
-      ['circle-filled', 'charts.red'], ['blank', undefined], ['blank', undefined], ['logo', '/i/l.svg'], ['circle-filled', 'charts.blue'], ['circle', 'charts.red']],
-    'the icon slot shows only the session list\'s dot: green at work, a green ring with only background work, red for a question once stopped, '
-      + 'blue for a dialog waiting, a red ring for a question while still at work, a blank of the same size with no dot');
+      ['circle-filled', 'charts.red'], ['blank', undefined], ['blank', undefined], ['logo', '/i/l.svg'], ['circle-filled', 'charts.red'], ['circle', 'charts.red']],
+    'the icon slot shows only the session list\'s dot: green at work, a green ring with only background work, red for a question once stopped '
+      + 'and for a dialog waiting, a red ring for a question while still at work, a blank of the same size with no dot');
     const deco = tree.decorations;
     const badge = (it) => { const d = it.resourceUri ? deco.provideFileDecoration(it.resourceUri) : undefined; return d ? d.badge : ''; };
     eq(items.map(badge).slice(0, 8), ['', ENVELOPE, '', ENVELOPE, '', '', ENVELOPE, ENVELOPE],
@@ -87,10 +87,11 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const asked = { nodes: [{ title: 'pick', state: 'waiting', waitingOn: 'user', question: 'Which?', since: now - 1000 }] };
     eq([at({}), at({ activity: 'background' }), at({ activity: 'waiting', state: 'prompt', waitingFor: { kind: 'permission', tool: 'Bash' } }), at({ running: false, activity: 'stopped' }, asked),
       at({}, asked), at({ activity: 'background' }, asked), at({ running: false }), at({ running: false, lastUserAt: now }, asked)],
-    ['green', 'greenRing', 'blue', 'red', 'redRing', 'redRing', '', ''],
-    'a conversation\'s dot comes from what the agent is doing and a question put after the user last wrote, as in the session list');
+    ['green', 'greenRing', 'red', 'red', 'redRing', 'redRing', '', ''],
+    'a conversation\'s dot comes from what the agent is doing and a question put after the user last wrote, as in the session list: '
+      + 'a dialog waiting is red like a question');
     const q = tree.getTreeItem(tree.getChildren(top[4])[0]);
-    eq([q.iconPath.id, q.iconPath.color.id], ['question', 'charts.orange'], 'a question row keeps its question mark');
+    eq([q.iconPath.id, q.iconPath.color.id], ['question', 'charts.yellow'], 'a question row keeps its question mark, in the amber of the plan\'s questions');
     tree.set(data, '', 'zh-cn');
     const zh = tree.getTreeItem(tree.getChildren().filter((e) => e.kind === 'conversation')[1]);
     eq(deco.provideFileDecoration(zh.resourceUri).tooltip === d.tooltip, false, 'the badge\'s tooltip follows the view\'s language');
@@ -106,15 +107,15 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       const f = icons.iconsFor({ light: logo, dark: logo }, activity, path.join(idir, 'out'), new Map());
       return f ? [fs.readFileSync(f.light, 'utf8'), fs.readFileSync(f.dark, 'utf8')] : null;
     };
-    const [wl, wd] = read('green'), [bl, bd] = read('greenRing'), [ql, qd] = read('red'), [sl] = read(''), [pl] = read('blue'), [rl] = read('redRing');
+    const [wl, wd] = read('green'), [bl, bd] = read('greenRing'), [ql, qd] = read('red'), [sl] = read(''), [rl] = read('redRing');
     /* The dot is the circle after the masked logo; the mask has one of its own. */
     const circle = (svg) => (/<\/g><circle\b[^>]*>/.exec(svg) || [''])[0];
     eq([circle(wl).includes('fill="#388a34"'), circle(wd).includes('fill="#89d185"'), circle(bl).includes('stroke="#388a34"') && circle(bl).includes('fill="none"'),
       circle(bd).includes('stroke="#89d185"'), circle(ql).includes('fill="#e51400"'), circle(qd).includes('fill="#f14c4c"'), /<circle|mask/.test(sl),
-      circle(pl).includes('fill="#1a85ff"'), circle(rl).includes('stroke="#e51400"') && circle(rl).includes('fill="none"')],
-    [true, true, true, true, true, true, false, true, true],
-    'a logo carries the session list\'s dot in each of its five looks, and is drawn whole when there is no dot');
-    eq([read('unread'), read('working'), read('waiting')], [null, null, null], 'state and activity names are not drawn');
+      circle(rl).includes('stroke="#e51400"') && circle(rl).includes('fill="none"')],
+    [true, true, true, true, true, true, false, true],
+    'a logo carries the session list\'s dot in each of its four looks, and is drawn whole when there is no dot');
+    eq([read('unread'), read('working'), read('waiting'), read('blue')], [null, null, null, null], 'state and activity names are not drawn, nor a dot the list no longer has');
   }
 
   {
