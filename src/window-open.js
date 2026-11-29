@@ -29,8 +29,6 @@ const FORMAT = 1;
 const ANSWER_FORMAT = 2;
 /* How long an asking window waits for another to take its request. */
 const WAIT_MS = 5000;
-/* READY_MS: how long a window that opened a conversation for an answer waits for it to take messages. READY_SLACK_MS:
-   the extra time the asking window allows for the <id>.done that reports it. */
 const READY_MS = 120000;
 const READY_SLACK_MS = 5000;
 /* Files older than this are deleted. */
@@ -42,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /*
  * `here(sourceId, sessionId)` answers whether this window shows that conversation;
- * `reveal(sourceId, sessionId, row)` brings it to the front in this window and resolves true when it did; `front()`
+ * `reveal(sourceId, sessionId, row)` brings it to the front in this window, resolving to true on success; `front()`
  * brings this window itself to the front. For answers, `canPrepare(sourceId, sessionId)` is true also when this
  * window can open that conversation, and `prepare(sourceId, sessionId, row)` opens it here and resolves
  * { ready, reason } once it can take a message or will not.

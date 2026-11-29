@@ -738,7 +738,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   async function openRow(key, where) { return (await opening(key, where, false)).outcome; }
 
   /* openRow's work, as { outcome, reason }. With `quiet`, as when an answer opens the conversation, nothing is shown to
-     the user, and a conversation another VS Code window shows is left there rather than brought forward. */
+     the user, and a conversation another VS Code window shows is not brought forward. */
   async function opening(key, where, quiet) {
     const r = rows.get(key);
     if (!r) return { outcome: 'gone', reason: 'it is not in this window\'s session list' };
@@ -1223,8 +1223,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     quiet: () => quietList,
     /* Whether the list has a row for that conversation, hidden or not. */
     has: (sourceId, sessionId) => rows.has(keyOf(sourceId, sessionId)),
-    /* Used by src/views.js to open a conversation for an answer (its opensForAnswer() says which window does it);
-       openFor() opens it as a click on its row would, without a notice. */
+    /* openFor() opens a conversation for an answer as a click on its row would, without a notice. */
     opensHere: (sourceId, sessionId) => {
       const r = rows.get(keyOf(sourceId, sessionId));
       return !!r && !r.elsewhere.some((x) => x.kind === 'vscode');

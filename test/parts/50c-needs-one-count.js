@@ -68,7 +68,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       waitingFor: { kind: 'permission', tool: 'Bash' } },
     { sessionId: 'front', title: 'In front, waiting', state: 'prompt', activity: 'waiting', running: true, lastActiveAt: now - 7000, waitingFor: { kind: 'choice' } },
   ].map((c) => Object.assign({}, base, c));
-  /* Conversations the source's list of conversations reports waiting while its session list has them stopped. */
+  /* Conversations that the source's listConversations() reports waiting while its session list has them stopped. */
   const lagging = new Set();
   const changed = new vscode.EventEmitter();
   const frontTab = { label: 'In front, waiting', input: { source: 'codex', sid: 'front' } };
@@ -186,8 +186,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   fs.unlinkSync(away);
   eq(await want([2, 2, 2, 2]), [2, 2, 2, 2], 'once that window is gone, the four agree again');
 
-  /* A wait only this window's own attention file holds, which its session list no longer shows: what a tab closed right
-     after its wait was answered leaves while the lists catch up. The row follows the session list, and nothing counts it. */
+  /* A wait that only this window's own attention file still holds and its session list no longer shows, as when a tab
+     is closed right after its wait was answered and the lists have not caught up. The row follows the session list, and
+     nothing counts it. */
   lagging.add('quiet');
   changed.fire();
   const ownWait = () => (own().items || []).some((x) => x.sessionId === 'quiet' && x.activity === 'waiting');
@@ -196,6 +197,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(await during5, [], 'while only this window reports it waiting, the four never differ');
   const quietDot = (views.sessionList.model().sections.flatMap((s) => s.rows).find((r) => r.id === 'quiet') || {}).dot;
   eq([ownWait(), four(), quietDot], [true, [2, 2, 2, 2], ''],
-    'a wait only this window\'s own file reports does not turn its session list row red or add to the count');
+    'a wait reported only in this window\'s own attention file does not turn its session list row red or add to the count');
   b.close();
 };

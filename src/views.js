@@ -404,7 +404,7 @@ function create(host, opts = {}) {
       return await opener.open(Object.assign({}, target, row), { elsewhere: true });
     } catch (e) { say('open: ' + ((e && e.message) || e)); return 'nowhere'; }
   };
-  /* What another window reports a conversation waiting for, for its row in the session list; this window's own sources
+  /* For a row of the session list: the wait another window reports for its conversation. This window's own sources
      give the row its state. */
   const waitOf = (sourceId, sessionId) => {
     const it = needs.waitingElsewhere().find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
@@ -766,8 +766,8 @@ function create(host, opts = {}) {
       sendAnswer(q, text);
     },
   });
-  /* Hands an answer to the window that can type it into the conversation. With `ticket`, the answer view has already
-     marked it as on its way. */
+  /* Sends the answer through the answers folder, which the window that shows the conversation reads. With `ticket`, the
+     answer view has already marked it as on its way. */
   const sendAnswer = (q, text, ticket) => {
     try {
       const c = courierNow();
@@ -792,9 +792,8 @@ function create(host, opts = {}) {
     return 'no VS Code window on this machine has its project open; open the folder it was started in, then send the answer again';
   };
   /*
-   * The conversation is opened first: here when this window shows it, or its session list has it and no other VS Code
-   * window shows it; else by the window that does. The answer then goes as any other, once the conversation can take it;
-   * when it cannot, the draft stays and the view says why.
+   * Opens the conversation first, in the window opensForAnswer() picks, and sends the answer once the conversation can
+   * take it; when it cannot, the draft stays and the view says why.
    */
   const answerStopped = async (q, text) => {
     const ticket = answerView.begin(q.key, 'opening');
