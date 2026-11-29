@@ -31,7 +31,8 @@ module.exports = async ({ eq, tmp, root }) => {
       shared: (name) => path.join(shared, name), asksOf: () => false, open: async () => 'sent', settings: () => ({ tempMinutes: 10 }) };
     return { vscode, control, entries, host, shared, folder };
   }
-  /* A made-up source that can start and delete temporary conversations; `refuse` makes its deletes refused. */
+  /* A made-up source that can start and delete temporary conversations; with `refuse` set to a reason, it refuses
+     deletes with that reason. */
   function source(id, list, { features = ['sessions', 'temporary'], made = '' } = {}) {
     const ev = new fake.EventEmitter();
     const s = {
@@ -90,7 +91,7 @@ module.exports = async ({ eq, tmp, root }) => {
     list.dispose();
   }
 
-  /* ── The due time lives on disk: a window started after it deletes at its first look ── */
+  /* ── The due time is kept on disk: a window started after it has passed deletes at its first refresh ── */
   {
     const shared = tmp('shared');
     const folder = tmp('ws');
@@ -211,7 +212,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([list.addTemporary('codex', 'aged', { by: 'supervisor' }).ok, list.isTemporary('codex', 'aged')], [false, false],
       'without lastUserAt, a conversation started over two minutes ago is refused');
     eq([list.addTemporary('codex', 'bare', { by: 'source' }).ok, list.isTemporary('codex', 'bare')], [false, false],
-      'and one the list gives neither time for does not count as new');
+      'and one listed with neither a start time nor a last user message does not count as new');
     eq(list.addTemporary('codex', 'later', { by: 'source' }), { ok: true, reason: '' }, 'one the list has not shown yet is taken');
     codex.sessions.push(conv('later', { title: 'Old after all', createdAt: now0 - 3 * DAY, lastUserAt: 0 }));
     await list.refresh({ relist: true });
@@ -246,7 +247,7 @@ module.exports = async ({ eq, tmp, root }) => {
     claude.sessions = [conv('slow', { title: 'Slow to exit', createdAt: now0, lastUserAt: now0 })];
     clock = now0 + MIN + 5000;
     await list.refresh({ relist: true });
-    eq([list.store().record('claude-code', 'slow').temp.closedAt, notice()], [now0 + MIN + 5000, 1], 'once the process ends, this window, which closed the tab, tells the user');
+    eq([list.store().record('claude-code', 'slow').temp.closedAt, notice()], [now0 + MIN + 5000, 1], 'once the process ends, this window tells the user');
     list.dispose();
   }
 

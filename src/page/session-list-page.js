@@ -377,7 +377,7 @@
         if (tempOn && b.disabled && cur.create.includes(w)) b.title = `${cur.label} starts temporary conversations only in ${w === 'tab' ? 'the sidebar' : 'a tab'}`;
         else b.title = w === 'tab' ? 'Start a conversation in a new editor tab' : 'Start a conversation in the sidebar';
       }
-      newTemp.title = cur.temporary ? (tempOn ? 'The next new conversation is temporary: it stays out of this list and is deleted after it is closed. Click to turn off'
+      newTemp.title = cur.temporary ? (tempOn ? 'The next new conversation is temporary. Click to turn off'
         : 'Make the next new conversation temporary: it stays out of this list and is deleted after it is closed')
         : `${cur.label} cannot start temporary conversations`;
       fitNew();

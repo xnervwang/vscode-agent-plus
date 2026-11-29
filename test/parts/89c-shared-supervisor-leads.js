@@ -385,7 +385,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       + 'and --temp with any other action is a usage error that writes no request');
   }
 
-  /* --transfer: the script refuses before writing a request what this supervisor does not lead, names the user's
+  /* --transfer: the script refuses what this supervisor does not lead before it writes a request, names the user's
      message by --said-at, and prints the window's answer a line per conversation. */
   {
     const d = world(), T = S(7), said = Date.UTC(2026, 0, 15, 9, 30, 0);
@@ -485,7 +485,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       1, 'Not drafted: the user has written their own answer to it there, and that stays.',
       1, "Not drafted: row 3 of that conversation's plan is not waiting for the user's answer.", 1, 0, true,
       2, 2, 1, 0],
-    'a draft request carries the row, the text, the lead and its term; the script reports drafted, kept and not asked, and an '
-      + 'observer, a malformed or missing row and an empty text write no request');
+    'a draft request carries the row, the text, the lead and its term; the script reports drafted, kept and not asked, and writes no '
+      + 'request for an observer, a malformed or missing row, or an empty text');
   }
 };

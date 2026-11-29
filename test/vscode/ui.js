@@ -407,9 +407,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const editorActions = await page.evaluate(() => [...document.querySelectorAll('.editor-actions .action-label')].map((a) => a.getAttribute('aria-label') || '')
       .filter((t) => /Agent Plus|Conversation/i.test(t)));
     check(!editorActions.length, 'and no button of its own at the top right of the editor', editorActions);
-    /* toasts: the notice stays on screen for the next picture, which is of the notice itself. */
+    /* toasts: keep the notice on screen, as the next picture is of it. */
     await look('alone-window', { toasts: true, expect: 'The whole window with only Agent Plus installed. The activity bar on the left has VS Code\'s own icons only, without the robot icon of Agent Plus - Conversations or the list icon of Agent Plus. The bottom panel has no Conversations or Answer tab, and neither the status bar nor the top right of the editor shows anything of Agent Plus. A notification may show at the bottom right.' });
-    check(!!await toastWith(ALONE, 5000), 'the notice is still on screen after the picture of the whole window', await toasts());
+    check(!!await toastWith(ALONE, 5000), 'the notice is still on screen after the whole-window picture', await toasts());
     await look('alone-notice', { toasts: true, expect: 'A notification at the bottom right saying that Agent Plus is used by Claude Code Plus and Codex Plus, which install it themselves, and does nothing on its own, with the buttons Install Claude Code Plus and Install Codex Plus. No Agent Plus icon in the activity bar on the left, and no Conversations, bell or token mode entry in the status bar.' },
       toastLoc(ALONE));
   });
@@ -624,7 +624,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const read = await convRows() || [];
     const seen = { group: (read.find((r) => r.title === '1 not running, with open rows') || {}).shown || '', child: (read.find((r) => r.title === 'Paused for the night') || {}).shown || '' };
     check(seen.group.startsWith('1 not running') && /Paused for the night 1 open/.test(seen.child),
-      'in the panel\'s half width the group\'s count and the conversation\'s 1 open can be read, not cut off', seen);
+      'in the panel\'s half width neither the group\'s count nor the conversation\'s 1 open is cut off', seen);
     await look('stopped-group', { expect: 'The Conversations view: Running a turn with a green dot, then a row 1 not running, with open rows with a history icon, unfolded (the end of its label may be cut off), and under it Paused for the night with no dot and 1 open · idle beside it; the 1 at the start of the group row and the 1 open are not cut off.' }, pane('agentPlus.conversations'));
   });
 
@@ -702,7 +702,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const answerSays = (f) => f.evaluate(() => ({ row: document.getElementById('row').textContent, question: document.getElementById('question').textContent,
     status: document.getElementById('status').textContent, text: document.getElementById('text').value, send: !document.getElementById('send').disabled,
     box: !document.getElementById('text').disabled, placeholder: document.getElementById('text').placeholder }));
-  /* How the Answer view's page lies in its width: whether anything scrolls sideways, whether a button runs past the
+  /* How the Answer view's page fits its width: whether anything scrolls sideways, whether a button runs past the
      view's edge, and how wide the status line is next to the view. */
   const answerFits = (f) => f.evaluate(() => {
     const width = document.documentElement.clientWidth, st = document.getElementById('status');
@@ -791,7 +791,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const hint = await hintOf(answer);
     check(!!r && r.outcome === 'drafted' && !!shown && shown.send
       && hint === 'Suggested by supervisor "Release supervisor".',
-    'into an empty box it goes as the draft, with a line naming the supervisor above the box, and Send ready', { r, shown, hint });
+    'in an empty box it becomes the draft, with a line above the box naming the supervisor, and Send is enabled', { r, shown, hint });
     await look('answer-suggested', { expect: 'The Answer view with the release branch question; above the box, in grey italics, Suggested by supervisor "Release supervisor".; the box holds From main, after the two fixes are merged.; Send is enabled.' },
       pane('agentPlus.answer'));
     await answer.locator('#text').fill(`${SUGGESTION} Tag it 2.4.`);
@@ -939,7 +939,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         && a[2].icon === 'codicon-question' && a[2].color === orange && /^for 1m · /.test(a[2].description)
         && a[0].icon === 'codicon-circle-large-outline' && a[0].color === purple && opened.test(a[0].description) && !/for/.test(a[0].description),
       'each row\'s icon shows its state, or a question mark on a row waiting for the user\'s answer, with when it was opened beside it, and a doing or waiting row says how long it has been in that state', a);
-      check(/ for 10m\b/.test(a[1].shown) && / for 1m\b/.test(a[2].shown), 'and how long can be read on the row, not cut off, at the side bar\'s width', a.map((r) => r.shown));
+      check(/ for 10m\b/.test(a[1].shown) && / for 1m\b/.test(a[2].shown), 'and the duration is not cut off at the side bar\'s width', a.map((r) => r.shown));
     }
     await look('plan-follows-tab', { expect: 'The Agent Plus side bar shows the Work plan of Asked about the release branch, top to bottom: 3. Update the changelog with a purple ring, 2. Rewrite the parser with a blue triangle and for 10m, 1. Pick the release branch with an orange question mark and for 1m; on each row the for comes first, before the date and time it was opened, and is not cut off. The Agent Plus icon in the activity bar carries a badge of 1.' },
       page.locator('#workbench\\.parts\\.sidebar'));
@@ -2034,7 +2034,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await sleep(300);
     await look('sessions-pin-column', { expect: 'The first rows of Ungrouped are three pinned conversations, Quiet for three weeks (21d), Quiet for a month (4d) and Nothing going on (a few minutes, such as 9m), in some order. Their purple pins stand in one column whether the time after the pin is two or three characters wide. On Quiet for three weeks, whose title is cut short, the red · 2 processes is whole before its pin; the feature-x badge may be cut instead.' }, sidebarBox());
     check(column.every(Boolean) && new Set(column.map((x) => x && x[1])).size === 1, 'the three pins are at the same x', column);
-    /* With its title cut short, the pinned row with a worktree badge still shows its count of processes whole. */
+    /* The pinned row with a worktree badge, whose title is cut short, still shows its whole count of processes. */
     const procs = await sl.evaluate((t) => {
       const r = [...document.querySelectorAll('.sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
       const p = r && r.querySelector('.sl-procs'), m = r && r.querySelector('.sl-marks');
@@ -2613,7 +2613,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     };
     const first = await startTemp();
     check(!!first.made && !!first.made[2] && first.made[2].temporary === true, 'New in tab with the toggle on asks the agent for a temporary conversation', first.made);
-    check(await toggle.getAttribute('aria-pressed') === 'false', 'and the toggle lets go after one');
+    check(await toggle.getAttribute('aria-pressed') === 'false', 'and the toggle turns off after one conversation');
     const title1 = first.conv ? first.conv.title : '';
     const tab1 = await until(async () => (await tabs()).find((t) => t.label === `⏳ ${title1}`) || null, 10000, 300);
     check(!!tab1, 'the new conversation\'s tab title starts with the hourglass', await tabs());

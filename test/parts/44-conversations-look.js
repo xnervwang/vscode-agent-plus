@@ -62,10 +62,10 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       const groupKid = (tree) => tree.getTreeItem(tree.getChildren(tree.getChildren().find((e) => e.kind === 'stopped'))[0]).description;
       eq([said(order), groupKid(order)],
         [[['T asks', '1 question · 2 open · needs you'], ['T bare', 'working · no work plan'], ['1 not running, with open rows', '']], '1 open · idle'],
-        'a narrow view cuts a row from its end, so the counts come first: the questions and open rows, then the state, then that there is no work plan; '
+        'a narrow view cuts a row from its end, so the questions and open rows come first, then the state, then a missing work plan; '
           + 'the Not running group starts with its count');
       order.set(order.data, '', 'zh-cn');
-      eq([said(order)[2][0], groupKid(order)], ['1 个不在运行、计划未完成的对话', '1 项未完成 · 空闲'], 'and so in Chinese');
+      eq([said(order)[2][0], groupKid(order)], ['1 个对话没在运行，计划还没做完', '1 项未完成 · 空闲'], 'and so in Chinese');
     }
     let redrawn = 0;
     deco.onDidChangeFileDecorations(() => { redrawn++; });

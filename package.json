@@ -429,7 +429,7 @@
           "default": 10,
           "minimum": 1,
           "maximum": 1440,
-          "markdownDescription": "Minutes after a temporary conversation is closed until it is deleted from disk, unless you choose **Keep**. A temporary conversation stays out of the **Conversations** list."
+          "markdownDescription": "How long, in minutes, a closed temporary conversation is kept before it is deleted from disk, unless you choose **Keep**. Temporary conversations stay out of the **Conversations** list."
         }
       }
     },

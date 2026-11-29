@@ -113,7 +113,8 @@ function startSessionList(host, opts = {}) {
       qp.onDidHide(() => qp.dispose());
       qp.show();
     },
-    /* New Temporary Conversation: as the New bar would start one, in the agent and place it starts with, temporary. */
+    /* New Temporary Conversation: in the agent and place the New bar would use, or, when that agent has no temporary
+       conversations, in the first agent that has them. */
     newTemporaryConversation: async () => {
       await list.refresh();
       const m = list.model();

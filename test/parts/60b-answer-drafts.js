@@ -73,7 +73,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([(await draft('2', 'Fine.')).outcome, (await draft('9', 'Fine.')).outcome, (await draft('x', 'Fine.')).outcome,
     (await draft('1', '   ')).outcome, (await b.api.answerDraft({ sourceId: 'nobody', sessionId: 'S', row: '1', text: 'a' })).outcome],
   ['notAsked', 'notAsked', 'notReceived', 'notReceived', 'notAsked'],
-  'a row not waiting for the user, a missing row, a malformed row, no text and an unknown source take no suggestion');
+  'no suggestion is taken for a row not waiting on the user, a missing row, a malformed row, an empty text or an unknown source');
 
   /* Another question, suggested and left as it came, then answered somewhere else. */
   const r4 = await draft('1', 'Ship it.', 'T');
@@ -97,7 +97,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await wait(150);
   eq(view.suggested.has(view.current.key), false, 'sending makes the suggestion the user\'s own answer');
 
-  /* The page: the hint stays while the box holds the suggestion as it came. */
+  /* The page itself. */
   const page = runPage(view.html());
   page.post({ type: 'show', key: 'k', running: true, busy: false, conversation: 'Task', row: 'Row 1', question: 'Merge it?', note: '', detail: '',
     draft: 'Yes.', suggested: 'Yes.', suggestedBy: 'Suggested by supervisor "Lead".', notRunning: '', status: '', failed: false });

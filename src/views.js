@@ -208,9 +208,9 @@ function create(host, opts = {}) {
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
     const why = (it) => { const b = waitReason.brief(it.waitingFor); return b ? ` (${b})` : ''; };
-    /* The hover names each conversation once, as the count does. One that waits on its plan's question, or on nothing it
-       names, is listed with its questions; one that waits for something else is listed with the waiting ones, its
-       questions after what it waits for. */
+    /* The hover names each conversation once, as the count does: under the plan questions when it waits on its plan's
+       question or names nothing it waits for, otherwise under the waiting ones, with its questions after what it waits
+       for. */
     const questionsOf = new Map(asking.map((c) => [keyOf(c), c.questions.length]));
     const other = (it) => !!it.waitingFor && it.waitingFor.kind !== 'planQuestion';
     const movedOut = new Set(seen.filter((it) => questionsOf.has(keyOf(it)) && other(it)).map(keyOf));

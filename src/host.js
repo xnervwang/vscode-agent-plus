@@ -477,7 +477,7 @@ function start(context, log, opts = {}) {
     },
     /* With 'sessionList': vscode.Event<{ sourceId }>. */
     onDidChangeSessionDeletionDue: listenDeletionDue,
-    /* With 'temporary' (docs/protocol.md, Temporary conversations): whether that conversation is temporary. */
+    /* With 'temporary' (docs/protocol.md, Temporary conversations). */
     isTemporary(sourceId, sessionId) {
       try { return !closing && !!views && !!views.sessionList && views.sessionList.isTemporary(String(sourceId), String(sessionId)) === true; } catch (_) { return false; }
     },

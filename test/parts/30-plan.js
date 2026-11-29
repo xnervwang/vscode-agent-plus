@@ -94,7 +94,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     const said = new Map(own.getChildren().map((e) => own.getTreeItem(e)).map((i) => [i.label.replace(/^\d+\. /, ''), i.description]));
     const doing = said.get('Rewrite the parser') || '', todo = said.get('Update the changelog') || '';
     eq([/^for 10m · \d\d\/\d\d \d\d:\d\d$/.test(doing), /^\d\d\/\d\d \d\d:\d\d$/.test(todo)], [true, true],
-      'a doing row says how long it has been doing before when it was opened, since a narrow view cuts a description from its end; a todo row shows only when it was opened');
+      'a doing row gives its duration before the time it was opened, since a narrow view cuts a description from its end; a todo row shows only the time it was opened');
   }
   undo();
 };
