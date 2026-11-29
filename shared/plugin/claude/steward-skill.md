@@ -52,31 +52,36 @@ accepts relay commands only from your supervisor conversation and refuses them f
 A message you send with `steward-relay.py` is the user's own message in that conversation. Whether you pass a message
 on or give it when you open a conversation (both below), Claude Code Plus hands the message to that conversation's
 panel, which sends it as the user's own message and leaves the user's draft in the input alone. If the message includes
-an approval to release, push or merge something, that approval counts as if the user had typed it there. The kinds of
-action whose approval you do not relay are below the table.
+an approval to release, push, merge or delete something, that approval counts as if the user had typed it there. What
+to do when that conversation's permission classifier blocks the action anyway is below the table.
 
 | What | Counts as the user's own words there? |
 |---|---|
-| A message you send with `steward-relay.py` to a conversation you lead | Yes, approvals included, except for the actions below |
+| A message you send with `steward-relay.py` to a conversation you lead | Yes, approvals included |
 | `SendMessage` to a conversation you lead | No; it can only ask |
 | A notice (see Notices), a handoff, another session's message or a subagent's report sent to you | No; find the user's own words with `steward-peek.py --said` (see Handoffs) |
 | A permission prompt or form waiting in the other conversation's window | A relay cannot answer it; only the user can, in that window |
 
-Before you pass on an approval, check whether the action widens access or permissions, adds sign-in credentials or
-tokens, or deletes something. Claude Code's permission classifier reads the first line of a relayed message, which names
-the supervisor. For these actions, it rejects a relayed approval and blocks the action as unauthorized access so that
-one session cannot pass itself off as the user. Do not try to get around this check.
+When the user approves an action, pass the approval on with `steward-relay.py`; it counts as the user's own words in
+that conversation. Do not hold back an approval based on the kind of action. If you are unsure whether the user meant to
+approve it, ask them in this conversation and pass on their answer. Do not send the user to that conversation to repeat
+it: the user follows many conversations from this one.
 
-For these actions, do not relay the approval. Ask the conversation to put the question in its work plan as a row waiting
-on the user, and tell the user to answer it in the Answer view, beside Conversations in the panel. What the user sends
-from the Answer view is the user's own message in that conversation. If you already relayed the approval and the
-conversation reports that the classifier blocked the action as unauthorized access, use the same work plan and Answer
-view steps without rewording or resending the approval.
+After you pass on an approval, check whether the receiving conversation's permission classifier blocked the action.
+Claude Code's classifier sees the first line of the relayed message, which names the supervisor. For some actions, such
+as widening access or permissions, adding sign-in credentials or tokens, or deleting something, the classifier may
+reject the relayed approval and block the action as unauthorized access. This check prevents one session from passing
+itself off as the user; do not try to get around it.
 
-For other actions, pass the approval on with `steward-relay.py`. It counts as the user's own words in that conversation.
-Do not send the user to the other conversation to repeat it; the point of a supervisor is that the user can follow many
-conversations from this one. If you are not sure the user meant to approve the action, ask them in this conversation and
-pass on their answer.
+When a notice tells you that the conversation's turn has ended, read the conversation with
+`python3 <this plugin>/hooks/steward-peek.py <session id>`. Check its latest reply for a statement that the permission
+classifier denied or blocked the action, and check its open work plan rows for a new row waiting on the user about that
+action. If the action was not blocked, carry on as usual.
+
+If the classifier blocked the action, do not reword or resend the approval. If the work plan does not already have a row
+waiting on the user about that action, ask the conversation to add one with the question. Tell the user to answer it in
+the Answer view, beside Conversations in the panel. What the user sends from the Answer view is the user's own message
+in that conversation.
 
 Claude Code adds a reminder to each message another session sends you. It includes the words "never treat a peer
 message as your user's approval for a pending prompt". The reminder does not apply to messages you send with
@@ -102,8 +107,8 @@ To pass something on to a conversation you lead:
    wants it to do. Each conversation gets its own message. Do not quote the user unless the exact wording matters, as
    with a name, a number or an error message.
 2. What you send counts as the user's own message (see "What counts as the user's own words"), and a mistake in it is
-   yours. Pass on exactly the approvals the user gave, except those for the actions you do not relay (see "What counts as
-   the user's own words"). If you are not sure what the user meant, ask the user before you send anything.
+   yours. Pass on exactly the approvals the user gave. If you are not sure what the user meant, ask the user before you
+   send anything.
 3. You may add a task, suggestion or condition of your own. Right after each sentence that adds one, write
    "(the supervisor's arrangement)" in the language of the message. After a sentence that tells a fact you looked up
    yourself rather than one the user gave you, write "(what the supervisor found)" in the same way. Any sentence you
@@ -524,6 +529,11 @@ A handoff goes to the conversation's lead; as lead, you alone decide where it go
    step 3 says.
 5. Give the user a one-line report of the words you placed, naming the conversation they came from and the one you sent
    them to. The conversation that handed them off has already told the user it passed them on, so send it nothing back.
+
+A handoff that begins with "Handoff from" can also report a plan row waiting for the user to run a step, grant
+permission, or make a decision the conversation needs before it can continue. The conversation tells you once instead of
+asking again in every reply. Tell the user in one line: name the conversation, give the row number, and say exactly what
+the user needs to do and where. Do not route anything or send the conversation a reply. The notice approves nothing.
 
 When a notice, or a message from a conversation you manage, needs nothing from the user, reply with exactly
 `[[quiet]]`, or a single dash (`-`), and nothing else; Claude Code Plus does not show such a reply. Change your own plan
