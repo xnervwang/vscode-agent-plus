@@ -160,4 +160,44 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([none.text, tab()], ['$(comment-discussion) Conversations 3', undefined], 'with every question answered there is no badge');
     r.close();
   }
+
+  /* The entry is painted on every refresh of the notifications, and VS Code sends each assignment on to the renderer. */
+  {
+    const ws2 = tmp('ws'), plans2 = tmp('plans');
+    const r = boot(root, tmp, { viewOptions: { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, attentionMs: 20, debounceMs: 10 } });
+    r.vscode.workspace.workspaceFolders = [{ uri: r.vscode.Uri.file(ws2) }];
+    const moved = new r.vscode.EventEmitter();
+    const ask = (id) => fs.writeFileSync(path.join(plans2, id + '.json'), JSON.stringify({ nodes: [{ title: 'ask', state: 'waiting', waitingOn: 'user',
+      question: 'Which?', asked: new Date().toISOString() }] }));
+    let listed = [{ sessionId: 'p', title: 'Pick', cwd: ws2, state: 'idle', running: true, lastActiveAt: Date.now(), lastUserAt: Date.now() - 3600e3 }];
+    ask('p');
+    r.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans2, id + '.json'), planDir: () => plans2,
+      listConversations: async () => listed, onDidChangeConversations: moved.event });
+    const item = () => r.control.state.status.find((i) => i.id === 'agentPlus.conversations');
+    for (let t = 0; t < 5000 && item().text !== '$(comment-discussion) 1 conversation needs you'; t += 20) await wait(20);
+    const sets = { text: 0, tooltip: 0, command: 0, show: 0, hide: 0, title: 0 };
+    const counted = (obj, map) => {
+      for (const [prop, key] of Object.entries(map)) {
+        let v = obj[prop];
+        Object.defineProperty(obj, prop, { get: () => v, set: (x) => { sets[key]++; v = x; }, configurable: true });
+      }
+    };
+    const e = item(), show = e.show, hide = e.hide;
+    counted(e, { text: 'text', tooltip: 'tooltip', command: 'command' });
+    e.show = () => { sets.show++; show(); };
+    e.hide = () => { sets.hide++; hide(); };
+    counted(r.control.state.views['agentPlus.conversations'], { title: 'title' });
+    await wait(400);
+    const idle = Object.assign({}, sets);
+    listed = listed.concat({ sessionId: 'q', title: 'Query', cwd: ws2, state: 'idle', running: true, lastActiveAt: Date.now(), lastUserAt: Date.now() - 3600e3 });
+    ask('q');
+    moved.fire();
+    for (let t = 0; t < 5000 && e.text !== '$(comment-discussion) 2 conversations need you'; t += 20) await wait(20);
+    await wait(200);
+    eq([idle, sets.text, sets.tooltip, sets.command, sets.show, sets.title, e.shown],
+      [{ text: 0, tooltip: 0, command: 0, show: 0, hide: 0, title: 0 }, 1, 1, 0, 0, 0, true],
+      'refreshes that change nothing set nothing on the entry or the view\'s title; a second conversation needing the user sets its text and '
+        + 'tooltip once, and the entry stays shown');
+    r.close();
+  }
 };
