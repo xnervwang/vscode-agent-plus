@@ -2251,7 +2251,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       if (!sub || !item) return null;
       const a = sub.getBoundingClientRect(), b = item.getBoundingClientRect();
       const covers = a.left < b.right - 2 && a.right > b.left + 2 && a.top < b.bottom && a.bottom > b.top;
-      return { inPlace: !!sub.querySelector('.sl-ctx-back'), covers, uncovered: covers ? Math.round(Math.max(a.left - b.left, b.right - a.right)) : Math.round(b.width), width: innerWidth };
+      const menu = document.querySelector('.sl-ctx:not(.sl-ctx-sub)').getBoundingClientRect();
+      return { inPlace: !!sub.querySelector('.sl-ctx-back'), covers, uncovered: covers ? Math.round(Math.max(a.left - b.left, b.right - a.right)) : Math.round(b.width), width: innerWidth,
+        peek: Math.round(menu.right - a.right) };
     });
     const menuOn = async (title) => { await page.mouse.move(5, 5); await slRowLoc(title).click({ button: 'right' }); return slMenu(); };
     /* START is a point near the start of an item, which a submenu laid over the menu leaves in view. offBoth moves the
@@ -2341,6 +2343,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slItem('Text Color').hover(START);
     const narrow = await until(async () => { const p = await placed(); return p && p; }, 3000, 100);
     check(!!narrow && !narrow.inPlace && (!narrow.covers || narrow.uncovered >= 40), 'in a narrow side bar, resting the pointer on Text Color opens its submenu too, laid over the menu but clear of the start of Text Color', narrow);
+    check(!!narrow && (!narrow.covers || narrow.peek <= 0), 'and no edge of the menu shows past the right edge of the submenu laid over it', narrow);
     await look('sessions-submenu-narrow', { pointer: true, expect: 'In a narrow side bar, a row\'s menu with the pointer on Text Color and its submenu of colours open over the right part of the menu: the first letters of Text Color, highlighted, show at the left of the submenu, as do those of the items under it.' },
       sidebarBox());
     await slItem('Pin').hover({ position: { x: 8, y: 6 } });
