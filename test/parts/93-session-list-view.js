@@ -40,7 +40,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     for (const n of ['open', 'act', 'groupAct', 'rename', 'renameGroup', 'moveTo', 'create', 'chooseNew', 'wantDetail', 'accountLink', 'noticeAction', 'noteNoDelete']) list[n] = rec(n);
     const v = new V.SessionListView(vscode, { list, extensionUri: vscode.Uri.file('/ext') });
     const view = viewOf(vscode);
+    const set = [];
+    for (const k of ['html', 'options']) {
+      let value = view.webview[k];
+      Object.defineProperty(view.webview, k, { get: () => value, set: (x) => { set.push(k); value = x; }, enumerable: true });
+    }
     v.resolveWebviewView(view);
+    eq(set, ['html', 'options'], 'the page is set before the options, so VS Code never reloads an empty page that has no content security policy');
     const html = view.webview.html;
     const nonce = (/script-src 'nonce-([0-9a-f]+)'/.exec(html) || [])[1];
     eq([!!nonce && html.includes(`<script nonce="${nonce}" src="webview:/ext/src/page/session-list-page.js">`), html.includes('href="webview:/ext/src/page/session-list-page.css"'),

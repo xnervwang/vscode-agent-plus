@@ -56,9 +56,11 @@ class SessionListView {
     this.view = view;
     this.posted = '';
     const dir = vscode.Uri.joinPath(this.extensionUri, 'src', 'page');
-    view.webview.options = { enableScripts: true, localResourceRoots: [dir] };
     const [js, css] = PAGE_FILES.map((f) => view.webview.asWebviewUri(vscode.Uri.joinPath(dir, f)));
+    /* html before options: setting options reloads the current page, which before any html is an empty one without a
+       content security policy, and VS Code reports that. */
     view.webview.html = pageHtml({ js: String(js), css: String(css), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex') });
+    view.webview.options = { enableScripts: true, localResourceRoots: [dir] };
     const subs = [
       view.webview.onDidReceiveMessage((msg) => { this.receive(msg || {}).catch((e) => this.say(`session list: ${(e && e.message) || e}`)); }),
       view.onDidChangeVisibility(() => { if (view.visible) { this.posted = ''; this.post(); this.list.schedule(); } }),
