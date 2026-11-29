@@ -64,11 +64,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         'the window that can open the conversation takes the request, opens it, and says once it can take a message; a window that only shows conversations to bring to the front leaves it');
       eq(await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'slow' }), { taken: true, ready: false, reason: 'it was opened, but could not take messages in time' },
         'when it cannot take a message, the reason comes back to the asking window');
-      eq(await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'nobody' }), { taken: false }, 'a request no window takes in time is not taken');
+      eq(await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'nobody' }), { taken: false }, 'when no window takes the request in time, the asking window is told so');
       eq(fs.readdirSync(dir).filter((n) => n.endsWith('.json')), [], 'and it is withdrawn, so no window takes it afterwards');
       const hung = await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'hung' });
-      eq([hung.taken, hung.ready, /did not say within 5 seconds whether the conversation could take messages/.test(hung.reason)], [true, false, true],
-        'a window that took it and never says is waited for no longer than it has to open the conversation');
+      eq([hung.taken, hung.ready, /did not answer within 5 seconds/.test(hung.reason)], [true, false, true],
+        'the asking window stops waiting for a window that took the request and wrote nothing once that window\'s time to open the conversation is up');
       const opened = [];
       const front = make('d', { here: (s, id) => id === 'shown', reveal: async (s, id) => { opened.push(id); return true; }, front: () => {} });
       const plain = asker.open({ sourceId: 'codex', sessionId: 'shown' });
@@ -144,7 +144,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([posted.length > before, q.running, first.running, first.can, first.notRunning],
       [true, false, false, true, 'Not running. Send opens the conversation first, then sends the answer.'],
       'a question whose conversation is not running can be answered, and the view says that Send opens the conversation first');
-    eq(opening, { kind: 'opening', busy: true, status: 'Opening the conversation. The answer goes once it can take messages...' },
+    eq(opening, { kind: 'opening', busy: true, status: 'Opening the conversation. The answer goes once the conversation can take messages...' },
       'while it opens, the view says so and Send is not available, so a second click sends nothing');
     eq([calls.filter((c) => c[1].includes('here')), typed.filter((t) => t[0] === 'here').map((t) => t[1]), view.states.get(key).kind, view.drafts.get(key)],
       [[['open', ['here'], { where: 'tab' }]], [answers.message('1', 'Merge here?', text)], 'submitted', ''],

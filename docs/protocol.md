@@ -97,7 +97,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | `listConversations()` | `Promise<Conversation[]>`; the array may carry a string `problem`, shown above the source's rows |
 | `onDidChangeConversations` | `vscode.Event<void>` |
 | `reveal(sessionId, row)` | `Promise<boolean>`; `row` is `{ title, cwd }`. Focus a tab already in this window; never open a second copy of a conversation running elsewhere. `false` makes the core try the other windows (see Notifications, Opening) |
-| `canDeliver(sessionId)` | Whether this window can deliver a message to the conversation now. The core also checks this after opening a conversation for an answer. Return `true` only when a message handed over now will reach the conversation. Return `false` while its page is still loading. |
+| `canDeliver(sessionId)` | Whether this window can deliver a message to the conversation now. The core also checks this after opening a conversation for an answer (see Answers). Return `true` only when a message handed over now will reach the conversation. Return `false` while its page is still loading. |
 | `deliverAnswer(sessionId, text, { deliveryId })` | `Promise<{ outcome, reason? }>`, see Answers |
 | `prefill(sessionId, text)` | With `'prefill'` in `features`. `Promise<{ outcome, reason? }>`, see Writing about a row |
 | `planNotice()` | `null` or `{ title, description, detail, command, arguments }`: a row above the plan, such as a plugin that failed to install |
@@ -236,7 +236,7 @@ A conversation asks to be renamed through the work plan plugin (`shared/plugin/`
 | `uncertain` | Handed over with no outcome in time, or the source cannot tell | Keeps the draft; says to look before sending again; no clipboard copy |
 
 - `submitted` clears the draft only while the box still holds the text that was sent; anything typed while the answer was on its way is kept.
-- A row that stopped asking takes no answer. The Answer view says so. A row now asking something else keeps its draft and drops the outcome of the question before it.
+- A row that stopped asking takes no answer: the view says so instead. A row now asking something else keeps its draft and drops the outcome of the question before it.
 - A draft from `answerDraft()` is sent like one the user typed, and with the same message.
 
 - A timeout is `uncertain`, never a failure: the answer may still arrive.
@@ -249,12 +249,12 @@ A conversation asks to be renamed through the work plan plugin (`shared/plugin/`
 | Item | Rule |
 | --- | --- |
 | Which questions | If the conversation is not running and its row still asks the question, the Answer view accepts an answer unless the window is in Restricted Mode. Before Send, if there is no outcome to show, the line beside the buttons reads `Not running. Send opens the conversation first, then sends the answer.` |
-| Opening here | On Send, this window reveals the conversation if it already shows it. If the session list has the row and no other VS Code window shows the conversation, this window opens it as a click on the row would, using the session list's `'open'` action without a notification. While the conversation opens, Send is disabled and the line reads `Opening the conversation. The answer goes once it can take messages...`. |
-| Asking another window | Otherwise, this window asks the other VS Code windows on this machine to open the conversation. It writes `<id>.json` in `open/` under the shared folder with `format: 2`, `kind: 'answer'` and the same fields as a request to bring a conversation to the front: `at`, `from`, `sourceId`, `sessionId`, `title`, `cwd`. An older build reads only `format: 1` and leaves the request alone. |
-| Taking the request | A window can take the request if it shows the conversation, or if its session list has the row and no other VS Code window shows the conversation. It renames the request to `<id>.taken` and reveals or opens the conversation the same way, without coming to the front. If no window takes the request within 5 seconds, the asking window renames it to `<id>.gone`. If a window takes it, the asking window waits up to 125 more seconds for `<id>.done`. |
-| Ready to take messages | The window that opened the conversation checks the source's `canDeliver` every 250 ms for up to 120 seconds. A window that took a request writes `<id>.done` with `{ format: 2, at, by, ready, reason }` when the conversation can take messages or the attempt fails. Once the conversation can take messages, the core checks that the row still asks the same question before sending the answer through the answers folder as usual. |
-| Not sent | The core does not send the answer if no window takes the request within 5 seconds, the conversation cannot open, it cannot take messages within 120 seconds, or the row no longer asks the same question. The line reads `Not sent: <reason>. Copied to the clipboard.` The draft stays in the box and the answer is on the clipboard. |
-| Reasons when no window took it | If no window took the request, the reason says that no VS Code window on this machine has the conversation's project open. If another window's session list has the row, the reason instead names that window's project and says the window may be running an older Agent Plus and should be reloaded. |
+| Opening here | On Send, this window reveals the conversation if it already shows it. If the session list has the row and no other VS Code window shows the conversation, this window opens it as a click on the row would, using the session list's `'open'` action (see Actions under Session list) without a notification. While the conversation opens, Send is disabled and the line reads `Opening the conversation. The answer goes once it can take messages...`. |
+| Asking another window | Otherwise, this window asks the other VS Code windows on this machine to open the conversation. It writes `<request>.json` in `open/` under the shared folder with `format: 2`, `kind: 'answer'` and the same fields as a request to bring a conversation to the front: `at`, `from`, `sourceId`, `sessionId`, `title`, `cwd`. An older build reads only `format: 1` and leaves the request alone. |
+| Taking the request | A window can take the request if it shows the conversation or would open it under the "Opening here" rule. It renames the request to `<request>.taken` and reveals or opens the conversation the same way, without coming to the front. If no window takes the request within 5 seconds, the asking window renames it to `<request>.gone`. If a window takes it, the asking window waits up to 125 more seconds for `<request>.done`. |
+| Ready to take messages | The window that opened the conversation checks the source's `canDeliver` every 250 ms for up to 120 seconds. A window that took a request writes `<request>.done` with `{ format: 2, at, by, ready, reason }` when the conversation can take messages or the attempt fails. Once the conversation can take messages, the window where Send was clicked checks that the row still asks the same question, then sends the answer through the answers folder as usual. |
+| Not sent | The core does not send the answer if no window takes the request within 5 seconds, the conversation cannot open, it cannot take messages within 120 seconds, or the row no longer asks the same question. The line reads `Not sent: <reason>. Copied to the clipboard.` The draft stays in the box. |
+| Reasons when no window took it | The reason says that no VS Code window on this machine has the conversation's project open. If another window's session list has the row, the reason instead names that window's project and says the window may be running an older Agent Plus and should be reloaded. |
 
 ## Writing about a row
 
@@ -493,7 +493,7 @@ What the core does:
 | Change during a list call | One more call after it |
 | Answer waiting to be taken | 15 seconds |
 | Taken answer waiting for its outcome | 20 seconds |
-| Conversation opened for an answer to start taking messages | 120 seconds |
+| Conversation opened for an answer, waiting to take messages | 120 seconds |
 | Answers folder read on its own interval | 2 seconds |
 | Message sent through `deliver()` | 20000 characters |
 | A `deliver()` call settles | Within about 40 seconds: 15 to be taken, 20 for the outcome, 5 to spare |

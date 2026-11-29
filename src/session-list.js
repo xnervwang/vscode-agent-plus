@@ -740,7 +740,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
      the user, and a conversation another VS Code window shows is left there rather than brought forward. */
   async function opening(key, where, quiet) {
     const r = rows.get(key);
-    if (!r) return { outcome: 'gone', reason: 'the session list of this window does not list it' };
+    if (!r) return { outcome: 'gone', reason: 'it is not in this window\'s session list' };
     /* A conversation opened from the list counts as seen, even one marked unread while it was already in front. */
     if (heldUnread.delete(key)) { if (frontKey === key) frontSince = now(); schedule(); }
     const e = entryOf(r.sourceId);
@@ -1229,7 +1229,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       return !!r && !r.elsewhere.some((x) => x.kind === 'vscode');
     },
     openFor: (sourceId, sessionId) => opening(keyOf(sourceId, sessionId), undefined, true),
-    /* The names of the projects whose list in another open window has a row for that conversation. */
+    /* By name, the projects of the other open windows whose session list has a row for that conversation. */
     listedElsewhere: (sourceId, sessionId) => {
       if (host.trusted && !host.trusted()) return [];
       const k = keyOf(sourceId, sessionId), others = shownElsewhere();

@@ -55,7 +55,7 @@ const TEXT = {
     answerRestricted: 'Restricted Mode: this window does not send answers. Trust the workspace to send one.',
     answerState: (kind, time, reason) => ({
       waiting: 'Sending...',
-      opening: 'Opening the conversation. The answer goes once it can take messages...',
+      opening: 'Opening the conversation. The answer goes once the conversation can take messages...',
       submitted: `Sent at ${time}.`,
       drafted: `Put in the conversation's input box at ${time}, not sent. Press Enter there to send it.`,
       notReceived: reason === 'nobody'

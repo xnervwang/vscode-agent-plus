@@ -14,10 +14,10 @@
  * request nobody took by renaming it to <id>.gone, so that no window takes it after the asker has said nobody had the
  * conversation.
  *
- * An answer to a conversation that is not running asks the same way, with a request of kind 'answer' (prepareElsewhere):
- * the window that shows the conversation, or can open it, takes it, opens the conversation without coming to the front,
- * waits until it can take a message, and says in <id>.done whether it can. Such a request has a format of its own, so
- * that a window of a build that only brings conversations to the front leaves it alone.
+ * For an answer to a conversation that is not running, a window asks the same way, with a request of kind 'answer'
+ * (prepareElsewhere): the window that shows the conversation, or can open it, takes it, opens the conversation without
+ * coming to the front, waits until it can take a message, and says in <id>.done whether it can. Such a request has a
+ * format of its own, so that a window of a build that only brings conversations to the front leaves it alone.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -80,7 +80,7 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
   }
 
   /*
-   * Asks the window that shows the conversation, or can open it, to have it ready for an answer. Resolves
+   * Asks another window to have the conversation ready for an answer. Resolves
    * { taken: false } when no window took the request in time, else { taken: true, ready, reason }.
    */
   async function prepareElsewhere(target) {
@@ -109,7 +109,7 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
     if (d) return d;
     if (!taken) { try { fs.renameSync(file('.json'), file('.gone')); return { taken: false }; } catch (_) { /* taken after all */ } }
     return { taken: true, ready: false, reason: closed ? 'this window closed before the window that took it said whether the conversation could take messages'
-      : `the window that took it did not say within ${Math.round((readyMs + READY_SLACK_MS) / 1000)} seconds whether the conversation could take messages` };
+      : `the window that took it did not answer within ${Math.round((readyMs + READY_SLACK_MS) / 1000)} seconds` };
   }
 
   /* A taken answer request: opened in the background, so that the requests after it are not held up while the

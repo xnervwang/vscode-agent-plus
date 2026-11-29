@@ -187,7 +187,7 @@ function create(host, opts = {}) {
   const conversationsLang = () => conversationsText.language(vscode.env.language);
   const statusEntry = keep(vscode.window.createStatusBarItem('agentPlus.conversations', vscode.StatusBarAlignment.Right, 100));
   statusEntry.name = 'Conversations';
-  /* The session list (src/session-list.js), once made below. */
+  /* The session list (src/session-list.js). */
   let listed = null;
   const keyOfPair = (c) => `${c.sourceId}\n${c.sessionId}`;
   /*
@@ -352,7 +352,7 @@ function create(host, opts = {}) {
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
   /*
    * Opens a conversation in this window for an answer, as a click on its row in the session list would, and waits until
-   * its source can take a message: { ready, reason }. canDeliver is what says so; a source answers it true only once a
+   * its source can take a message: { ready, reason }. It goes by the source's canDeliver, which is true only once a
    * message handed over now reaches the conversation.
    */
   const readyHere = async (sourceId, sessionId, row) => {
@@ -793,8 +793,8 @@ function create(host, opts = {}) {
     return 'no VS Code window on this machine has its project open; open the folder it was started in, then send it again';
   };
   /*
-   * An answer to a conversation that is not running. It is opened first: here when this window shows it or its session
-   * list has it, else by the window that does. The answer then goes as any other, once the conversation can take it;
+   * The conversation is opened first: here when this window shows it, or its session list has it and no other VS Code
+   * window shows it; else by the window that does. The answer then goes as any other, once the conversation can take it;
    * when it cannot, the draft stays and the view says why.
    */
   const answerStopped = async (q, text) => {
@@ -812,7 +812,7 @@ function create(host, opts = {}) {
     if (closing || !answerView.holds(q.key, ticket)) return;
     if (r.ready) {
       const now = questionNow(conversationsTree.data, q.key);
-      if (!now || (now.question || '') !== (q.question || '')) r = { ready: false, reason: 'its row stopped asking this while the conversation was opening' };
+      if (!now || (now.question || '') !== (q.question || '')) r = { ready: false, reason: 'its row stopped asking that question while the conversation was opening' };
     }
     say(`answer to ${q.sourceId}/${q.sessionId} row ${q.row}: ${r.ready ? 'opened, sending' : 'not sent (' + r.reason + ')'}`);
     if (r.ready) { sendAnswer(q, text, ticket); return; }

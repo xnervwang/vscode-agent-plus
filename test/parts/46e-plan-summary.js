@@ -135,7 +135,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     let none;
     try { none = b.api.planSummary('codex', D); } finally { fs.statSync = statSync; }
     eq([none, looks.get(path.join(codexDir, D + '.json')) || 0, looks.get(path.join(codexDir, 'closed', D + '.json')) || 0], [null, 1, 0],
-      'a conversation with no plan file is looked at once: neither its archive nor the reader looks again');
+      'a conversation with no plan file costs one look at that file, none at its archive and none by the reader');
     const { readBounded } = require(path.join(root, 'src', 'bounded.js'));
     const big = path.join(codexDir, 'big.txt');
     fs.writeFileSync(big, 'x'.repeat(100));
