@@ -309,22 +309,25 @@ conversations only in its first folder. In any other window, Claude Code would s
 Claude Code Plus never opens it in a window for another folder. It also never opens a conversation that another
 process is running, because the conversation would then run twice. The script prints one of these:
 
-- `Opened: ...`: the conversation is open, and the message, if you gave one, was sent. -
-`Opened in an editor tab ..., but the message was not sent` or `... unclear whether the message was sent`: the
-conversation is open. Tell the user the reason in one line. If it is unclear, read the conversation with steward-peek.py
-before you send it anything else. - `Still opening: ... Check later with --windows that a window shows it.` or `Unclear
-whether it was done: ...`: wait a few minutes, then check `steward-peek.py <session id>`. The first means a window
-accepted the request and is still loading the conversation; the second, that a window took the request but gave no
-answer in time. If the conversation still shows as not running and its transcript has nothing newer than the time the
-script printed this, close its tab with `steward-relay.py --close <session id>` and reopen it once with `--resume`
-without asking the user first. Closing the editor tab leaves the conversation available to reopen. If it still does not
-load, tell the user which VS Code window is stuck. Use the window name the script printed. -
-`already open in the VS Code window ...`: send the message the plain way. The script says when the user has to tick the
-conversation for you first. - `... is led by ...; you observe it`: another supervisor leads it; see
-"Leading and observing" below. - `process ... runs it` or `the claude --bg job ... holds it`: another process is running
-the conversation, such as a detached session, a `claude -p --resume` worker or a terminal. Tell the user which one. Do
-not stop it, and do not try another way to open the conversation. - `no open VS Code window has its folder ...`: tell
-the user the folder and the windows that are open. Do not try to open a window.
+- `Opened: ...`: the conversation is open, and the message, if you gave one, was sent.
+- `Opened in an editor tab ..., but the message was not sent` or `... unclear whether the message was sent`: the
+  conversation is open. Tell the user the reason in one line. If it is unclear, read the conversation with
+  steward-peek.py before you send it anything else.
+- `Still opening: ... Check later with --windows that a window shows it.` or `Unclear whether it was done: ...`: wait a
+  few minutes, then check `steward-peek.py <session id>`. The first means a window accepted the request and is still
+  loading the conversation; the second, that a window took the request but gave no answer in time. If the conversation
+  still shows as not running and its transcript has nothing newer than the time the script printed this, close its tab
+  with `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking the user first. Closing
+  the editor tab leaves the conversation available to reopen. If it still does not load, tell the user which VS Code
+  window is stuck. Use the window name the script printed.
+- `already open in the VS Code window ...`: send the message the plain way. The script says when the user has to tick
+  the conversation for you first.
+- `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
+- `process ... runs it` or `the claude --bg job ... holds it`: another process is running the conversation, such as a
+  detached session, a `claude -p --resume` worker or a terminal. Tell the user which one. Do not stop it, and do not try
+  another way to open the conversation.
+- `no open VS Code window has its folder ...`: tell the user the folder and the windows that are open. Do not try to
+  open a window.
 
 Follow the steps of the `Still opening` item when the script cannot tell whether a plain send went through and the
 conversation's tab is open but does not load.
