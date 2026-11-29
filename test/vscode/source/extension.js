@@ -170,7 +170,7 @@ function activate(context) {
   const core = ((api && api.exports) || {}).agentPlus;
   const result = core ? core.registerSource(source) : { accepted: false, reason: 'Agent Plus gave no interface' };
   if (result.registration) context.subscriptions.push(result.registration);
-  /* A conversation kept as ordinary loses the mark on its tab. */
+  /* After Keep, a conversation is ordinary again and its tab loses the mark. */
   if (core && typeof core.onDidChangeTemporary === 'function') {
     context.subscriptions.push(core.onDidChangeTemporary(() => {
       for (const [id, p] of panels) { const c = id && list.get(id); if (!c) continue; if (c.temp && !core.isTemporary('codex', id)) delete c.temp; p.title = tabTitle(id, c); }

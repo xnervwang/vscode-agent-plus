@@ -62,7 +62,7 @@ class AnswerView {
        can still be on its way when it asks something new and that is answered too; its outcome is not this one's. */
     this.tickets = new Map();
     this.ticketSeq = 0;
-    /* Each question's suggested answer: { text, question, from }, where `from` is the supervisor's title. */
+    /* Each question's suggested answer: { text, question, from }. */
     this.suggested = new Map();
   }
 
