@@ -109,8 +109,8 @@ module.exports = async ({ eq, root, wait }) => {
     eq([l[''].rows.length, bar.MAX_LIST, l[''].more, l.todo.rows.length, l.todo.more], [30, 30, 106, 30, 106], 'a list ends at 30 rows and says how many more there are');
   }
   eq(Object.keys(bar.COLOR).map((k) => k + ' ' + bar.COLOR[k].replace(/^var\(--vscode-([\w-]+).*$/, '$1')), [
-    'done charts-green', 'doing charts-blue', 'waiting charts-orange', 'discussing charts-yellow', 'todo charts-purple', 'parked descriptionForeground'],
-  'the colours are the theme colours of the work plan view\'s state icons');
+    'done charts-green', 'doing charts-blue', 'waiting descriptionForeground', 'discussing charts-yellow', 'todo charts-purple', 'parked disabledForeground'],
+  'the colours are the theme colours of the work plan view\'s state icons: amber for discussing, a neutral grey for waiting and a fainter one for parked');
   {
     const { vscode } = fake.create({});
     const undo = fake.install(vscode);
@@ -123,16 +123,18 @@ module.exports = async ({ eq, root, wait }) => {
   {
     const view = fs.readFileSync(path.join(root, 'src', 'workplan-view.js'), 'utf8');
     const asked = (/ThemeIcon\('question', new vscode\.ThemeColor\('([\w.]+)'\)\)/.exec(view) || [])[1] || '';
-    eq(bar.ASK.replace(/^var\(--vscode-([\w-]+).*$/, '$1'), asked.replace('.', '-'),
-      '"to decide" is filled with the colour the work plan view uses for its question mark');
+    eq([bar.ASK.replace(/^var\(--vscode-([\w-]+).*$/, '$1'), asked.replace('.', '-')], [bar.COLOR.discussing.replace(/^var\(--vscode-([\w-]+).*$/, '$1'), 'charts-yellow'],
+      '"to decide" is filled with the colour the work plan view uses for its question mark, the amber of discussing');
+    eq(new Set(Object.values(bar.COLOR)).size, Object.keys(bar.COLOR).length, 'no two states of the bar share a colour');
   }
   {
     const css = (text.match(/var CSS = ([\s\S]*?);\n/) || [])[1] || '';
     eq([/\]\{display:flex[^}]*height:26px[^}]*overflow:hidden[^}]*white-space:nowrap[^}]*--apb-tint:' \+ TINT\.dark \+ '%/.test(css),
       /body\.vscode-light \[' \+ MARK \+ '\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\]\{--apb-tint:' \+ TINT\.light \+ '%\}/.test(css), bar.TINT.light > bar.TINT.dark,
-      /\.apb-q\{' \+ pill \+ '[^}]*color:' \+ ASK_TEXT \+ ';background:' \+ ASK \+ '\}/.test(css), /body\.vscode-high-contrast \.apb-q,body\.vscode-high-contrast-light \.apb-q\{color:#fff\}/.test(css)],
-    [true, true, true, true, true],
-    'one line of one height; bubbles tinted more in light themes; "to decide" a solid fill with dark text, or white text in the high contrast themes');
+      /\.apb-q\{' \+ pill \+ '[^}]*color:' \+ ASK_TEXT \+ ';background:' \+ ASK \+ '\}/.test(css), /'body\.vscode-high-contrast-light \.apb-q\{color:#fff\}'/.test(css),
+      /body\.vscode-high-contrast \.apb-q/.test(css)],
+    [true, true, true, true, true, false],
+    'one line of one height; bubbles tinted more in light themes; "to decide" a solid fill with dark text, white text only in the light high contrast theme, where its amber is a deep brown');
   }
 
   const doc = stand();
