@@ -39,7 +39,7 @@ const TEXT = {
     prefillRestricted: 'this workspace is in Restricted Mode',
     prefillLost: (why, text) => `Agent Plus could not put it in the conversation's message box${why ? ': ' + why : ''}, nor on the clipboard. The text was: ${text}`,
     /* The list Show the Conversations That Need You opens. */
-    attentionPick: 'Conversations waiting for you, and those with a reply you have not read',
+    attentionPick: 'Conversations waiting for you or with an unread reply',
     problem: 'Could not list the running conversations',
     answerEmpty: 'Click a question on the left to answer it here.',
     answerRow: (row, title, ago) => `Row ${row}${title ? ': ' + title : ''}${ago ? ` · asked ${ago} ago` : ''}`,

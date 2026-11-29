@@ -678,11 +678,11 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       const b = a && a.querySelector('.badge-content');
       return b ? b.innerText.trim() : '';
     });
-    check(tab === '2', 'the Conversations tab\'s badge counts the two questions', tab);
     const st = await entry('conversations');
     check(!!st && /1 conversation needs you/.test(st.text) && !st.warning && !st.error,
-      'and the status bar entry, in the status bar\'s own colours, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
-    await look('question-rows', { expect: 'Asked about the release branch has a red dot; its title may fill the row, leaving no room for what follows it. Where a row has room after its title, what follows starts with its count, such as 1 question on Asked days ago. Under Asked about the release branch are the question Release from main or from the hotfix branch? (orange question mark; it may be cut short, and asked 1m ago after it with it) and the doing row 2. Rewrite the parser. Asked days ago has a green dot, not red, with its own question under it. The Conversations tab shows a badge of 2, and the status bar has 1 conversation needs you in the bar\'s own colours, with no yellow or red behind it.' },
+      'the status bar entry, in the status bar\'s own colours, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
+    check(tab === '1', 'and the Conversations tab\'s badge counts the same one conversation, not the two questions', tab);
+    await look('question-rows', { expect: 'Asked about the release branch has a red dot; its title may fill the row, leaving no room for what follows it. Where a row has room after its title, what follows starts with its count, such as 1 question on Asked days ago. Under Asked about the release branch are the question Release from main or from the hotfix branch? (orange question mark; it may be cut short, and asked 1m ago after it with it) and the doing row 2. Rewrite the parser. Asked days ago has a green dot, not red, with its own question under it. The Conversations tab shows a badge of 1, and the status bar has 1 conversation needs you in the bar\'s own colours, with no yellow or red behind it.' },
       pane('agentPlus.conversations'));
   });
 
@@ -1290,7 +1290,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const rows = await pickRows();
     check(!!rows && rows.some((r) => /First of two.*waiting for you/.test(r.text)) && rows.some((r) => /Stopped while you were away.*finished/.test(r.text)),
       'Show the Conversations That Need You lists the conversations waiting for you and those that finished with a reply not read', rows);
-    await look('attention-list', { toasts: true, expect: 'A list at the top of the window headed Conversations that need you, with First of two (waiting for you) and Stopped while you were away (finished), each with the folder under it.' },
+    const heading = await page.evaluate(() => { const i = document.querySelector('.quick-input-widget .quick-input-box input'); return i ? i.getAttribute('placeholder') || '' : ''; });
+    check(heading === 'Conversations waiting for you or with an unread reply', 'and its heading says it holds both kinds', heading);
+    await look('attention-list', { toasts: true, expect: 'A list at the top of the window headed Conversations waiting for you or with an unread reply, with First of two (waiting for you) and Stopped while you were away (finished), each with the folder under it.' },
       page.locator('.quick-input-widget'));
     await pick('Stopped while you were away');
     check(!!await frontIs('Stopped while you were away'), 'picking one brings it to the front', await frontTab());
