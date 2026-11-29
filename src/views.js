@@ -760,7 +760,7 @@ function create(host, opts = {}) {
       const sourceId = sources.get(target, 'sourceId'), sessionId = sources.get(target, 'sessionId');
       const row = sources.get(target, 'row'), text = sources.get(target, 'text'), from = sources.get(target, 'from');
       if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return end('notReceived', 'the target has no usable sourceId and sessionId');
-      if (typeof row !== 'string' || !/^\d+(\.\d+)*$/.test(row)) return end('notReceived', 'the row is not a row number such as 3 or 2.1');
+      if (typeof row !== 'string' || !/^\d+(\.\d+)*$/.test(row)) return end('notReceived', 'the row must be a number such as 3 or 2.1');
       if (typeof text !== 'string' || !text.trim() || text.length > answers.MAX_MESSAGE) {
         return end('notReceived', `there is no text, or it is longer than ${answers.MAX_MESSAGE} characters`);
       }
