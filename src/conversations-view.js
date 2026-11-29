@@ -69,7 +69,7 @@ class ConversationsProvider {
   constructor() {
     this._emitter = new vscode.EventEmitter();
     this.onDidChangeTreeData = this._emitter.event;
-    this.data = { running: [], stopped: [], asks: 0 };
+    this.data = { running: [], stopped: [] };
     /* The conversation the Work plan view shows, which heads the list whether it runs or not. */
     this.front = { sourceId: '', sessionId: '' };
     this.problem = '';
@@ -104,7 +104,7 @@ class ConversationsProvider {
 
   /* Returns whether the tree changed; ages are part of the comparison. */
   set(data, problem = '', lang = 'en', now = Date.now()) {
-    this.data = data || { running: [], stopped: [], asks: 0 };
+    this.data = data || { running: [], stopped: [] };
     this.problem = problem || '';
     /* VS Code keeps a decoration until told it changed, and the badge's tooltip is in the view's language. */
     if (lang !== this.lang) { this.lang = lang; this._badges.fire(undefined); }

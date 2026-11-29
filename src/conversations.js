@@ -89,10 +89,9 @@ const order = (a, b) => (RANK[a.state] - RANK[b.state]) || (b.since - a.since);
 const mtimeOf = (file) => { try { return fs.statSync(file).mtimeMs; } catch (_) { return 0; } };
 
 /*
- * { running: [...], stopped: [...], asks } from every source's list, where asks counts the questions of the running
- * conversations. A conversation outside the window's workspace folders is left out; a stopped one is kept only while
- * its plan has open rows and was written in the last CLOSED_DAYS. Rows are keyed by (sourceId, sessionId), since two
- * sources can use the same session id.
+ * { running: [...], stopped: [...] } from every source's list. A conversation outside the window's workspace folders is
+ * left out; a stopped one is kept only while its plan has open rows and was written in the last CLOSED_DAYS. Rows are
+ * keyed by (sourceId, sessionId), since two sources can use the same session id.
  */
 function assemble({ lists, folders, planOf, now = Date.now(), modified = mtimeOf, inFolder = folderTest(folders) }) {
   const running = [], stopped = [], seen = new Set();
@@ -112,7 +111,7 @@ function assemble({ lists, folders, planOf, now = Date.now(), modified = mtimeOf
   }
   running.sort(order);
   stopped.sort(order);
-  return { running, stopped, asks: running.reduce((n, c) => n + c.questions.length, 0), at: now };
+  return { running, stopped, at: now };
 }
 
 module.exports = { assemble, entry, activityOf, withPlan, doingRows, openCount, RANK, CLOSED_DAYS };

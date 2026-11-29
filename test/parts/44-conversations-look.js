@@ -47,7 +47,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       'a reply not seen is an envelope badge at the row end, beside whatever the icon place shows, the logo included');
     const long = 'A conversation title far longer than any side bar is wide, '.repeat(6).trim();
     const longTree = new cv.ConversationsProvider();
-    longTree.set({ running: [row('long', 'stopped', true, { title: long })], stopped: [], asks: 0 }, '', 'en');
+    longTree.set({ running: [row('long', 'stopped', true, { title: long })], stopped: [] }, '', 'en');
     const longItem = longTree.getTreeItem(longTree.getChildren().filter((e) => e.kind === 'conversation')[0]);
     const longText = [typeof longItem.label === 'string' ? longItem.label : longItem.label.label, longItem.description || ''].join(' ');
     const longBadge = longItem.resourceUri ? longTree.decorations.provideFileDecoration(longItem.resourceUri) : undefined;

@@ -302,12 +302,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const said = () => control.state.said.filter((m) => /need|waiting|question|finished|approve/.test(m.message)).map((m) => m.message);
     for (let i = 0; i < 100 && !said().length; i++) await wait(50);
     const tip = () => { const it = control.state.status.find((s) => s.id === 'agentPlus.conversations'); return it ? it.tooltip : ''; };
-    let picked = null;
-    vscode.window.showQuickPick = async (items) => { picked = items.map((x) => [x.label, x.description]); return undefined; };
+    let picked = null, heading = null;
+    vscode.window.showQuickPick = async (items, o) => { picked = items.map((x) => [x.label, x.description]); heading = o && o.placeHolder; return undefined; };
     await vscode.commands.executeCommand('agentPlus.showAttention');
     eq([said(), tip(), picked], [['"Needs you" is waiting for you to approve Bash.'], '1 conversation needs you:\nWaiting for you to approve something or answer:\nNeeds you (approve Bash)',
       [['Needs you', 'waiting for you to approve Bash']]],
     'a source\'s waitingFor reaches the notice, the hover of the count and the list of conversations that need you');
+    const english = heading;
+    vscode.env.language = 'zh-cn';
+    await vscode.commands.executeCommand('agentPlus.showAttention');
+    const chinese = heading;
+    vscode.env.language = 'en';
+    eq([english, chinese], ['Conversations waiting for you, and those with a reply you have not read', '在等你的对话，和有你没看过的回复的对话'],
+      'the list says it holds both the conversations waiting for the user and those with a reply not read, in VS Code\'s display language');
     control.state.said.length = 0;
     shownHere.add('m');
     listed = listed.concat([waiting('m', 'In a tab behind', { kind: 'question' })]);

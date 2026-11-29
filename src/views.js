@@ -59,7 +59,7 @@ const ROW_TITLE_CHARS = 80;
 /* A window shows a few conversations at a time, so the limit is far above what is ever in use. */
 const MAX_SUMMARIES = 200;
 const EMPTY_LIST = { list: [], problem: '' };
-const NO_CONVERSATIONS = { running: [], stopped: [], asks: 0 };
+const NO_CONVERSATIONS = { running: [], stopped: [] };
 
 /*
  * `host` is what src/host.js passes: vscode, context, say, registry, trusted(). `opts.home` replaces the shared folder,
@@ -191,17 +191,17 @@ function create(host, opts = {}) {
      something or answer, each counted once; a stopped one with an unread reply is not, as its notification covers it.
      It counts conversations, not questions: the plan bar a feature extension draws counts the questions of one. With
      the Conversations view turned off it shows only the waiting ones, and a click opens their list rather than the
-     hidden view. */
+     hidden view. The Conversations view's badge shows the same number in the same words: a question put before the
+     user's last message, which may be one they answered, counts in neither. */
   const paintConversations = () => {
     const t = conversationsText.textFor(conversationsTree.lang);
-    const asks = conversationsTree.data.asks;
     conversationsView.title = t.view;
-    conversationsView.badge = asks ? { value: asks, tooltip: t.badge(asks) } : undefined;
     const listed = conversationsOn();
     const running = conversationsTree.data.running, asking = listed ? running.filter((c) => c.asksYou) : [];
     const seen = attentionItems.filter((it) => it.kind === 'waiting');
     const keyOf = (c) => `${c.sourceId}\n${c.sessionId}`;
     const count = new Set([...asking, ...seen].map(keyOf)).size;
+    conversationsView.badge = count ? { value: count, tooltip: t.status(count) } : undefined;
     if (!active || (!listed && !count)) { statusEntry.hide(); return; }
     statusEntry.command = listed ? 'agentPlus.showConversations' : 'agentPlus.showAttention';
     statusEntry.text = '$(comment-discussion) ' + (count ? t.status(count) : t.statusIdle(running.length));
@@ -995,7 +995,7 @@ function create(host, opts = {}) {
       const pick = await vscode.window.showQuickPick(items.map((it) => ({ label: it.title,
         description: `${it.kind === 'waiting' ? waitReason.description(it.waitingFor) : 'finished'}${several ? ' · ' + it.source : ''}`,
         detail: it.cwd || undefined, it })),
-      { placeHolder: 'Conversations that need you' });
+      { placeHolder: conversationsText.textFor(conversationsLang()).attentionPick });
       if (pick) await commands.openAttention(pick.it.sourceId, pick.it.sessionId);
     },
     statusLines: () => [

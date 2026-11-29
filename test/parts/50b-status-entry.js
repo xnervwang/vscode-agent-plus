@@ -6,9 +6,10 @@
 /*
  * The Conversations entry in the status bar (src/views.js): the number of conversations that need the user, the list of
  * them in its tooltip, or the number running when none does. It counts, each once, the
- * running conversations with a question in their plan that holds them up (src/conversations.js asksYou; these sources
- * give no lastUserAt, so any question does) and those the attention watcher (src/attention.js) finds waiting for the
- * user; one that stopped with an unread reply is left out.
+ * running conversations with a question in their plan that holds them up (src/conversations.js asksYou; the first
+ * sources here give no lastUserAt, so any question does) and those the attention watcher (src/attention.js) finds
+ * waiting for the user; one that stopped with an unread reply is left out. The Conversations view's badge shows the
+ * same number in the same words.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,6 +30,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans, id + '.json'), planDir: () => plans,
     listConversations: async () => list, onDidChangeConversations: changed.event });
   const entry = () => control.state.status.find((i) => i.id === 'agentPlus.conversations');
+  const badge = () => control.state.views['agentPlus.conversations'].badge;
   /* A change is listed again only after the debounce. */
   const look = async (convs, text) => {
     list = convs;
@@ -43,6 +45,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], 'Conversations 2'),
     [true, '$(comment-discussion) Conversations 2', 'Show the conversations of this workspace', null],
     'with no question waiting, the entry just shows how many conversations run, with no background colour');
+  eq(badge(), undefined, 'and the Conversations view has no badge');
 
   plan('a', 2);
   plan('b', 1);
@@ -50,11 +53,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta'), conv('c', 'Gamma', false)], '2 conversations need you'),
     [true, '$(comment-discussion) 2 conversations need you', '2 conversations need you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions\nBeta · 1 question', null],
     'it counts conversations, not questions: 2 here for three questions');
+  eq(badge(), { value: 2, tooltip: '2 conversations need you' },
+    'the Conversations view\'s badge counts the same conversations and says so in the same words, not the three questions');
 
   plan('b', 0);
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], '1 conversation needs you'),
     [true, '$(comment-discussion) 1 conversation needs you', '1 conversation needs you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions', null],
     'with one left the text is singular');
+  eq(badge(), { value: 1, tooltip: '1 conversation needs you' }, 'and so is the badge\'s');
 
   const many = Array.from({ length: 12 }, (_, i) => { plan(`m${i}`, 1); return conv(`m${i}`, `Task ${i + 1}`); });
   const [, text, tip] = await look(many, '12 conversations need you');
@@ -66,6 +72,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], '1 个对话等你'),
     [true, '$(comment-discussion) 1 个对话等你', '1 个对话等你：\n在等你回答计划里问题的：\nAlpha · 2 个问题', null],
     'with VS Code\'s display language set to Chinese, the entry and its tooltip use the Chinese strings');
+  eq(badge(), { value: 1, tooltip: '1 个对话等你' }, 'and so does the badge');
   b.close();
 
   /* With the attention watcher counting too. */
@@ -101,6 +108,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         'agentPlus.showConversations', undefined, undefined],
       'one entry counts both the conversations with a question in their plan and those waiting for the user, and its hover names each once: '
       + 'Epsilon, waiting on its plan\'s question, with the plan\'s questions, and Alpha, waiting to approve Bash, with the waiting ones');
+    eq(q.control.state.views['agentPlus.conversations'].badge, { value: 4, tooltip: '4 conversations need you' },
+      'the Conversations view\'s badge counts those same four, Gamma at a permission prompt with no question among them');
     eq(views._parts.needs.items().filter((it) => it.sessionId === 'd').map((it) => it.kind), ['finished'],
       'Delta, stopped with an unread reply, is among those needing the user but is left to its notification, not counted');
     q.control.state.config['agentPlus.conversationsView'] = false;
@@ -110,5 +119,41 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['$(comment-discussion) 3 conversations need you', 'Waiting for you to approve something or answer:', 'agentPlus.showAttention'],
       'with the Conversations view turned off, it counts only the waiting ones and opens their list');
     q.close();
+  }
+
+  /* Sources that give lastUserAt: a question counts only while it is newer than the user's last message. */
+  {
+    const ws3 = tmp('ws3'), plans3 = tmp('plans3');
+    const r = boot(root, tmp, { viewOptions: { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, debounceMs: 10 } });
+    r.vscode.workspace.workspaceFolders = [{ uri: r.vscode.Uri.file(ws3) }];
+    const now = Date.now(), iso = (ms) => new Date(ms).toISOString();
+    const asked = (id, at, questions = 1) => fs.writeFileSync(path.join(plans3, id + '.json'), JSON.stringify({ nodes: [{ title: 'build', state: 'doing' }]
+      .concat(Array.from({ length: questions }, (_, i) => ({ title: `ask ${i + 1}`, state: 'waiting', waitingOn: 'user', question: `Q${i + 1}?`, asked: iso(at) }))) }));
+    asked('later', now - 60e3, 2);
+    asked('earlier', now - 3 * 86400e3);
+    asked('answered', now - 120e3);
+    const users = { later: now - 3600e3, earlier: now - 60e3, answered: now - 3600e3 };
+    const listed = () => Object.keys(users).map((id, i) => ({ sessionId: id, title: id, cwd: ws3, state: 'idle', activity: 'background', running: true,
+      lastActiveAt: now - 1000 * (i + 1), lastUserAt: users[id] }));
+    const moved = new r.vscode.EventEmitter();
+    r.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans3, id + '.json'), planDir: () => plans3,
+      listConversations: async () => listed(), onDidChangeConversations: moved.event });
+    const it = () => r.control.state.status.find((i) => i.id === 'agentPlus.conversations');
+    const tab = () => r.control.state.views['agentPlus.conversations'].badge;
+    const settle = async (want) => { for (let t = 0; t < 5000 && !(it().shown && it().text === '$(comment-discussion) ' + want); t += 50) await wait(50); return it(); };
+    const two = await settle('2 conversations need you');
+    eq([two.text, tab()], ['$(comment-discussion) 2 conversations need you', { value: 2, tooltip: '2 conversations need you' }],
+      'a question put after the user\'s last message counts its conversation once in the entry and the badge, two questions or one; '
+      + 'one put before that message does not count');
+    users.answered = now - 30e3;
+    moved.fire();
+    const one = await settle('1 conversation needs you');
+    eq([one.text, tab()], ['$(comment-discussion) 1 conversation needs you', { value: 1, tooltip: '1 conversation needs you' }],
+      'once the user writes after a question, the question no longer counts, though its row still waits on the user in the plan');
+    users.later = now - 10e3;
+    moved.fire();
+    const none = await settle('Conversations 3');
+    eq([none.text, tab()], ['$(comment-discussion) Conversations 3', undefined], 'with every question answered there is no badge');
+    r.close();
   }
 };

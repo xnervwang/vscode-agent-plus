@@ -55,8 +55,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   const rows = data.running.map((c) => `${c.sourceId}/${c.sessionId}:${c.state}:${c.title}`);
   eq(rows, ['codex/same:needs:Codex one', 'claude-code/same:working:Claude one', 'codex/noplan:unread:noplan', 'claude-code/linked:idle:through a link'],
     'assemble() sorts all sources together; a folder reached through a symbolic link counts as in the workspace');
-  eq([data.stopped.map((c) => c.sourceId + '/' + c.sessionId), data.asks, data.running[1].doing.length, data.running[1].unknown, data.running[1].open],
-    [['codex/stopped'], 1, 1, 1, 1], 'stopped ones need open rows and a recent plan; doing rows and unknown states are counted apart');
+  eq([data.stopped.map((c) => c.sourceId + '/' + c.sessionId), data.running[1].doing.length, data.running[1].unknown, data.running[1].open],
+    [['codex/stopped'], 1, 1, 1], 'stopped ones need open rows and a recent plan; doing rows and unknown states are counted apart');
 
   const { vscode } = fake.create();
   const undo = fake.install(vscode);
