@@ -1828,9 +1828,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await conversations(slConvs(slAt));
     await src('return src.addOther(arg);', [conv('cc-1', SLT.cc, 'working', 'working', false, { lastActiveAt: slAt - 90e3 }),
       conv('cc-2', SLT.ccStop, 'idle', 'stopped', false, { running: false, lastActiveAt: slAt - 2 * HOUR })]);
-    /* Opened before the conversations in a terminal and in another window show up, so that they come in after it.
-       With the newest time of the three, it is then first among the open rows whatever 15-minute slots their times
-       fall in. */
+    /* Opened before the conversations in a terminal and in another window show up. With the newest time of the three,
+       it is then first among the open rows whatever 15-minute slots their times fall in. */
     await openConv('sl-run');
     await src('return src.addThird(arg[0], arg[1]);', [[conv('oc-1', SLT.oc, 'idle', 'stopped', false, { running: false, lastActiveAt: slAt - 150e3 }),
       conv('oc-term', SLT.ocTerm, 'working', 'working', false, { lastActiveAt: slAt - 200e3, elsewhere: [{ kind: 'terminal', label: 'terminal pts/3', detail: ['opencode in /work/expense-tracker'], running: true }] }),
@@ -1865,7 +1864,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!archived, 'what the agent had archived is imported as archived, the first time the list sees that agent', rows.filter((r) => r.section === 'archived'));
     const ungrouped = rows.filter((r) => r.section === 'ungrouped').map((r) => r.title);
     check(sameList(ungrouped, [SLT.run, SLT.ocTerm, SLT.other, SLT.cc, SLT.bg, SLT.oc, SLT.perm, SLT.ask, SLT.askrun, SLT.unread, SLT.quiet, SLT.ccStop, SLT.weeks, SLT.month]),
-      'Ungrouped lists the conversations open here, in a terminal and in another window first, then the closed ones by last message, newest first, across the agents and running or not', ungrouped);
+      'Ungrouped lists the conversations open here, in a terminal and in another window first, then the closed ones by last message, whatever their agent and whether they run', ungrouped);
     const chips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
     check(chips.needs === 3 && chips.running === 5 && chips.open === 1 && chips.pinned === 0,
       'the chips count both red dots for Needs you, the five running for Running, the one open here for Open, and none for Pinned', chips);
@@ -1963,7 +1962,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }), 6000, 200)) || '';
     check(/^Agent Plus - Conversations/.test(said), 'and the hover of its activity bar entry says Agent Plus - Conversations', said);
     const barBox = await page.locator('#workbench\\.parts\\.activitybar').boundingBox().catch(() => null);
-    await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left with the pointer on the entry of Agent Plus - Conversations (a box over two boxes), and to the right of that entry a hover saying Agent Plus - Conversations (a number of conversations needing you may follow it), over the side bar.' },
+    await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left, with the pointer on the entry of Agent Plus - Conversations (a box over two boxes). To the right of that entry, over the side bar, a hover says Agent Plus - Conversations, possibly followed by a number of conversations needing you.' },
       barBox ? { x: barBox.x, y: barBox.y, width: barBox.width + 360, height: barBox.height } : null);
     await page.mouse.move(5, 5);
     await look('sessions-title-dark', { expect: 'The top line of the side bar in a dark theme: the title Agent Plus - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it, then the search, filter and more buttons at the right.' },
@@ -2265,8 +2264,6 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     otherWindow(['sl-other']);
     await showSessions('agentPlus.sessions');
     const ungroupedNow = async () => (await slRows()).filter((x) => x.section === 'ungrouped').map((x) => x.title);
-    /* Brings the rows of Ungrouped with these titles into view: it scrolls the last of them to the bottom of the view,
-       then scrolls the first of them back in if that left the first above the top. */
     const toView = (titles) => sl.evaluate((ts) => { const rows = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')];
       const r = rows.filter((x) => ts.includes(x.querySelector('.sl-title').textContent)); if (r.length) r[r.length - 1].scrollIntoView({ block: 'end' }); if (r.length) r[0].scrollIntoView({ block: 'nearest' }); }, titles);
     await slAway();
@@ -2276,7 +2273,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const pinned = await slWait((r) => (slFind(r, SLT.quiet) || {}).pinned);
     await slAway();
     await sleep(500);
-    check(!!pinned && sameList(await ungroupedNow(), unpinned), 'the pin button on a row pins it, and the row stays where it was in its section', { unpinned, now: await ungroupedNow() });
+    check(!!pinned && sameList(await ungroupedNow(), unpinned), 'clicking a row\'s pin button pins it without moving the row', { unpinned, now: await ungroupedNow() });
     const pinPaint = () => sl.evaluate((t) => {
       const probe = document.createElement('span');
       probe.style.color = 'var(--vscode-charts-purple, #b180d7)';
@@ -2297,7 +2294,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slRowLoc(SLT.perm).hover();
     await sleep(300);
     const ringsDark = await slRings();
-    check(ringsDark.lit >= 1 && !ringsDark.off.length, 'a dot\'s ring is drawn in what lies under it, on a row under the pointer or in front as on any other', ringsDark);
+    check(ringsDark.lit >= 1 && !ringsDark.off.length, 'a dot\'s ring is in the colours of what lies under it (the row, its section, the list), also on the row under the pointer and the one in front', ringsDark);
     await slAway();
     await toView([SLT.quiet, SLT.ccStop]);
     await sleep(300);
@@ -2878,8 +2875,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       const on = await pixelOf(half, 3, 3);
       return { off, on, hover, contrast: off && on ? contrast(off, on) : 0 };
     };
-    /* The button's hover box would cover the chip All that the pictures compare its colour with. The page puts the box
-       away when its window loses focus, which leaves the pointer, and so the button's colour, where they are. */
+    /* The pictures compare the button's colour with the chip All, which the button's hover box would cover. The page
+       puts the box away when its window loses focus; the pointer stays on the button, so the button keeps its hover
+       colour. */
     const tipAway = async () => {
       await sl.evaluate(() => window.dispatchEvent(new Event('blur')));
       await until(() => sl.evaluate(() => document.querySelector('.sl-hover').classList.contains('sl-hidden')), 3000, 100);

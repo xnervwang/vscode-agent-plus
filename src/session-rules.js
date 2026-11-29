@@ -61,8 +61,7 @@ function unread(row) {
    for a row open in any of them, as for one open here (stripeOf). */
 const isOpen = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length));
 
-/* The start of the 15-minute slot that `ms` falls in: 10:00 for any time from 10:00 to 10:14 on this machine's clock,
-   whatever the time zone's offset. */
+/* The start of the 15-minute slot that `ms` falls in, on this machine's clock, whatever the time zone's offset. */
 function slotOf(ms) {
   const t = +ms || 0;
   if (!(t > 0)) return 0;
@@ -121,7 +120,7 @@ function sections(rows, { groups = [], recent = 10, before = null } = {}) {
 }
 
 /* What sections() needs at the next showing to keep this one's order: for each group and Ungrouped, a Map from the
-   key of each open row to { slot, at }, its slot and its place among the open rows. */
+   key of each open row to { slot, at }, `at` being its place among the open rows. */
 function placesOf(parts) {
   const out = new Map();
   for (const p of parts || []) {

@@ -81,7 +81,7 @@ module.exports = async ({ eq, root }) => {
     row({ title: 'archived last', archived: true, archivedAt: now - 1e6, lastActiveAt: now - 9 * DAY })], { groups: [], before: new Map([['closed', new Map()], ['archived', new Map()]]) })
     .filter((s) => s.key === 'closed' || s.key === 'archived').map((s) => s.rows.map((r) => r.title)),
   [['closed last', 'closed first'], ['archived last', 'archived first']],
-  'Recently closed lists the latest closed first and Archived the latest archived first, whatever their last activity');
+  'Recently closed and Archived go by when a row was closed or archived, newest first, whatever its last activity');
 
   /* ── The order in a group or Ungrouped ── */
   const hm = (h, m, s = 0) => new Date(2030, 0, 15, h, m, s).getTime();
@@ -122,7 +122,7 @@ module.exports = async ({ eq, root }) => {
   eq(show([cv('a', hm(10, 14), { here: false }), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false })]),
     ['b', 'c', 'd', 'e', 'a'], 'a row closed goes down among the closed rows, by its last activity');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false })]),
-    ['b', 'c', 'd', 'a', 'e'], 'opened again, it counts as just opened: last in its slot, not back in its old place');
+    ['b', 'c', 'd', 'a', 'e'], 'opened again, it counts as just opened and goes last in its slot');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false }),
     cv('n', hm(10, 25), { createdAt: hm(10, 24) })]), ['n', 'b', 'c', 'd', 'a', 'e'],
   'a conversation started within the slot of its last activity goes first in that slot, like a row that moves up into it');
@@ -137,7 +137,7 @@ module.exports = async ({ eq, root }) => {
   eq([...R.placesOf(R.sections([cv('o', hm(10, 5)), cv('s', hm(10, 6), { here: false }), cv('g', hm(10, 7), { group: 'g1' })], { groups: [{ id: 'g1', name: 'Plugins' }] }))]
     .map(([k, m]) => [k, [...m].map(([key, v]) => [key, v.slot, v.at])]),
   [['group:g1', [['g', hm(10, 0), 0]]], ['ungrouped', [['o', hm(10, 0), 0]]]],
-  'what is kept for the next showing is, for each group and Ungrouped, the slot and place of each open row; nothing for Recently closed or Archived');
+  'placesOf keeps the slot and place of each open row, for the groups and Ungrouped only');
 
   /* ── Filters and counts ── */
   const mixed = [row({ title: 'a', here: true, pinned: true }), row({ title: 'b', activity: 'working' }), row({ title: 'c', activity: 'background', asks: true }),

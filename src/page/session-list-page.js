@@ -100,7 +100,7 @@
   const setTempOn = (on) => { tempOn = !!on && !newTemp.disabled; newTemp.classList.toggle('sl-on', tempOn); newTemp.setAttribute('aria-pressed', String(tempOn)); };
   newBar.append(newAgent, newTab, newSide, newTemp);
   /* A webview's native tooltip does not show in every VS Code, and where it does it would be drawn over the list's
-     hover box, so these buttons name themselves in that box, as a row's buttons do (showTip). */
+     hover box, so these buttons name themselves in that box. */
   for (const b of [newAgent, newTab, newSide, newTemp]) b.removeAttribute('title');
   const nameButton = (b, text) => { if (b.getAttribute('aria-label') !== text) b.setAttribute('aria-label', text); };
   /* A bar too narrow for both labels keeps the default half's label and shows the other half as an icon, rather than
