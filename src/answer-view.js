@@ -189,7 +189,7 @@ class AnswerView {
     if (before ? now !== before.text : now.trim() !== '') return { outcome: 'kept', reason: 'the user has written their own answer to it' };
     this.drafts.set(key, text);
     this.suggested.set(key, { text, question: q.question || '', from: String(from || '') });
-    /* The status line told how the last answer went; beside a new draft it would read as this draft's outcome. */
+    /* The status line reports the last answer; left in place, it would seem to report this draft. */
     this.states.delete(key);
     if (!this.asked.has(key)) this.asked.set(key, q.question || '');
     this.trim();

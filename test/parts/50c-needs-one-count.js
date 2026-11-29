@@ -117,12 +117,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(views.sessionList.needing().map((r) => r.sessionId).sort(), ['busy', 'dialog', 'front', 'stopped'],
     'the status bar counts what the list\'s Needs you keeps; the waiting sub-agent, hidden from the list, is in neither');
 
-  /* A question added to a plan: all four move together. */
   plan('quiet', Date.now());
   control.state.watchers.forEach((w) => w.fire('change'));
   const during = watchAll(400);
   eq(await settle(5), [5, 5, 5, 5], 'a question added to a plan counts in all four');
-  eq(await during, [], 'and at no moment while it went through did two of them differ');
+  eq(await during, [], 'and the four never differed while it went through');
   /* Another window reports a wait the source has not listed yet. */
   const dir = path.join(b.home, 'attention');
   fs.mkdirSync(dir, { recursive: true });
@@ -132,7 +131,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       waitingFor: { kind: 'permission', tool: 'Edit' } }] }));
   const during2 = watchAll(400);
   eq(await settle(6), [6, 6, 6, 6], 'a wait another window reports counts in all four');
-  eq(await during2, [], 'again with no moment where they differed');
+  eq(await during2, [], 'and again the four never differed');
   eq((views.sessionList.model().sections.flatMap((s) => s.rows).find((r) => r.id === 'old') || {}).dot, 'red', 'and its row in the list turns red with it');
   fs.unlinkSync(other);
   plan('stopped', 0);
@@ -180,12 +179,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     tip2.some((l) => l.startsWith('In front, waiting') && !l.includes(' · in '))],
   ['4 conversations need you:', true, true, false, false, true],
   'the hover names the project of each conversation of another project, leaves out the one that project\'s list hides and the one this list has, '
-    + 'and names no project for this one\'s');
+    + 'and adds no project to the lines of this project');
   let picked = null;
   vscode.window.showQuickPick = async (items) => { picked = items.map((x) => [x.label, x.description]); return undefined; };
   await vscode.commands.executeCommand('agentPlus.showAttention');
   eq((picked || []).filter((p) => /in billing|in scripts/.test(p[1])).map((p) => p[0]).sort(), ['Far, stopped with a question', 'No list has it'],
-    'the list a click on the entry opens names the project of each of them too');
+    'clicking the entry opens a list that names their projects too');
   fs.unlinkSync(away);
   eq(await want([2, 2, 2, 2]), [2, 2, 2, 2], 'once that window is gone, the four agree again');
 

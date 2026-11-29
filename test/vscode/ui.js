@@ -756,7 +756,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   });
 
   await step('answer-not-received', async () => {
-    /* It sends the draft answer-drafted leaves in the box. */
+    /* It sends the draft that the answer-drafted step leaves in the box. */
     needs('answer-drafted');
     await src('return src.configure({ canDeliver: false, outcome: { outcome: "submitted" } });');
     await clearToasts();
@@ -784,7 +784,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const hintOf = (f) => f.evaluate(() => document.getElementById('suggested').textContent);
   await step('answer-suggested', async () => {
     needs('answer-sent');
-    /* The user's own draft, as the steps before leave it, typed again so that this step also runs on its own. */
+    /* Types again the user's draft that the steps before leave in the box, so that this step also runs alone. */
     await answer.locator('#text').fill('From the hotfix branch.');
     await sleep(300);
     const kept = await suggest(SUGGESTION);
@@ -799,10 +799,11 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!r && r.outcome === 'drafted' && !!shown && shown.send
       && hint === 'Suggested by supervisor "Release supervisor".',
     'in an empty box it becomes the draft, with a line above the box naming the supervisor, and Send is enabled', { r, shown, hint });
-    check(!!last && !!shown && shown.status === '', 'and the status line, which said how the last answer went, is empty: the suggestion has not been sent', { last, now: shown && shown.status });
-    /* The step before ends with notes.txt in front, which leaves a short window's panel too low for the question and Send. */
+    check(!!last && !!shown && shown.status === '', 'and the status line is empty, since the suggestion has not been sent', { last, now: shown && shown.status });
+    /* The step before ends with notes.txt in front, which leaves a short window's panel too low for the question and
+       Send. */
     await showConversations();
-    await look('answer-suggested', { expect: 'The Answer view with the release branch question; above the box, in grey italics, Suggested by supervisor "Release supervisor".; the box holds From main, after the two fixes are merged.; Send is enabled, and nothing beside it says an answer was sent or not sent.' },
+    await look('answer-suggested', { expect: 'The Answer view with the release branch question; above the box, in grey italics, Suggested by supervisor "Release supervisor".; the box holds From main, after the two fixes are merged.; Send is enabled, with no status text beside it.' },
       pane('agentPlus.answer'));
     await answer.locator('#text').fill(`${SUGGESTION} Tag it 2.4.`);
     const gone = await hintOf(answer);
@@ -1169,7 +1170,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     for (const f of page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar] .apb-b'))) return f; } catch (_) { /* not that frame */ } }
     return null;
   }, 20000, 300);
-  /* Each bubble's icon and fill, "to decide"'s fill and words, and the icons of the rows the hover lists, as computed. */
+  /* The computed colours of each bubble's icon and fill, of "to decide"'s fill and words, and of the row icons in the
+     hover list. */
   const barColours = (f) => f.evaluate(() => {
     const bar = document.querySelector('[data-agent-plus-plan-bar]'), cs = (e) => (e ? getComputedStyle(e) : null);
     const bubbles = {};
@@ -1180,7 +1182,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     return { bubbles, ask: q ? { fill: cs(q).backgroundColor, text: cs(q).color } : null, listed,
       under: [cs(bar).backgroundColor, cs(document.body).backgroundColor] };
   });
-  /* A colour as drawn over the first opaque one of `under`. */
+  /* The RGB a colour shows as over the first opaque colour in `under`. */
   const over = (c, under) => {
     const base = under.map(rgbaOfCss).find((x) => x && x[3] > 0.99) || [0, 0, 0, 1];
     const x = rgbaOfCss(c);
@@ -1209,7 +1211,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       const drew = await until(() => src('return src.showPlanBar(arg);', 'bar'), 15000, 500);
       check(!!drew, 'the stand-in conversation draws the plan bar of shared/page/plan-bar.js from Agent Plus\'s plan summary', drew);
       const BODY = { [THEMES.dark]: 'vscode-dark', [THEMES.light]: 'vscode-light', [THEMES.hcDark]: 'vscode-high-contrast', [THEMES.hcLight]: 'vscode-high-contrast-light' };
-      /* Checks the bar in theme `name` with its hover list open, and gives the box of the two for the picture. */
+      /* Checks the bar in theme `name` with its hover list open, and returns the box around the bar and its list, for
+         the picture. */
       const barIn = async (name) => {
         await theme(name);
         const f = await barFrame();
@@ -1234,7 +1237,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         const waitRow = over(c.listed['Wait for the CI run'], c.under), parkRow = over(c.listed['Port to Windows'], c.under), askRow = over(c.listed['Pick the grey'], c.under);
         check(greyish(waitRow) && greyish(parkRow) && apart(waitRow, parkRow) >= 10,
           `${name}: in the bar's hover list the waiting row's clock and the parked row's pause are both grey, the parked one fainter`, { waitRow, parkRow, apart: apart(waitRow, parkRow) });
-        check(apart(askRow, icon('discussing')) <= 2, `${name}: and the row waiting for the user's answer has the amber of discussing`, { askRow, discussing: icon('discussing') });
+        check(apart(askRow, icon('discussing')) <= 2, `${name}: and the hover list's row waiting for the user's answer has that same amber`, { askRow, discussing: icon('discussing') });
         const bar = await f.locator('[data-agent-plus-plan-bar]').boundingBox().catch(() => null);
         const list = await f.locator('[data-agent-plus-plan-bar-list]').boundingBox().catch(() => null);
         return bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
@@ -1827,7 +1830,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     if (!rows) return;
     const dot = (t) => (slFind(rows, t) || {}).dot;
     check(sameList([SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map(dot), ['green', 'greenRing', 'red', 'red', 'redRing', 'none']),
-      'each of the dots: a turn running, background work only, a dialog waiting in red like a question asked and stopped, a question asked while still working, and none', [SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map((t) => [t, dot(t)]));
+      'the dots: green for a turn running, a green ring for background work only, red for a dialog waiting and for a question asked once stopped, a red ring for a question asked while still working, and none', [SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map((t) => [t, dot(t)]));
     const run = slFind(rows, SLT.run), other = slFind(rows, SLT.other), term = slFind(rows, SLT.ocTerm);
     check(run.stripe === 'here' && !run.dim && other.stripe === 'elsewhere' && other.dim && term.stripe === 'elsewhere' && term.dim && dot(SLT.ocTerm) === 'green',
       'the conversation in this window\'s tab has the solid stripe; one in another VS Code window and one in a terminal have the outlined stripe and are dimmed but keep their dot', [run, other, term]);
@@ -1845,9 +1848,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const chips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
     check(chips.needs === 3 && chips.running === 5 && chips.open === 1, 'the chips count both red dots for Needs you, the five running for Running, and the one open here for Open', chips);
     const four = await until(async () => { const c = await needCounts(); return sameCount(c) && c.chip === 3 && c; }, 15000, 300) || await needCounts();
-    check(sameCount(four) && four.chip === 3, 'the status bar\'s N conversations need you, the Conversations tab\'s badge and the session list\'s badge in the activity bar say 3, as Needs you does', four);
-    /* A window of another project, as its attention file tells the others: a conversation its session list counts, and a
-       wait that no session list has. Both add to the status bar and the Conversations tab's badge only. */
+    check(sameCount(four) && four.chip === 3, 'the status bar\'s N conversations need you, the Conversations tab\'s badge and the session list\'s badge in the activity bar say 3, the same as the Needs you chip', four);
+    /* The attention file of a window of another project: a conversation its session list counts, and a wait that no
+       session list has. Both add to the status bar and the Conversations tab's badge only. */
     const awayFile = path.join(profile.shared, 'attention', `${Date.now().toString(36)}-0f0f0f0f.json`);
     fs.mkdirSync(path.dirname(awayFile), { recursive: true });
     fs.writeFileSync(awayFile, JSON.stringify({ format: 1, at: Date.now(), front: [], settled: [], project: 'billing-service',
@@ -1864,7 +1867,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(awayTip.startsWith('5 conversations need you:') && awayTip.includes('Which rounding rule for refunds · 1 question · in billing-service')
       && awayTip.includes('Approve the schema migration (approve Bash) · in scripts') && awayTip.split('\n').filter((l) => / · in /.test(l)).length === 2,
     'the hover ends the line of each conversation of another project with that project\'s name, and names no project for those of this one', awayTip);
-    await look('attention-other-project', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 5 conversations need you, reading 5 conversations need you:, then the two headings. Which rounding rule for refunds · 1 question · in billing-service is under Waiting for your answer to a question in their plan:, and Approve the schema migration (approve Bash) · in scripts under Waiting for you to approve something or answer:. The other lines name no project.' },
+    await look('attention-other-project', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 5 conversations need you. Its first line is 5 conversations need you:, and the two headings follow. Which rounding rule for refunds · 1 question · in billing-service is under Waiting for your answer to a question in their plan:, and Approve the schema migration (approve Bash) · in scripts under Waiting for you to approve something or answer:. The other lines name no project.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
     fs.unlinkSync(awayFile);
@@ -2964,7 +2967,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await w.hostUp(before);
     await src('return src.addOther(arg);', []);
     await showSessions('agentPlus.sessions');
-    /* Each agent comes back when its extension starts, and until Codex has, the bar names the first agent that has. */
+    /* Each agent comes back when its extension starts; until Codex is back, the bar names the first agent that is. */
     const newTitle = () => sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'); return b ? b.title : null; });
     const title = await until(async () => { const t = await newTitle(); return /start in Codex\b/.test(t || '') && t; }, 15000, 300);
     check(!!title, 'after a reload the New bar still starts with Codex, the agent picked last', title || await newTitle());

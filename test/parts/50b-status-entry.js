@@ -6,7 +6,7 @@
 /*
  * The Conversations entry in the status bar (src/views.js): the number of conversations that need the user, the list of
  * them in its tooltip, or the number running when none does. The sources here keep no session list, so it counts, each
- * once, their conversations in the Conversations view with a question in their plan asked after the user's last message
+ * once, their conversations in the Conversations view whose plan asks a question after the user's last message
  * (src/conversations.js needs) and those the attention watcher (src/attention.js) finds waiting for the user; one that
  * stopped with an unread reply is left out. The Conversations view's badge shows the same number in the same words.
  * With a session list, test/parts/50c-needs-one-count.js.
@@ -55,9 +55,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   plan('c', 3);
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta'), conv('c', 'Gamma', false)], '3 conversations need you'),
     [true, '$(comment-discussion) 3 conversations need you', '3 conversations need you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions\nBeta · 1 question\nGamma · 3 questions', null],
-    'it counts conversations, not questions: 3 here for six questions, Gamma among them though it no longer runs');
+    'it counts conversations, not questions: 3 for six questions, Gamma included though it has stopped');
   eq(badge(), { value: 3, tooltip: '3 conversations need you' },
-    'the Conversations view\'s badge counts the same conversations and says so in the same words, not the six questions');
+    'the Conversations view\'s badge shows the same 3, with the same tooltip');
 
   plan('b', 0);
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], '1 conversation needs you'),

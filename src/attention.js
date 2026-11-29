@@ -42,8 +42,8 @@
  * stopped with an unread reply. Such a window never reports a turn running, so its unread reply is announced on
  * turning up, after the stable period, as that version announced it.
  *
- * Each window also writes what its session list counts as needing the user (`needs`), the keys of the conversations
- * that list would count but hides (`quiet`), and the name of its project, so that the status bar of every window counts
+ * Each window also writes the conversations its session list counts as needing the user (`needs`), the keys of those
+ * it would count but hides (`quiet`), and its project's name (`project`), so that the status bar of every window counts
  * the conversations of every project open on this machine by that project's own rules. A window of an older version
  * writes none of them, and only its waits reach the other windows.
  */
@@ -130,8 +130,8 @@ function itemsOf(lists, shown = () => false) {
   return out.sort((a, b) => need(a) - need(b)).slice(0, MAX_ITEMS);
 }
 
-/* What a window's file says its session list counts as needing the user, `rows` in the shape src/session-list.js
-   needing() gives them less `listKey`, and the keys of the rows it hides (`quiet`); each row carries `project`. */
+/* Reads `needs`, `quiet` and `project` from a window's file: `rows` shaped as src/session-list.js needing() gives them,
+   less `listKey`, each tagged with the window's `project`, and `quiet` as keys. */
 function needsOf(d) {
   const project = clip(d.project, MAX_PROJECT);
   const rows = [];
@@ -149,8 +149,8 @@ function needsOf(d) {
 /*
  * Every live window's items, by key, each with `from` (the windows that reported it), `kind` and `waitingFor`. `live` is
  * the set of windows whose file is fresh; `front` maps each of them to the keys it shows in front while it has the focus;
- * `settled` maps each of them to the conversations it told the user about, key -> time; `needed` maps each of them to
- * what its session list counts (needsOf above).
+ * `settled` maps each of them to the conversations it told the user about, key -> time; and `needed` holds what each
+ * one's session list counts and hides (needsOf above).
  */
 function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), needed = new Map();
@@ -303,8 +303,9 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     write();
   }
 
-  /* What this window's session list counts as needing the user: `rows` as its needing() gives them, `quiet` the
-     [sourceId, sessionId] of those it would count but hides, `project` the name of its project. */
+  /* Sets this window's `needs`, `quiet` and `project`: `rows` as the session list's needing() gives them, `quiet` the
+     [sourceId, sessionId] of the rows it would count but hides, `project` the label the list gives the window's
+     project. */
   function setNeeds({ project = '', rows = [], quiet = [] } = {}) {
     if (closed) return;
     ownNeeds = { project: clip(project, MAX_PROJECT),
@@ -467,8 +468,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
      before its last refresh, which can still hold a wait the user answered just before closing the conversation's tab. */
   const waitingElsewhere = () => waiting().filter((it) => [...it.from].some((n) => n !== ownName));
 
-  /* What the session lists of the other live windows count as needing the user, each conversation once, with the
-     project of the window that lists it; and the keys of the conversations those lists hide. As of the last refresh. */
+  /* `away` above: what the other live windows' session lists count and hide, each row with its window's project. */
   const elsewhere = () => away;
 
   return { publish, setNeeds, refresh, dispose, waiting, waitingElsewhere, elsewhere,
