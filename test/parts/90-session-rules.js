@@ -70,27 +70,72 @@ module.exports = async ({ eq, root }) => {
   const out = R.sections(rows, { groups, recent: 10 });
   eq(out.map((s) => [s.key, s.rows.map((r) => r.title)]), [
     ['closed', ['closed late', 'closed early']],
-    ['group:g1', ['pinned in group', 'in group']],
+    ['group:g1', ['in group', 'pinned in group']],
     ['group:g2', []],
-    ['ungrouped', ['old pinned', 'newest', 'closed and open again', 'closed early', 'closed late', 'lost group', 'new']],
+    ['ungrouped', ['closed and open again', 'newest', 'closed early', 'closed late', 'lost group', 'new', 'old pinned']],
     ['archived', ['archived']],
-  ], 'Recently closed, the groups in order (an empty one only if made here), Ungrouped and Archived; pinned first, then newest first, then by title');
+  ], 'Recently closed, the groups in order (an empty one only if made here), Ungrouped and Archived; in a group or Ungrouped the open rows first, then the rest newest first, then by title, and a pin moves no row');
   eq(R.sections(rows, { groups, recent: 1 })[0].rows.map((r) => r.title), ['closed late'], 'Recently closed keeps only the newest, up to the number set');
-  eq(R.sections([row({ title: 'ran first', lastActiveAt: now - 10e3, sortAt: now - 600e3 }), row({ title: 'quiet', lastActiveAt: now - 300e3 }),
-    row({ title: 'ran later', lastActiveAt: now - 20e3, sortAt: now - 120e3 })], { groups: [] }).find((s) => s.key === 'ungrouped').rows.map((r) => r.title),
-  ['ran later', 'quiet', 'ran first'], 'a row with a sortAt sorts by it in place of its lastActiveAt');
-  eq(R.sections([row({ title: 'stopped lately', lastActiveAt: now - 60e3 }), row({ title: 'runs long', activity: 'working', lastActiveAt: now, sortAt: now - 3600e3 }),
-    row({ title: 'background', activity: 'background', lastActiveAt: now - 5e3, sortAt: now - 600e3 }), row({ title: 'pinned, quiet', pinned: true, lastActiveAt: now - 9 * DAY })],
-  { groups: [] }).find((s) => s.key === 'ungrouped').rows.map((r) => r.title),
-  ['pinned, quiet', 'background', 'runs long', 'stopped lately'],
-  'pinned rows first, then running ones, the latest to start on top, then the rest by their last activity');
-  eq(R.sections([row({ title: 'pinned early, busy', pinned: true, pinnedAt: now - 9e6, activity: 'working', lastActiveAt: now }),
-    row({ title: 'pinned late, quiet', pinned: true, pinnedAt: now - 1e6, lastActiveAt: now - 8 * DAY }),
+  eq(R.sections([row({ title: 'closed first', closedAt: 10, lastActiveAt: now }), row({ title: 'closed last', closedAt: 20, lastActiveAt: now - 9 * DAY }),
     row({ title: 'archived first', archived: true, archivedAt: now - 5e6, lastActiveAt: now }),
-    row({ title: 'archived last', archived: true, archivedAt: now - 1e6, lastActiveAt: now - 9 * DAY })], { groups: [] })
-    .filter((s) => s.key === 'ungrouped' || s.key === 'archived').map((s) => s.rows.map((r) => r.title)),
-  [['pinned late, quiet', 'pinned early, busy'], ['archived last', 'archived first']],
-  'pinned rows stay in the order they were pinned, latest first, even when one runs; Archived lists the latest archived first');
+    row({ title: 'archived last', archived: true, archivedAt: now - 1e6, lastActiveAt: now - 9 * DAY })], { groups: [], before: new Map([['closed', new Map()], ['archived', new Map()]]) })
+    .filter((s) => s.key === 'closed' || s.key === 'archived').map((s) => s.rows.map((r) => r.title)),
+  [['closed last', 'closed first'], ['archived last', 'archived first']],
+  'Recently closed lists the latest closed first and Archived the latest archived first, whatever their last activity');
+
+  /* ── The order in a group or Ungrouped ── */
+  const hm = (h, m, s = 0) => new Date(2030, 0, 15, h, m, s).getTime();
+  eq([R.slotOf(hm(10, 0)), R.slotOf(hm(10, 14, 59) + 999), R.slotOf(hm(10, 15)), R.slotOf(hm(10, 44, 30)), R.slotOf(0)],
+    [hm(10, 0), hm(10, 0), hm(10, 15), hm(10, 30), 0], 'the local clock is cut into slots of 15 minutes: 10:00 to 10:14 is one, 10:15 starts the next');
+  const ung = (list, opts) => R.sections(list, Object.assign({ groups: [] }, opts)).find((s) => s.key === 'ungrouped').rows.map((r) => r.title);
+  eq(ung([row({ title: 'closed, newest', lastActiveAt: hm(10, 50) }), row({ title: 'closed, runs', activity: 'working', lastActiveAt: hm(10, 40) }),
+    row({ title: 'closed, pinned', pinned: true, lastActiveAt: hm(9, 0) }), row({ title: 'here', here: true, lastActiveAt: hm(10, 5) }),
+    row({ title: 'in another window', elsewhere: [{ kind: 'vscode', label: 'proj-b' }], lastActiveAt: hm(10, 20) }),
+    row({ title: 'in a terminal', elsewhere: [{ kind: 'terminal', label: 'terminal pts/3' }], lastActiveAt: hm(9, 30) }),
+    row({ title: 'here, pinned, runs', here: true, pinned: true, activity: 'working', lastActiveAt: hm(8, 0) }),
+    row({ title: 'closed here lately', closedAt: 5, lastActiveAt: hm(10, 45) })]),
+  ['in another window', 'here', 'in a terminal', 'here, pinned, runs', 'closed, newest', 'closed here lately', 'closed, runs', 'closed, pinned'],
+  'rows open here or anywhere else come before the closed ones; a running row and a pinned one take their places by their last activity like any other');
+  eq([row({ title: 'closed', lastActiveAt: hm(10, 50) }), row({ title: 'open', here: true, lastActiveAt: hm(9, 0) }), row({ title: 'open, newer', here: true, lastActiveAt: hm(9, 1) })]
+    .sort(R.compare).map((r) => r.title), ['open, newer', 'open', 'closed'], 'compare puts open rows first, then goes by last activity, newest first');
+  eq(ung([row({ title: 'd 9:59', here: true, lastActiveAt: hm(9, 59) }), row({ title: 'a 10:03', here: true, lastActiveAt: hm(10, 3) }),
+    row({ title: 'c 10:16', here: true, lastActiveAt: hm(10, 16) }), row({ title: 'b 10:12', here: true, lastActiveAt: hm(10, 12) })]),
+  ['c 10:16', 'b 10:12', 'a 10:03', 'd 9:59'], 'shown for the first time, the open rows go by slot, newest first, and within a slot by last activity');
+
+  /* One list shown again and again: each showing keeps what the last one left. */
+  const showing = (groupsNow = []) => {
+    let before;
+    return (list, key = 'ungrouped') => {
+      const parts = R.sections(list, { groups: groupsNow, before });
+      before = R.placesOf(parts);
+      return parts.find((x) => x.key === key).rows.map((r) => r.title);
+    };
+  };
+  const show = showing();
+  const cv = (title, t, o) => row(Object.assign({ title, here: true, lastActiveAt: t }, o));
+  eq(show([cv('a', hm(10, 3)), cv('b', hm(10, 12)), cv('c', hm(10, 16))]), ['c', 'b', 'a'], 'the first showing goes by last activity');
+  eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 12)), cv('c', hm(10, 28))]), ['c', 'b', 'a'],
+    'a row whose last activity moves on within its slot keeps its place there, even past a row it was older than');
+  eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28))]), ['b', 'c', 'a'],
+    'a row whose last activity moves into a newer slot goes first in that slot, even before a row with newer activity');
+  eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30), { here: false, elsewhere: [{ kind: 'vscode', label: 'proj-b' }] })]),
+    ['b', 'c', 'a', 'd'], 'a row just opened, here or elsewhere, goes last in the slot of its last activity, even after a row with older activity');
+  eq(show([cv('a', hm(10, 14), { here: false }), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false })]),
+    ['b', 'c', 'd', 'e', 'a'], 'a row closed goes down among the closed rows, by its last activity');
+  eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false })]),
+    ['b', 'c', 'd', 'a', 'e'], 'opened again, it counts as just opened: last in its slot, not back in its old place');
+  const shut = showing();
+  shut([cv('x', hm(9, 0), { here: false }), cv('y', hm(9, 10), { here: false })]);
+  eq(shut([cv('x', hm(9, 12), { here: false }), cv('y', hm(9, 10), { here: false })]), ['x', 'y'],
+    'the closed rows go strictly by last activity, newest first, with no slots and nothing kept from the last showing');
+  const moving = showing([{ id: 'g1', name: 'Plugins' }]);
+  moving([cv('p', hm(10, 5), { group: 'g1' }), cv('q', hm(10, 1))]);
+  eq(moving([cv('p', hm(10, 5)), cv('q', hm(10, 1))]), ['q', 'p'],
+    'each group and Ungrouped keeps its own order: a row moved out of a group into Ungrouped is new there, and goes last in its slot');
+  eq([...R.placesOf(R.sections([cv('o', hm(10, 5)), cv('s', hm(10, 6), { here: false }), cv('g', hm(10, 7), { group: 'g1' })], { groups: [{ id: 'g1', name: 'Plugins' }] }))]
+    .map(([k, m]) => [k, [...m].map(([key, v]) => [key, v.slot, v.at])]),
+  [['group:g1', [['g', hm(10, 0), 0]]], ['ungrouped', [['o', hm(10, 0), 0]]]],
+  'what is kept for the next showing is, for each group and Ungrouped, the slot and place of each open row; nothing for Recently closed or Archived');
 
   /* ── Filters and counts ── */
   const mixed = [row({ title: 'a', here: true, pinned: true }), row({ title: 'b', activity: 'working' }), row({ title: 'c', activity: 'background', asks: true }),

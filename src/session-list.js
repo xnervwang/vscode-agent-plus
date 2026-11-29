@@ -13,9 +13,9 @@
  * front, imports what each source's own list had the first time the list runs for a project, and archives and deletes
  * on its own once an hour in one window of the project at a time.
  *
- * A row that runs a turn or background work sorts by the lastActiveAt it had when the list first saw it running, so its
- * own messages do not move it until it stops; then it sorts by its lastActiveAt again. Pinned rows sort by when they
- * were pinned (compare in src/session-rules.js).
+ * Each group and Ungrouped keeps the order of its open rows within a 15-minute slot from one model to the next
+ * (sections and placesOf in src/session-rules.js). What it keeps is in memory only, so a list made anew, as after a
+ * window reload, orders them by their last activity again.
  *
  * A source's list is read again when the source fires onDidChangeSessions, and every RELIST_MS besides. A source
  * whose list could not be read keeps its previous list, and the list says so above its rows; nothing of a source
@@ -178,10 +178,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   let pendingGroup = null;
   let elsewhereByKey = new Map();
   const queues = new Map();
-  /* key -> the time a running row sorts by (see the top of this file). */
-  const runFrom = new Map();
-  /* key -> a fallback pin time for a pinned row whose record has none. */
-  const pinSeen = new Map();
+  /* What the last model kept of the order of each group and Ungrouped (rules.placesOf), or null before the first. */
+  let placed = null;
   const lastNew = () => (host.globalMemento && host.globalMemento.get(LAST_NEW_KEY)) || {};
   /* The agent last picked in the New bar's menu, in any window: kept with the half of the bar in LAST_NEW_KEY. */
   let chosenNew = typeof lastNew().agent === 'string' ? lastNew().agent : '';
@@ -338,17 +336,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         /* `near` has asksOf read the plan however long ago the conversation was last active. */
         const near = look.here.has(k) || elsewhere.length > 0 || rules.busy(own);
         try { questions = host.asksOf ? Number(host.asksOf(e.id, own, { near })) || 0 : 0; } catch (_) { questions = 0; }
-        const running = rules.runs(own);
-        if (running && !runFrom.has(k)) runFrom.set(k, +own.lastActiveAt || 0);
         next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere,
-          sortAt: running ? runFrom.get(k) : +own.lastActiveAt || 0,
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, pinned: rec.pinned, color: rec.color,
-          pinnedAt: !rec.pinned ? 0 : rec.pinnedAt || pinSeen.get(k) || (pinSeen.set(k, now()), pinSeen.get(k)),
           seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) ? 0 : closedAt.get(k) || 0,
           temp: rec.temp, hidden: !!rec.temp || (s.hideBackground && x.kind !== 'user') }));
       }
     }
-    for (const k of [...runFrom.keys()]) if (!next.has(k) || !rules.runs(next.get(k))) runFrom.delete(k);
     rows = next;
     needList = Object.freeze([...rows.values()].filter((r) => !r.hidden && rules.passes(r, 'needs')).map((r) => Object.freeze({
       key: r.key, sourceId: r.sourceId, sessionId: r.sessionId, title: withoutMarks(r.title) || r.sessionId, cwd: r.cwd || '',
@@ -1030,7 +1023,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const s = settings();
     const visible = [...rows.values()].filter((r) => !r.hidden);
     const groups = store.groups().map((g, i, all) => ({ id: g.id, name: g.name, made: true, first: i === 0, last: i === all.length - 1 }));
-    const parts = rules.sections(visible, { groups, recent: +s.recentlyClosed || 0 });
+    const parts = rules.sections(visible, { groups, recent: +s.recentlyClosed || 0, before: placed });
+    placed = rules.placesOf(parts);
     const sections = parts.map((p) => ({
       key: p.key, label: p.label, kind: p.key.startsWith('group:') ? 'group' : p.key, groupId: p.groupId || '',
       made: !!p.made, first: !!(groups.find((g) => g.id === p.groupId) || {}).first, last: !!(groups.find((g) => g.id === p.groupId) || {}).last,
@@ -1241,6 +1235,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (next.key === project.key) return;
       store.dispose();
       project = next;
+      placed = null;
       store = createStore({ dir: shared('session-list'), key: project.key, label: project.label, now, log: say, writable: () => !host.trusted || host.trusted() });
       subs.push(store.onDidChange(() => schedule(30)));
       watchStore();

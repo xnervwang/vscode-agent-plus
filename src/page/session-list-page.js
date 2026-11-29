@@ -17,8 +17,7 @@
  *
  * While the pointer is on the sections, a menu of the list is open, or the arrow keys are on a row, the rows of each
  * section keep the order they are drawn in, so that a row does not move away from under a click; the model's order is
- * drawn once none of these holds. A row new to a section still appears where the model puts it, and pinned rows still
- * come first.
+ * drawn once none of these holds. A row new to a section still appears where the model puts it.
  */
 (function () {
   'use strict';
@@ -290,7 +289,7 @@
     const at = new Map([...list.children].map((r, i) => [r.dataset.key, i]));
     const blocks = [];
     for (const row of rows) { if (row.depth && blocks.length) blocks[blocks.length - 1].push(row); else blocks.push([row]); }
-    const out = blocks.filter((b) => at.has(b[0].key)).sort((a, b) => (!!b[0].pinned - !!a[0].pinned) || (at.get(a[0].key) - at.get(b[0].key)));
+    const out = blocks.filter((b) => at.has(b[0].key)).sort((a, b) => at.get(a[0].key) - at.get(b[0].key));
     blocks.forEach((b, i) => { if (!at.has(b[0].key)) out.splice(Math.min(i, out.length), 0, b); });
     return out.flat();
   }

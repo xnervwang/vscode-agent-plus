@@ -11,8 +11,7 @@
  * A row here is { key, sourceId, sessionId, title, branch, lastActiveAt, lastReplyAt, viewedAt, activity, waitingFor,
  * asks, kind, agentUnseen, here, elsewhere, pinned, archived, archivedAt, group, seenAt, unreadMark, closedAt }: what
  * the source listed, what this window and the other windows show, and what the store keeps for it. `asks` is true when
- * the conversation's plan has a question newer than the user's last message. `sortAt`, when given, is the time the row
- * sorts by in place of `lastActiveAt` (src/session-list.js sets it for a row that runs).
+ * the conversation's plan has a question newer than the user's last message.
  */
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -58,40 +57,77 @@ function unread(row) {
   return +row.lastReplyAt > 0 && +row.lastReplyAt > seen;
 }
 
-const sortTime = (r) => +(r.sortAt !== undefined ? r.sortAt : r.lastActiveAt) || 0;
+/* Open in this window or anywhere else: another VS Code window, a terminal, a command-line run. The page draws all of
+   these with a stripe (stripeOf). */
+const isOpen = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length));
+
+/* The start of the 15-minute slot that `ms` falls in, on this machine's clock: 10:00 for any time from 10:00 to 10:14.
+   A slot starts where the local clock reads :00, :15, :30 or :45, whatever the time zone's offset. 0 for no time. */
+function slotOf(ms) {
+  const t = +ms || 0;
+  if (!(t > 0)) return 0;
+  const d = new Date(t);
+  return t - ((d.getMinutes() % 15) * 60e3 + d.getSeconds() * 1e3 + d.getMilliseconds());
+}
+
+const byTitle = (a, b) => String(a.title || '').localeCompare(String(b.title || '')) || String(a.key).localeCompare(String(b.key));
+const byActivity = (a, b) => (+b.lastActiveAt || 0) - (+a.lastActiveAt || 0) || byTitle(a, b);
+/* The order of a group or Ungrouped with nothing kept from an earlier showing: the open rows, then the closed ones,
+   each part by last activity, newest first. Neither pinning nor running moves a row. */
+const compare = (a, b) => (isOpen(b) - isOpen(a)) || byActivity(a, b);
+const byArchive = (a, b) => (+b.archivedAt || 0) - (+a.archivedAt || 0) || byTitle(a, b);
 
 /*
- * The order in a group or Ungrouped: pinned rows by when they were pinned, then running rows by when they started, then
- * the rest by their last activity, newest first in each tier. None of these times changes while a row stays in its
- * tier, so rows hold still until one changes tier.
+ * The open rows of a group or Ungrouped, by slot of their last activity, newest slot first. Within a slot, the rows
+ * that were in it at the last showing keep the order they had; a row whose activity moved it up from an older slot
+ * since then goes before them, and any other row, such as a conversation just opened, after them, each of these two
+ * by last activity. `before` is what placesOf() kept of the last showing for this section; with none, every row
+ * counts as new.
  */
-const byTitle = (a, b) => String(a.title || '').localeCompare(String(b.title || '')) || String(a.key).localeCompare(String(b.key));
-function compare(a, b) {
-  if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
-  const t = a.pinned ? (+b.pinnedAt || 0) - (+a.pinnedAt || 0)
-    : runs(a) !== runs(b) ? (runs(a) ? -1 : 1) : sortTime(b) - sortTime(a);
-  return t || byTitle(a, b);
+function openOrder(rows, before) {
+  const slot = new Map(rows.map((r) => [r, slotOf(r.lastActiveAt)]));
+  const was = (r) => (before && before.get(r.key)) || null;
+  const tier = (r) => { const b = was(r); return !b ? 2 : b.slot === slot.get(r) ? 1 : b.slot < slot.get(r) ? 0 : 2; };
+  return rows.slice().sort((a, b) => (slot.get(b) - slot.get(a)) || (tier(a) - tier(b))
+    || (tier(a) === 1 ? was(a).at - was(b).at : byActivity(a, b)));
 }
-const byArchive = (a, b) => (+b.archivedAt || 0) - (+a.archivedAt || 0) || byTitle(a, b);
+const ordered = (list, before) => openOrder(list.filter(isOpen), before).concat(list.filter((r) => !isOpen(r)).sort(byActivity));
 
 /*
  * The sections: Recently closed, then each group in `groups` order, Ungrouped, Archived. A conversation is in its
  * group, Ungrouped or Archived once; one closed in this window lately is in Recently closed as well, newest closed
  * first, at most `recent` of them. A group shows when it holds a row or was made in this window (`made`), which keeps
- * an empty group the user just made. `groups` is [{ id, name, made }] in the order the user put them.
+ * an empty group the user just made. `groups` is [{ id, name, made }] in the order the user put them. A group and
+ * Ungrouped put their open rows first (openOrder, given `before`, the placesOf() of the last showing) and then the
+ * closed ones by last activity; Archived goes by when each was archived, newest first.
  */
-function sections(rows, { groups = [], recent = 10 } = {}) {
+function sections(rows, { groups = [], recent = 10, before = null } = {}) {
   const known = new Set(groups.map((g) => g.id));
   const live = rows.filter((r) => !r.archived);
   const out = [];
+  const kept = (key) => (before && before.get(key)) || null;
   const closed = rows.filter((r) => r.closedAt > 0 && !r.here).sort((a, b) => b.closedAt - a.closedAt).slice(0, Math.max(0, recent));
   out.push({ key: 'closed', label: 'Recently closed', rows: closed });
   for (const g of groups) {
-    const inside = live.filter((r) => r.group === g.id).sort(compare);
-    if (inside.length || g.made) out.push({ key: `group:${g.id}`, groupId: g.id, label: g.name, rows: inside, made: !!g.made });
+    const key = `group:${g.id}`;
+    const inside = ordered(live.filter((r) => r.group === g.id), kept(key));
+    if (inside.length || g.made) out.push({ key, groupId: g.id, label: g.name, rows: inside, made: !!g.made });
   }
-  out.push({ key: 'ungrouped', label: 'Ungrouped', rows: live.filter((r) => !r.group || !known.has(r.group)).sort(compare) });
+  out.push({ key: 'ungrouped', label: 'Ungrouped', rows: ordered(live.filter((r) => !r.group || !known.has(r.group)), kept('ungrouped')) });
   out.push({ key: 'archived', label: 'Archived', rows: rows.filter((r) => r.archived).sort(byArchive) });
+  return out;
+}
+
+/* What sections() needs of this showing to keep its order at the next: for each group and Ungrouped, a Map from the
+   key of each open row to { slot, at }, its slot and its place among the open rows. */
+function placesOf(parts) {
+  const out = new Map();
+  for (const p of parts || []) {
+    if (p.key !== 'ungrouped' && !String(p.key).startsWith('group:')) continue;
+    const m = new Map();
+    for (const r of p.rows) if (isOpen(r)) m.set(r.key, { slot: slotOf(r.lastActiveAt), at: m.size });
+    out.set(p.key, m);
+  }
   return out;
 }
 
@@ -156,5 +192,5 @@ function matches(row, query) {
   return q.length >= 4 && !/\s/.test(q) && String(row.sessionId || '').toLowerCase().includes(q);
 }
 
-module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, compare, sections, passes, counts, archiveDue, deleteBlocker,
-  deleteDueAt, deleteDue, matches, DAY_MS, DOTS, FILTERS };
+module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
+  deleteBlocker, deleteDueAt, deleteDue, matches, DAY_MS, DOTS, FILTERS };

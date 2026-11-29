@@ -152,7 +152,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const flat = (mm) => Object.fromEntries(mm.sections.map((s) => [s.key, s.rows.map((r) => r.title)]));
     const byTitle = (mm, title) => mm.sections.flatMap((s) => s.rows).find((r) => r.title === title);
     eq([flat(m).ungrouped, m.counts, byTitle(m, 'Alpha').stripe, byTitle(m, 'Beta').stripe, byTitle(m, 'Dialog').dot, byTitle(m, 'Asks').dot, byTitle(m, 'Beta').dot],
-      [['Beta', 'Alpha', 'Asks', 'Dialog', 'Other agent'], { all: 5, open: 2, running: 1, needs: 2, pinned: 0 }, 'here', 'here', 'red', 'red', 'green'],
+      [['Alpha', 'Beta', 'Asks', 'Dialog', 'Other agent'], { all: 5, open: 2, running: 1, needs: 2, pinned: 0 }, 'here', 'here', 'red', 'red', 'green'],
       'rows of every source in one list, background and empty ones hidden, a tab or a sidebar here drawn as open here, with their dots and counts');
     eq(byTitle(m, 'Other agent').stripe, '', 'only a source that lists the shows feature is asked whether its sidebar shows a conversation');
     const placeLine = (mm, title) => byTitle(mm, title).hover.split('\n').filter((l) => l.startsWith('Open in this window'));
@@ -228,7 +228,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     t.host.settings = () => ({ hideBackground: false });
     await list.refresh();
     m = list.model();
-    eq(m.sections.find((s) => s.key === 'ungrouped').rows.map((r) => [r.title, r.depth]).slice(0, 3), [['Beta', 0], ['Alpha', 0], ['Kid', 1]],
+    eq(m.sections.find((s) => s.key === 'ungrouped').rows.map((r) => [r.title, r.depth]).slice(0, 3), [['Alpha', 0], ['Kid', 1], ['Beta', 0]],
       'with background conversations shown, a sub-agent goes straight under the conversation that started it');
     t.host.settings = () => ({});
 
@@ -554,32 +554,53 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
-  /* ── Sorting rows that run ── */
+  /* ── The order in Ungrouped, from one refresh to the next ── */
   {
     const t = setup();
-    const codex = source('codex', [conv('q', { title: 'Quiet', lastActiveAt: now0 - 300e3 }),
-      conv('r', { title: 'Runs', lastActiveAt: now0 - 600e3, activity: 'working', running: true }), conv('b', { title: 'Background', lastActiveAt: now0 - 900e3 })]);
+    const R = require(path.join(root, 'src', 'session-rules.js'));
+    /* Two whole 15-minute slots before now: `older` and `newer`. */
+    const Q = 15 * 60e3, newer = R.slotOf(now0) - Q, older = newer - Q;
+    const codex = source('codex', [conv('a', { title: 'A', lastActiveAt: older + 60e3 }), conv('b', { title: 'B', lastActiveAt: older + 120e3 }),
+      conv('c', { title: 'C', lastActiveAt: older + 180e3 }),
+      conv('t', { title: 'In a terminal', lastActiveAt: older + 30e3, elsewhere: [{ kind: 'terminal', label: 'terminal pts/3', running: true }] }),
+      conv('d', { title: 'D', lastActiveAt: older + 600e3 }), conv('r', { title: 'Runs', lastActiveAt: newer + 60e3, activity: 'working', running: true }),
+      conv('p', { title: 'Pinned', lastActiveAt: now0 - 9 * DAY })]);
     t.entries.push({ id: 'codex', source: codex });
+    const tabs = (ids) => t.control.setTabs(ids.map((x) => ({ label: x, input: { source: 'codex', sid: x } })), 0);
+    const set = (id, o) => Object.assign(codex.sessions.find((x) => x.sessionId === id), o);
+    tabs(['a', 'b', 'c']);
     const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
     await list.refresh();
-    const order = () => list.model().sections.find((x) => x.key === 'ungrouped').rows.map((r) => r.title);
-    const set = (id, o) => Object.assign(codex.sessions.find((x) => x.sessionId === id), o);
-    eq(order(), ['Runs', 'Quiet', 'Background'], 'a row already running when the list first sees it comes before the idle rows');
-    set('r', { lastActiveAt: now0 - 10e3 });
-    set('b', { activity: 'background', running: true });
+    await list.act('pin', ['["codex","p"]']);
+    await list.refresh();
+    const order = (l = list) => l.model().sections.find((x) => x.key === 'ungrouped').rows.map((r) => r.title);
+    eq(order(), ['C', 'B', 'A', 'In a terminal', 'Runs', 'D', 'Pinned'],
+      'rows open in a tab or in a terminal come first, by last activity on the first showing; then the closed ones by last activity, a running one and a pinned one among them');
+    set('a', { lastActiveAt: older + 240e3 });
     await list.refresh({ relist: true });
-    set('b', { lastActiveAt: now0 - 240e3 });
+    eq(order(), ['C', 'B', 'A', 'In a terminal', 'Runs', 'D', 'Pinned'], 'a new message in the same 15-minute slot moves no row');
+    set('c', { lastActiveAt: older + 840e3 });
+    set('b', { lastActiveAt: newer + 120e3 });
     await list.refresh({ relist: true });
-    eq(order(), ['Runs', 'Background', 'Quiet'], 'running rows stay in the order they started, the later one first, even as new messages come in');
-    set('r', { activity: 'stopped', running: false });
-    await list.refresh({ relist: true });
-    eq(order(), ['Background', 'Runs', 'Quiet'], 'once its turn stops, the row joins the idle rows at the place of its last message');
-    set('q', { activity: 'working', running: true, lastActiveAt: now0 - 1e3 });
-    await list.refresh({ relist: true });
-    eq(order(), ['Quiet', 'Background', 'Runs'], 'a row that starts running goes to the top of the running rows');
-    eq(list.model().sections.find((x) => x.key === 'ungrouped').rows.find((r) => r.title === 'Background').time, '4m',
-      'the time shown on a row is still that of its last message');
+    eq(order(), ['B', 'C', 'A', 'In a terminal', 'Runs', 'D', 'Pinned'], 'a row whose new message falls in a newer slot goes first in that slot');
+    tabs(['a', 'b', 'c', 'd']);
+    await list.refresh();
+    eq(order(), ['B', 'C', 'A', 'In a terminal', 'D', 'Runs', 'Pinned'], 'a conversation just opened goes last in the slot of its last activity, though its activity is newer than some there');
+    await list.act('pin', ['["codex","b"]']);
+    await list.refresh();
+    eq(order(), ['B', 'C', 'A', 'In a terminal', 'D', 'Runs', 'Pinned'], 'pinning a row does not move it');
+    tabs(['b', 'c', 'd']);
+    await list.refresh();
+    eq([order(), list.model().sections.find((x) => x.key === 'closed').rows.map((r) => r.title)],
+      [['B', 'C', 'In a terminal', 'D', 'Runs', 'A', 'Pinned'], ['A']], 'a conversation closed goes down among the closed rows by its last activity, and into Recently closed');
+    tabs(['a', 'b', 'c', 'd']);
+    await list.refresh();
+    eq(order(), ['B', 'C', 'In a terminal', 'D', 'A', 'Runs', 'Pinned'], 'opened again, it goes last in its slot, not back to its old place');
     list.dispose();
+    const fresh = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await fresh.refresh();
+    eq(order(fresh), ['B', 'C', 'D', 'A', 'In a terminal', 'Runs', 'Pinned'], 'a list made anew, as after a window reload, orders each slot by last activity again');
+    fresh.dispose();
   }
 
   /* ── Which agent the New bar starts with ── */
