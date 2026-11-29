@@ -124,6 +124,9 @@ module.exports = async ({ eq, root }) => {
     ['b', 'c', 'd', 'e', 'a'], 'a row closed goes down among the closed rows, by its last activity');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false })]),
     ['b', 'c', 'd', 'a', 'e'], 'opened again, it counts as just opened: last in its slot, not back in its old place');
+  eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false }),
+    cv('n', hm(10, 25), { createdAt: hm(10, 24) })]), ['n', 'b', 'c', 'd', 'a', 'e'],
+  'a conversation started within the slot of its last activity goes first in that slot, as a row moving up does, not last as a row just opened does');
   const shut = showing();
   shut([cv('x', hm(9, 0), { here: false }), cv('y', hm(9, 10), { here: false })]);
   eq(shut([cv('x', hm(9, 12), { here: false }), cv('y', hm(9, 10), { here: false })]), ['x', 'y'],

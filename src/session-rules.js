@@ -80,14 +80,18 @@ const byArchive = (a, b) => (+b.archivedAt || 0) - (+a.archivedAt || 0) || byTit
 /*
  * The open rows of a group or Ungrouped, by slot of their last activity, newest slot first. Within a slot, the rows
  * that were in it at the last showing keep the order they had; a row whose activity moved it up from an older slot
- * since then goes before them, and any other row, such as a conversation just opened, after them, each of these two
- * by last activity. `before` is what placesOf() kept of the last showing for this section; with none, every row
- * counts as new.
+ * since then, or a conversation started within the slot, goes before them, and any other row, such as a conversation
+ * just opened, after them, each of these two by last activity. `before` is what placesOf() kept of the last showing
+ * for this section; with none, every row counts as new and the slot goes by last activity alone.
  */
 function openOrder(rows, before) {
   const slot = new Map(rows.map((r) => [r, slotOf(r.lastActiveAt)]));
   const was = (r) => (before && before.get(r.key)) || null;
-  const tier = (r) => { const b = was(r); return !b ? 2 : b.slot === slot.get(r) ? 1 : b.slot < slot.get(r) ? 0 : 2; };
+  const tier = (r) => {
+    const b = was(r);
+    if (!b) return before && +r.createdAt >= slot.get(r) ? 0 : 2;
+    return b.slot === slot.get(r) ? 1 : b.slot < slot.get(r) ? 0 : 2;
+  };
   return rows.slice().sort((a, b) => (slot.get(b) - slot.get(a)) || (tier(a) - tier(b))
     || (tier(a) === 1 ? was(a).at - was(b).at : byActivity(a, b)));
 }
