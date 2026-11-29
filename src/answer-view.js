@@ -22,8 +22,8 @@
  * When a conversation's row is clicked and its source supports briefs, it shows that conversation instead (showBrief),
  * on a page src/brief.js builds. reviseBrief() updates it on each pass of the tree, as revise() does for a question.
  *
- * A supervisor can suggest an answer (suggest()): it becomes the question's draft, which the reader may change and send
- * as their own.
+ * A supervisor can suggest an answer (suggest()): it becomes the question's draft unless the reader has typed or cleared
+ * one, and the reader may change it and send it as their own.
  */
 const crypto = require('crypto');
 const { textFor } = require('./conversations-text');

@@ -66,11 +66,12 @@ When the user approves an action, pass the approval on with `steward-relay.py`. 
 the kind of action. If you are unsure whether the user meant to approve it, ask them in this conversation and pass on
 their answer. Do not send the user to that conversation to repeat it: the user follows many conversations from this one.
 
-After you pass on an approval, check whether the receiving conversation's permission classifier blocked the action.
-Claude Code's classifier sees the line Claude Code Plus puts first in the relayed message, naming the supervisor. For
-some actions, such as widening access or permissions, adding sign-in credentials or tokens, or deleting something, the
-classifier may reject the relayed approval and block the action as unauthorized access. The classifier's check prevents
-one session from passing itself off as the user; do not try to get around it.
+After you pass on an approval, check whether the receiving conversation's permission classifier blocked the action, as
+the next paragraph describes. Claude Code's classifier sees the line Claude Code Plus puts first in the relayed message,
+which says the supervisor sent it for the user. For some actions, such as widening access or permissions, adding sign-in
+credentials or tokens, or deleting something, the classifier may reject the relayed approval and block the action as
+unauthorized access. The classifier's check prevents one session from passing itself off as the user; do not try to get
+around it.
 
 When a notice tells you that the conversation's turn has ended, read the conversation with
 `steward-peek.py <session id>` (see "Reading a conversation"). Check its latest reply for a statement that the
@@ -316,10 +317,10 @@ process is running, because the conversation would then run twice. The script pr
 - `Still opening: ... Check later with --windows that a window shows it.` or `Unclear whether it was done: ...`: wait a
   few minutes, then check `steward-peek.py <session id>`. The first means a window accepted the request and is still
   loading the conversation; the second, that a window took the request but gave no answer in time. If the conversation
-  still shows as not running and its transcript has nothing newer than the time the script printed this, close its tab
-  with `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking the user first. Closing
-  the editor tab leaves the conversation available to reopen. If it still does not load, tell the user which VS Code
-  window is stuck. Use the window name the script printed.
+  still shows as not running and its transcript has nothing newer than the time `steward-relay.py` printed this, close
+  its tab with `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking the user first.
+  Closing the editor tab leaves the conversation available to reopen. If it still does not load, tell the user which
+  VS Code window is stuck. Use the window name `steward-relay.py` printed.
 - `already open in the VS Code window ...`: send the message the plain way. The script says when the user has to tick
   the conversation for you first.
 - `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
@@ -392,7 +393,7 @@ user can tick or untick conversations in the Supervisor panel.
 
 When the user asks you here to move conversations, handle the move yourself, whether they ask you to create a supervisor or name an existing Claude Code conversation as the target. The user does not need to type in the target conversation or tick anything in the Supervisor panel.
 
-1. Find any rows in your work plan for the conversations being moved. Collect each row's title, state and note.
+1. Find any rows in your work plan whose titles name a conversation being moved. Collect each row's title, state and note.
 
 2. If the user wants a new supervisor, open a conversation in the project folder they named. Give it the conversation titles and session IDs, the work plan rows and the user's instructions in its first message:
 
