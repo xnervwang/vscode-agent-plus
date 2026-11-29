@@ -69,11 +69,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       waitingFor: { kind: 'permission', tool: 'Bash' } },
     { sessionId: 'front', title: 'In front, waiting', state: 'prompt', activity: 'waiting', running: true, lastActiveAt: now - 7000, waitingFor: { kind: 'choice' } },
   ].map((c) => Object.assign({}, base, c));
+  /* Conversations the source's list of conversations reports waiting while its session list has them stopped. */
+  const lagging = new Set();
   const changed = new vscode.EventEmitter();
   const frontTab = { label: 'In front, waiting', input: { source: 'codex', sid: 'front' } };
   b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['sessions'], planPath: (id) => path.join(plans, id + '.json'), planDir: () => plans,
     sessionForTab: (tab) => (tab && tab.input && tab.input.source === 'codex' ? tab.input.sid : null), isFocused: (id) => id === 'front',
-    listConversations: async () => list.map((c) => Object.assign({}, c)), onDidChangeConversations: changed.event,
+    listConversations: async () => list.map((c) => Object.assign({}, c, lagging.has(c.sessionId)
+      ? { state: 'prompt', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } } : {})), onDidChangeConversations: changed.event,
     listSessions: async () => ({ sessions: list.map((c) => Object.assign({}, c)), cursor: null }), onDidChangeSessions: changed.event,
     sessionActions: { open: ['tab'], create: [], rename: false, delete: false, own: [] },
     runSessionAction: async (action, ids) => ({ results: ids.map((id) => ({ sessionId: id, outcome: 'done' })) }) });
@@ -185,5 +188,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'the list a click on the entry opens names the project of each of them too');
   fs.unlinkSync(away);
   eq(await want([2, 2, 2, 2]), [2, 2, 2, 2], 'once that window is gone, the four agree again');
+
+  /* A wait only this window's own attention file holds, which its session list no longer shows: what a tab closed right
+     after its wait was answered leaves while the lists catch up. The row follows the session list, and nothing counts it. */
+  lagging.add('quiet');
+  changed.fire();
+  const ownWait = () => (own().items || []).some((x) => x.sessionId === 'quiet' && x.activity === 'waiting');
+  for (let t = 0; t < 5000 && !ownWait(); t += 20) await wait(20);
+  const during5 = watchAll(400);
+  eq(await during5, [], 'while only this window reports it waiting, the four never differ');
+  const quietDot = (views.sessionList.model().sections.flatMap((s) => s.rows).find((r) => r.id === 'quiet') || {}).dot;
+  eq([ownWait(), four(), quietDot], [true, [2, 2, 2, 2], ''],
+    'a wait only this window\'s own file reports does not turn its session list row red or add to the count');
   b.close();
 };

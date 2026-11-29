@@ -463,12 +463,15 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   /* The conversations some window reports waiting for the user, the one in front of them included, as of the last
      refresh. The notification settings do not change it: they turn off notifications, not the count. */
   const waiting = () => (union ? [...union.values()].filter((it) => it.kind === 'waiting' && !held(it.key)) : []);
+  /* The same, each reported by at least one other window. This window's own report comes from the lists its sources gave
+     before its last refresh, which can still hold a wait the user answered just before closing the conversation's tab. */
+  const waitingElsewhere = () => waiting().filter((it) => [...it.from].some((n) => n !== ownName));
 
   /* What the session lists of the other live windows count as needing the user, each conversation once, with the
      project of the window that lists it; and the keys of the conversations those lists hide. As of the last refresh. */
   const elsewhere = () => away;
 
-  return { publish, setNeeds, refresh, dispose, waiting, elsewhere,
+  return { publish, setNeeds, refresh, dispose, waiting, waitingElsewhere, elsewhere,
     items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []) };
 }
 

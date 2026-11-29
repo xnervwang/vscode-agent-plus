@@ -405,9 +405,10 @@ function create(host, opts = {}) {
       return await opener.open(Object.assign({}, target, row), { elsewhere: true });
     } catch (e) { say('open: ' + ((e && e.message) || e)); return 'nowhere'; }
   };
-  /* What any window reports a conversation waiting for, for its row in the session list. */
+  /* What another window reports a conversation waiting for, for its row in the session list; this window's own sources
+     give the row its state. */
   const waitOf = (sourceId, sessionId) => {
-    const it = needs.waiting().find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
+    const it = needs.waitingElsewhere().find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
     return it ? { waitingFor: it.waitingFor || null } : null;
   };
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waitOf, openElsewhere }, opts.sessionList || {});
