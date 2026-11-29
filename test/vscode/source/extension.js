@@ -52,6 +52,18 @@ function activate(context) {
   const html = (title) => `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"></head>`
     + `<body style="font-family: var(--vscode-font-family); color: var(--vscode-foreground)">`
     + `<h2>${String(title).replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</h2><p>A stand-in conversation of the Agent Plus window test.</p></body></html>`;
+  /* A conversation's tab with the plan bar of shared/page/plan-bar.js under its title, drawn from Agent Plus's
+     planSummary as the agents' own extensions draw it above their input box. */
+  const PLAN_BAR = path.join(__dirname, '..', '..', '..', 'shared', 'page', 'plan-bar.js');
+  const barHtml = (title, summary) => {
+    const nonce = require('crypto').randomBytes(16).toString('hex');
+    const data = JSON.stringify(summary).replace(/</g, '\\u003c');
+    return `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';"></head>`
+      + `<body style="font-family: var(--vscode-font-family); color: var(--vscode-foreground)">`
+      + `<h2>${String(title).replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</h2><div id="plan-bar-host" style="max-width: 680px; margin-top: 360px"></div>`
+      + `<script nonce="${nonce}">${fs.readFileSync(PLAN_BAR, 'utf8')}\nvar bar = agentPlusPlanBar.create(document, {});`
+      + `document.getElementById('plan-bar-host').appendChild(bar.el); bar.update(${data});</script></body></html>`;
+  };
   const sessionOfPanel = (panel) => { for (const [id, p] of panels) if (p === panel) return id; return null; };
   const frontTab = () => { const g = vscode.window.tabGroups.activeTabGroup; return g && g.activeTab; };
   /* A temporary conversation's tab title starts with this mark, as the agents' own extensions draw it. */
@@ -234,6 +246,15 @@ function activate(context) {
       return true;
     },
     conversations: () => [...list.values()].map((c) => Object.assign({}, c)),
+    /* Draws the plan bar in the open tab of conversation `id`; false when it has no tab or no plan summary. */
+    showPlanBar(id) {
+      const p = panels.get(id), c = list.get(id);
+      const summary = core && typeof core.planSummary === 'function' ? core.planSummary('codex', id) : null;
+      if (!p || !c || !summary) return false;
+      p.webview.options = { enableScripts: true };
+      p.webview.html = barHtml(c.title, summary);
+      return true;
+    },
     open: (id, opts) => openTab(id, opts),
     openNew: () => openTab(''),
     close(id) {
