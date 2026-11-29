@@ -754,7 +754,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   });
 
   await step('answer-not-received', async () => {
-    needs('answer-sent');
+    /* It sends the draft answer-drafted leaves in the box. */
+    needs('answer-drafted');
     await src('return src.configure({ canDeliver: false, outcome: { outcome: "submitted" } });');
     await clearToasts();
     await answer.locator('#send').click();
@@ -780,7 +781,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     + 'return core.answerDraft({ sourceId: "codex", sessionId: "asks-new", row: "1", text: arg, from: "Release supervisor" });', text);
   const hintOf = (f) => f.evaluate(() => document.getElementById('suggested').textContent);
   await step('answer-suggested', async () => {
-    needs('answer-sent');
+    /* It starts from the answer answer-not-received leaves in the box. */
+    needs('answer-not-received');
     const kept = await suggest(SUGGESTION);
     check(!!kept && kept.outcome === 'kept' && (await answerSays(answer)).text === 'From the hotfix branch.',
       'a supervisor\'s suggestion does not replace an answer the user has typed', kept);
