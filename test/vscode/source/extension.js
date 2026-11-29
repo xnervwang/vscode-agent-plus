@@ -121,7 +121,8 @@ function activate(context) {
     },
     onDidChangeConversations: changed.event,
     reveal: async (id) => { state.revealed.push(id); return openTab(id); },
-    canDeliver: () => state.canDeliver,
+    /* configure({ canDeliver: 'tabs' }) takes messages only for a conversation with a tab open here, as an agent does. */
+    canDeliver: (id) => (state.canDeliver === 'tabs' ? panels.has(id) : state.canDeliver),
     deliverAnswer: async (id, text, opts) => {
       state.answers.push({ sessionId: id, text, deliveryId: opts && opts.deliveryId });
       return state.outcome;
