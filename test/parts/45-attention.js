@@ -265,4 +265,39 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'turning the notifications off leaves the count as it was, and a conversation that starts to wait meanwhile is counted');
     b.close();
   }
+
+  /* A window that was killed or crashed never removes its file, and every window reads every file each second. */
+  {
+    const ddir = path.join(tmp('drop'), 'attention');
+    fs.mkdirSync(ddir, { recursive: true });
+    const t = Date.now();
+    const put = (name, body, mtime) => {
+      const f = path.join(ddir, name);
+      fs.writeFileSync(f, typeof body === 'string' ? body : JSON.stringify(body));
+      if (mtime) fs.utimesSync(f, mtime / 1000, mtime / 1000);
+    };
+    const report = (stamp, more = {}) => Object.assign({ format: at.FORMAT, at: stamp, items: [], front: [], settled: [] }, more);
+    put('live-00000001.json', report(t - 5000, { items: [{ sourceId: 'codex', sessionId: 'x', state: 'prompt', title: 'X' }],
+      needs: [{ sourceId: 'codex', sessionId: 'x', title: 'X', dialog: true }], project: 'other' }));
+    put('gone-00000002.json', report(t - 2 * 60e3));
+    put('dead-00000003.json', report(t - at.DROP_MS - 1000));
+    put('junk-00000004.json', 'not a report', t - at.DROP_MS - 1000);
+    put('junk-00000005.json', 'not a report');
+    const names = () => fs.readdirSync(ddir).sort();
+    const all = names();
+    at.readAll(ddir, t);
+    const plain = names();
+    const mk = (windowId, canWrite) => at.createAttention({ dir: ddir, windowId, now: () => t, focused: () => false, canWrite,
+      settings: () => settings, show: () => {}, warmupMs: 0, batchMs: 10 });
+    const ro = mk('ro-00000006', () => false);
+    ro.refresh();
+    const restricted = names();
+    const rw = mk('rw-00000007', () => true);
+    rw.refresh();
+    eq([plain, restricted, names(), rw.waiting().map((it) => it.sessionId), rw.elsewhere().rows.map((r) => [r.sessionId, r.project])],
+      [all, all, ['gone-00000002.json', 'junk-00000005.json', 'live-00000001.json'], ['x'], [['x', 'other']]],
+      'a window that may write removes the files last written DROP_MS ago or more, one it cannot read by its modification time; '
+        + 'it keeps the newer ones, and what live windows report and count is read as before');
+    ro.dispose(); rw.dispose();
+  }
 };

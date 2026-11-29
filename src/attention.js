@@ -60,6 +60,9 @@ const FORMAT = 1;
 /* A window writes its file at least this often, and a file older than STALE_MS is a window that has gone. */
 const BEAT_MS = 20000;
 const STALE_MS = 60000;
+/* A file this old is from a window that will never remove it, one that was killed or crashed: every window reads every
+   file each second, so readAll() removes such a file when asked to. */
+const DROP_MS = 10 * 60000;
 const BATCH_MS = 2000;
 /* A window that reads a machine-wide list can hear of a permission prompt before the window whose panel shows it, and
    without the tool's name. A notification of such a prompt waits this long for that window to name the tool. */
@@ -149,18 +152,28 @@ function needsOf(d) {
  * `settled` maps each of them to the conversations it told the user about, key -> time; `needed` maps each of them to
  * what its session list counts (needsOf above).
  */
-function readAll(dir, now, kept = null) {
+function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), needed = new Map();
   let names = [];
   try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled, needed }; }
   /* On Windows a read can fail while that window renames its new copy into place; that read uses the kept copy
      instead, so the window's conversations stay in the union. */
   if (kept) for (const n of [...kept.keys()]) if (!names.includes(n)) kept.delete(n);
+  /* With `dropAfter`, a file last written that long ago is removed; one that cannot be read is judged by its
+     modification time. */
+  const mtime = (n) => { try { return fs.statSync(path.join(dir, n)).mtimeMs; } catch (_) { return now; } };
+  const dropped = (n, at) => {
+    if (!dropAfter || !(now - at >= dropAfter)) return false;
+    try { fs.unlinkSync(path.join(dir, n)); } catch (_) { /* another window removed it */ }
+    if (kept) kept.delete(n);
+    return true;
+  };
   for (const n of names) {
     if (!WINDOW.test(n)) continue;
     let d;
     try { d = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); if (kept) kept.set(n, d); }
-    catch (_) { d = kept ? kept.get(n) : null; if (!d) continue; }
+    catch (_) { d = kept ? kept.get(n) : null; if (!d) { if (dropAfter) dropped(n, mtime(n)); continue; } }
+    if (dropAfter && dropped(n, d && Number.isFinite(d.at) ? d.at : mtime(n))) continue;
     if (!d || d.format !== FORMAT || !Array.isArray(d.items) || !(now - d.at < STALE_MS)) continue;
     live.add(n);
     front.set(n, new Set((Array.isArray(d.front) ? d.front.slice(0, MAX_ITEMS) : [])
@@ -376,7 +389,9 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   function refresh() {
     if (closed) return [];
     const t = now();
-    const { merged: next, live, front, settled, needed } = readAll(dir, t, lastRead);
+    let writes = false;
+    try { writes = canWrite() === true; } catch (_) { writes = false; }
+    const { merged: next, live, front, settled, needed } = readAll(dir, t, lastRead, { dropAfter: writes ? DROP_MS : 0 });
     const rows = new Map(), quiet = new Set();
     for (const [n, l] of needed) {
       if (n === ownName) continue;
@@ -457,5 +472,5 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []) };
 }
 
-module.exports = { createAttention, itemsOf, readAll, message, keyOf, kindOf, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, BATCH_MS, STABLE_MS,
+module.exports = { createAttention, itemsOf, readAll, message, keyOf, kindOf, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, DROP_MS, BATCH_MS, STABLE_MS,
   WARMUP_MS, REMEMBER_MS, SETTLED_MS, PRECISE_MS, HOLD_MS };
