@@ -62,7 +62,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const asked = cached();
     await wait(200);
     eq([asked, cached()], [['A.json', 'B.json'], ['A.json']],
-      'with the Conversations view off, a plan read once is let go, and one the notifications read on every pass is kept');
+      'with the Conversations view off, a plan read only once is let go, while one the notifications read on every pass stays');
     b.close();
   }
 

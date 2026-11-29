@@ -262,7 +262,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     seen.push(bell());
     const W = undefined;
     eq(seen, [[1, W, undefined], [1, W, undefined], [1, W, undefined], [2, W, undefined], [2, W, undefined]],
-      'turning the notifications off leaves the count as it was, and a conversation that starts to wait meanwhile is counted');
+      'turning the notifications off leaves the count as it was, and a conversation that starts to wait while they are off is counted');
     b.close();
   }
 
@@ -296,8 +296,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     rw.refresh();
     eq([plain, restricted, names(), rw.waiting().map((it) => it.sessionId), rw.elsewhere().rows.map((r) => [r.sessionId, r.project])],
       [all, all, ['gone-00000002.json', 'junk-00000005.json', 'live-00000001.json'], ['x'], [['x', 'other']]],
-      'a window that may write removes the files last written DROP_MS ago or more, one it cannot read by its modification time; '
-        + 'it keeps the newer ones, and what live windows report and count is read as before');
+      'a window that may write removes the files last written DROP_MS ago or more, judging one it cannot read by its modification time, '
+        + 'and keeps the newer ones; what the live windows report and count reads as before');
     ro.dispose(); rw.dispose();
   }
 };

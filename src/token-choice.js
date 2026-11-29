@@ -48,7 +48,8 @@ function settingsQuery(installed = []) {
   return `@id:${keys.join(',')}`;
 }
 
-/* What the work plan plugin adds whenever it is loaded, with no setting of its own: every mode but Interface. */
+/* Notes the work plan plugin adds whenever it is loaded. They have no setting of their own, and the plugin is loaded in
+   every mode but Interface. */
 const PLUGIN_NOTES = Object.freeze(['image note', 'supervisor note']);
 
 /*

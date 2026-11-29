@@ -136,7 +136,7 @@ module.exports = async ({ eq, root, wait }) => {
       /\.apb-q\{' \+ pill \+ '[^}]*color:' \+ ASK_TEXT \+ ';background:' \+ ASK \+ '\}/.test(css), /'body\.vscode-high-contrast-light \.apb-q\{color:#fff\}'/.test(css),
       /body\.vscode-high-contrast \.apb-q/.test(css)],
     [true, true, true, true, true, false],
-    'one line of one height; bubbles tinted more in light themes; "to decide" a solid fill with dark text, white text only in the light high contrast theme, where its amber is a deep brown');
+    'one line of one height; bubbles tinted more in light themes; "to decide" a solid fill with dark text, white text only in the light high contrast theme');
   }
 
   const doc = stand();

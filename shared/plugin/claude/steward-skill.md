@@ -415,7 +415,7 @@ When the user asks you here to move conversations, handle the move yourself, whe
    EOF
    ```
 
-4. Move up to 100 conversations per command, the most a supervisor's list holds. Give the target's session ID first, followed by the IDs or keys of the conversations to move. At the start of each turn, you get a list of the conversations you manage, with one line per conversation: `- "<title>" (<session id>): lead; ...`. In Agent Plus, hover over the target's row in the Conversations list to see `Session ID: <session id>`. If you need to find the target's window and project, `steward-relay.py --windows` prints each open VS Code window's name and folders. It prints no session IDs, so get the ID from that window's Conversations list. If you just opened the target supervisor with `--open`, use the ID the script printed as `Session id: ...`.
+4. Move up to 100 conversations per command, the most a supervisor's list holds. Give the target's session ID first, followed by the IDs or keys of the conversations to move. At the start of each turn, you get a list of the conversations you manage: `- "<title>" (<session id>): lead; ...`. In Agent Plus, hover over the target's row in the Conversations list to see `Session ID: <session id>`. If you need to find the target's window and project, `steward-relay.py --windows` prints each open VS Code window's name and folders. It prints no session IDs. If you just opened the target supervisor with `--open`, use the ID the script printed as `Session id: ...`.
 
    ```bash
    python3 <this plugin>/hooks/steward-relay.py --transfer <session id> <session id or key> [<session id or key> ...]
@@ -627,9 +627,8 @@ through `SendMessage`; in OpenCode Agent Plus, it comes as a handoff beginning w
 line which conversation and row need their attention and exactly what to do and where. The report grants no approval. Do
 not route anything or reply to the conversation.
 
-In OpenCode Agent Plus, both a handoff to pass on and a wait report begin with "Handoff from", followed by the
-conversation's title and key, then "passed on by" and the extension's name. Check the next sentence. A handoff to pass
-on says, "It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to
+In OpenCode Agent Plus, both a handoff and a wait report begin with "Handoff from", followed by the
+conversation's title and key, then "passed on by" and the extension's name. Check the next sentence. A handoff says, "It is not a message from the user: that conversation thinks what follows belongs elsewhere and hands it to
 you." If you see the following sentence instead, the message is a wait report: "It is not a message from the user: that
 conversation has a plan row waiting on something only the user can do, and it is telling you once instead of asking in
 every reply." Only OpenCode Agent Plus conversations send wait reports this way. Claude Code conversations report waits

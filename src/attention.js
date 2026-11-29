@@ -60,8 +60,9 @@ const FORMAT = 1;
 /* A window writes its file at least this often, and a file older than STALE_MS is a window that has gone. */
 const BEAT_MS = 20000;
 const STALE_MS = 60000;
-/* A file this old is from a window that will never remove it, one that was killed or crashed: every window reads every
-   file each second, so readAll() removes such a file when asked to. */
+/* A live window rewrites its file at least every BEAT_MS, so a file this old is from a window that was killed or
+   crashed and will never remove it. Every window reads every file each second, so readAll() removes such files when
+   asked to. */
 const DROP_MS = 10 * 60000;
 const BATCH_MS = 2000;
 /* A window that reads a machine-wide list can hear of a permission prompt before the window whose panel shows it, and
@@ -159,8 +160,8 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   /* On Windows a read can fail while that window renames its new copy into place; that read uses the kept copy
      instead, so the window's conversations stay in the union. */
   if (kept) for (const n of [...kept.keys()]) if (!names.includes(n)) kept.delete(n);
-  /* With `dropAfter`, a file last written that long ago is removed; one that cannot be read is judged by its
-     modification time. */
+  /* With `dropAfter`, remove each file last written that long ago, going by the modification time of one that cannot be
+     read, and keeping one whose modification time cannot be read either. */
   const mtime = (n) => { try { return fs.statSync(path.join(dir, n)).mtimeMs; } catch (_) { return now; } };
   const dropped = (n, at) => {
     if (!dropAfter || !(now - at >= dropAfter)) return false;
@@ -303,9 +304,8 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     write();
   }
 
-  /* Sets this window's `needs`, `quiet` and `project`: `rows` as the session list's needing() gives them, `quiet` the
-     [sourceId, sessionId] of the rows it would count but hides, `project` the label the list gives the window's
-     project. */
+  /* `rows` as the session list's needing() gives them, `quiet` the [sourceId, sessionId] of the rows it would count but
+     hides, `project` the label the list gives the window's project. */
   function setNeeds({ project = '', rows = [], quiet = [] } = {}) {
     if (closed) return;
     ownNeeds = { project: clip(project, MAX_PROJECT),
@@ -461,14 +461,13 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     if (written) { try { fs.unlinkSync(own); } catch (_) { /* gone */ } }
   }
 
-  /* The conversations some window reports waiting for the user, the one in front of them included, as of the last
+  /* The conversations some window reports waiting for the user, the one in front of the user included, as of the last
      refresh. The notification settings do not change it: they turn off notifications, not the count. */
   const waiting = () => (union ? [...union.values()].filter((it) => it.kind === 'waiting' && !held(it.key)) : []);
   /* The same, each reported by at least one other window. This window's own report comes from the lists its sources gave
      before its last refresh, which can still hold a wait the user answered just before closing the conversation's tab. */
   const waitingElsewhere = () => waiting().filter((it) => [...it.from].some((n) => n !== ownName));
 
-  /* `away` above: what the other live windows' session lists count and hide, each row with its window's project. */
   const elsewhere = () => away;
 
   return { publish, setNeeds, refresh, dispose, waiting, waitingElsewhere, elsewhere,

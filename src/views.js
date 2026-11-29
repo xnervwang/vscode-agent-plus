@@ -105,8 +105,8 @@ function create(host, opts = {}) {
   /* Each pass of the Conversations tree is numbered and every plan read stamped with it; one not read for two passes
      is let go, so a window open for weeks does not keep every plan it was ever shown. */
   let pass = 0;
-  /* Most conversations have no plan file and a session list build asks about every row, so a missing file is answered
-     without an exception, and neither its archive nor the reader looks at it again. */
+  /* Most conversations have no plan file and a session list build asks about every row, so a missing file costs no
+     exception, and neither its archive nor the reader looks at it again. */
   const statOf = (file) => { try { return fs.statSync(file, { throwIfNoEntry: false }) || null; } catch (_) { return null; } };
   const planOf = (sourceId, session) => {
     const source = registry.get(sourceId);
@@ -573,8 +573,8 @@ function create(host, opts = {}) {
       if (!conversationsOn()) {
         conversationsTree.set(NO_CONVERSATIONS, '', conversationsLang());
         paintConversations();
-        /* The notifications and the session list still read plans, so this counts as a pass and lets go of those not
-           read in it or the one before. */
+        /* With the view off, the notifications and the session list read plans, so this is a pass too: plans read in
+           neither it nor the one before are let go. */
         pass++;
         const asked = registry.list();
         const got = await Promise.all(asked.map((entry) => listFor(entry, cachedOnly)));
@@ -688,7 +688,7 @@ function create(host, opts = {}) {
     if (workplan.refresh() || moved) paintBadge();
     recheckSummaries();
     refreshConversations(false);
-    /* A question added to or answered in a plan can change the list's dots, and the count follows them. */
+    /* A question added to or answered in a plan can change the list's dots. */
     if (listed) listed.schedule(0);
   };
 

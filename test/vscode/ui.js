@@ -1201,8 +1201,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
 
   await step('plan-bar-colours', async () => {
     writeBarPlan();
-    /* The plan steps after this one work on the conversations listed before it, so this step's conversation goes beside
-       them and the list is put back at its end. */
+    /* The plan steps that follow use the conversations listed before this step, so its conversation is added beside
+       them and the list is put back at the end. */
     const listed = await src('return src.conversations();');
     await conversations([...listed.filter((c) => c.sessionId !== 'bar'), conv('bar', 'Plan bar colours', 'working', 'working')]);
     try {
@@ -1243,7 +1243,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         return bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
           height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
       };
-      const barLook = (name) => ({ pointer: true, expect: `The plan bar in the ${name} theme, one line: a list icon (and the word Plan where the bar is wide enough), then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), a grey clock (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar), its words easy to read. The four bubbles are easy to tell apart by colour, the grey clock reads as quiet next to the others, and only the discussing bubble and to decide share the amber. Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is grey, the pause of Port to Windows a fainter grey, and Pick the grey has an amber question mark. The grey clock bubble on the bar is the palest of the four.` });
+      const barLook = (name) => ({ pointer: true, expect: `The plan bar in the ${name} theme, one line: a list icon (and the word Plan where the bar is wide enough), then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), a grey clock (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar), its words easy to read. The four bubbles are easy to tell apart by colour, the grey clock reads as quiet next to the others, and only the discussing bubble and to decide share the amber. Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is grey, the pause of Port to Windows a fainter grey, and Pick the grey has an amber question mark.` });
       await look('plan-bar-dark', barLook(THEMES.dark), await barIn(THEMES.dark));
       await unhover();
       await look('plan-bar-light', barLook(THEMES.light), await barIn(THEMES.light));
@@ -1267,7 +1267,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         check(!!rows && !wrong.length && of('Pick the grey').icon === 'codicon-question',
           `${name}: in the Work plan view, doing is blue, waiting on someone else grey, discussing and the question for the user amber, to do purple and parked a fainter grey`, wrong.length ? wrong : rows);
       };
-      const statesLook = (name) => ({ expect: `The Agent Plus side bar's Work plan of Plan bar colours in the ${name} theme: Draw the bubbles with a blue triangle, Wait for the CI run with a grey clock, Talk over the palette with an amber speech bubble, Write the docs with a purple ring, Port to Windows with a fainter grey pause, Pick the grey with an amber question mark, and List the states done. Waiting and parked can be told apart, and nothing but the question and the discussing row is amber.` });
+      const statesLook = (name) => ({ expect: `The Work plan of the conversation Plan bar colours, in the Agent Plus side bar in the ${name} theme: Draw the bubbles with a blue triangle, Wait for the CI run with a grey clock, Talk over the palette with an amber speech bubble, Write the docs with a purple ring, Port to Windows with a fainter grey pause, Pick the grey with an amber question mark, and List the states done. Waiting and parked can be told apart, and nothing but the question and the discussing row is amber.` });
       await statesIn(THEMES.dark);
       await look('plan-states-dark', statesLook(THEMES.dark), page.locator('#workbench\\.parts\\.sidebar'));
       await statesIn(THEMES.light);
@@ -1866,7 +1866,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const awayTip = await hoverText(entryLoc('conversations'));
     check(awayTip.startsWith('5 conversations need you:') && awayTip.includes('Which rounding rule for refunds · 1 question · in billing-service')
       && awayTip.includes('Approve the schema migration (approve Bash) · in scripts') && awayTip.split('\n').filter((l) => / · in /.test(l)).length === 2,
-    'the hover ends the line of each conversation of another project with that project\'s name, and names no project for those of this one', awayTip);
+    'the hover ends each line for another project\'s conversation with that project\'s name, and adds no project to this project\'s lines', awayTip);
     await look('attention-other-project', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 5 conversations need you. Its first line is 5 conversations need you:, and the two headings follow. Which rounding rule for refunds · 1 question · in billing-service is under Waiting for your answer to a question in their plan:, and Approve the schema migration (approve Bash) · in scripts under Waiting for you to approve something or answer:. The other lines name no project.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
@@ -1971,7 +1971,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const judge = (which, d, { tint = true } = {}) => {
       const here = rgbaOf(d.css.here), away = rgbaOf(d.css.away), dot = rgbaOf(d.css.dot), body = rgbaOf(d.css.body);
       check(!!here && !!dot && !!body && sameList(rgbOf(here), BLUE[which]) && contrast(here, body) >= 3 && Math.hypot(...rgbOf(here).map((v, i) => v - rgbOf(dot)[i])) > 150,
-        `${which}: the stripe of the conversation open in this window is a solid blue, far from the red of a dot that waits for the user, and stands out from the list`,
+        `${which}: the stripe of the conversation open in this window is a solid blue, far from the red of a waiting conversation's dot, and stands out from the list`,
         { stripe: d.css.here, dot: d.css.dot, body: d.css.body, contrast: here && body ? contrast(here, body) : null });
       check(!!away && sameList(rgbOf(away), BLUE[which]) && (rgbaOf(d.css.awayFill) || [0, 0, 0, 0])[3] === 0 && parseFloat(d.css.awayWidth) >= 1,
         `${which}: a row open somewhere else has a hollow stripe outlined in the same blue as the one open in this window`, d.css);
@@ -2270,7 +2270,6 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }, SLT.weeks);
     check(!!procs && procs.text === '· 2 processes' && procs.whole && procs.right <= procs.marksRight + 1,
       'a pinned row whose title is cut short keeps its · 2 processes whole before the pin; its badge gives way instead', procs);
-    /* The title gives way before a badge: a badge is cut only once its row's title is down to its narrowest. */
     const early = await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].map((r) => {
       const t = r.querySelector('.sl-title');
       const cut = [...r.querySelectorAll('.sl-badge')].filter((b) => b.scrollWidth > b.clientWidth + 1);

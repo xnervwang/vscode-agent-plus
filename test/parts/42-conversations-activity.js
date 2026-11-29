@@ -58,7 +58,7 @@ module.exports = async ({ eq, tmp, root }) => {
     'a question holds the conversation up when it came after the last user message, running or stopped; '
       + 'with no lastUserAt from the source, no question does');
   eq(['later', 'earlier', 'noUser', 'since', 'undated', 'busy', 'plain', 'stopped'].map(needs), [true, false, false, true, false, true, false, true],
-    'and those are the ones that need the user, as the session list counts them');
+    'needs is true for the same conversations, as the session list counts them');
   eq(of('busy'), ['working', true, 'needs'], 'a new question makes the conversation wait only once the running turn ends, since the user sees the question in the reply that ends that turn');
   eq(of('stopped'), ['waiting', false, 'needs'], 'a conversation no longer running still waits on a question it put after the user last wrote');
   const drop = C({ sessionId: 'x', state: 'working', activity: 'working', running: false });
