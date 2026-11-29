@@ -48,6 +48,9 @@ function settingsQuery(installed = []) {
   return `@id:${keys.join(',')}`;
 }
 
+/* What the work plan plugin adds whenever it is loaded, with no setting of its own: every mode but Interface. */
+const PLUGIN_NOTES = Object.freeze(['image note', 'supervisor note']);
+
 /*
  * What runs in `mode`, as [on, off] lists of feature names, for the extensions in `installed` (ids), or for all of them
  * when that is empty. In Custom, a feature that is on in one extension and off in another is in both lists, with the
@@ -67,6 +70,7 @@ function features(mode, value, installed = [], seen = []) {
     else if (!yes.length) off.push(f.name);
     else { on.push(named(yes)); off.push(named(no)); }
   }
+  (tokenMode.unloadsPlugin(mode) ? off : on).push(...PLUGIN_NOTES);
   return [on, off];
 }
 

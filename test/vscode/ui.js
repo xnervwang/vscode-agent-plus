@@ -47,6 +47,8 @@ const Q1 = 'Release from main or from the hotfix branch?';
 const Q2 = 'Should the log keep JSON lines or plain text?';
 /* What Agent Plus's tooltip lists for the five features, in the order of FEATURES in src/token-mode.js. */
 const ALL_FEATURES = ['work plan', 'time-zone note', 'conversation brief', 'wake-ups', 'notices when a detached command stops'];
+/* What the work plan plugin adds in every mode that loads it, listed after the features. */
+const PLUGIN_NOTES = ['image note', 'supervisor note'];
 const CODEX_SWITCHES = ['codexPlus.workPlan', 'codexPlus.tellCodexYourTimeZone', 'codexPlus.conversationBrief', 'codexPlus.wakeUps',
   'codexPlus.detachedEndNotices'];
 
@@ -1519,10 +1521,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   await step('token-mode-entry', async () => {
     const e = await until(() => entry('tokenMode'), 10000, 300);
     check(!!e && e.text === 'All', 'the token mode entry in the status bar shows the mode\'s short name', e);
-    const want = tipFor('All features', ALL_FEATURES, []);
+    const want = tipFor('All features', [...ALL_FEATURES, ...PLUGIN_NOTES], []);
     const t = await tip();
     check(t.replace(/\r/g, '') === want, 'its hover says what the mode adds to the agent\'s context', { got: t, want });
-    await look('token-mode-hover', { pointer: true, toasts: true, expect: 'A hover box over the token mode entry All at the bottom right: Token mode: All features, then Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, then What the extensions show in VS Code costs no tokens. and Click to choose another mode.' },
+    await look('token-mode-hover', { pointer: true, toasts: true, expect: 'A hover box over the token mode entry All at the bottom right: Token mode: All features, then Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, then What the extensions show in VS Code costs no tokens. and Click to choose another mode.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
   });
@@ -1542,14 +1544,14 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await pick('Interface features');
     check(!!await until(async () => (await userValue('agentPlus.tokenMode')) === 'interface', 5000, 200), 'picking Interface features sets the mode');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Interface'; }, 5000, 200), 'and the entry says Interface', await entry('tokenMode'));
-    check(!!await tipIs(tipFor('Interface features', [], ALL_FEATURES)), 'and its hover says it adds nothing and lists every feature under Left out', await tip());
+    check(!!await tipIs(tipFor('Interface features', [], [...ALL_FEATURES, ...PLUGIN_NOTES])), 'and its hover says it adds nothing and lists every feature under Left out', await tip());
     await unhover();
     await clearToasts();
     await viaUi('agentPlus.chooseTokenMode', () => entryLoc('tokenMode').click());
     await pickRows();
     await pick('Essential features');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Essential'; }, 5000, 200), 'choosing Essential features the same way shows Essential', await entry('tokenMode'));
-    check(!!await tipIs(tipFor('Essential features', ALL_FEATURES.slice(0, 2), ALL_FEATURES.slice(2))), 'with the work plan and the time-zone note only', await tip());
+    check(!!await tipIs(tipFor('Essential features', [...ALL_FEATURES.slice(0, 2), ...PLUGIN_NOTES], ALL_FEATURES.slice(2))), 'with the work plan, the time-zone note and the plugin\'s notes only', await tip());
     await unhover();
     await setting('agentPlus.tokenMode', 'all');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'All'; }, 5000, 200), 'and the entry follows the setting changed by hand back to All', await entry('tokenMode'));
@@ -1579,9 +1581,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       await page.keyboard.press('Escape');
       await exec('workbench.action.closeActiveEditor');
       await openNotes();
-      check(!!await tipIs(tipFor('Custom', ALL_FEATURES, [])), 'in Custom, with every feature setting at its default, the hover lists every feature', await tip());
+      check(!!await tipIs(tipFor('Custom', [...ALL_FEATURES, ...PLUGIN_NOTES], [])), 'in Custom, with every feature setting at its default, the hover lists every feature', await tip());
       await setting('codexPlus.wakeUps', false);
-      check(!!await tipIs(tipFor('Custom', ALL_FEATURES.filter((f) => f !== 'wake-ups'), ['wake-ups'])), 'and a feature turned off there is left out', await tip());
+      check(!!await tipIs(tipFor('Custom', [...ALL_FEATURES.filter((f) => f !== 'wake-ups'), ...PLUGIN_NOTES], ['wake-ups'])), 'and a feature turned off there is left out', await tip());
       await unhover();
     } finally {
       await setting('codexPlus.wakeUps', undefined);
@@ -2221,6 +2223,15 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }, SLT.weeks);
     check(!!procs && procs.text === '· 2 processes' && procs.whole && procs.right <= procs.marksRight + 1,
       'a pinned row whose title is cut short keeps its · 2 processes whole before the pin; its badge gives way instead', procs);
+    /* The title gives way before a badge: a badge is cut only once its row's title is down to its narrowest. */
+    const early = await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].map((r) => {
+      const t = r.querySelector('.sl-title');
+      const cut = [...r.querySelectorAll('.sl-badge')].filter((b) => b.scrollWidth > b.clientWidth + 1);
+      if (!t || !cut.length) return null;
+      const width = t.getBoundingClientRect().width, min = parseFloat(getComputedStyle(t).minWidth);
+      return width > min + 1 ? { title: t.textContent, width: Math.round(width), min, badge: cut[0].textContent } : null;
+    }).filter(Boolean));
+    check(!early.length, 'a badge is cut only once its row\'s title is down to its narrowest', early);
     for (const t of [SLT.month, SLT.weeks]) await slAct(t, 'unpin');
     await patch('sl-month', { lastActiveAt: Date.now() - 30 * DAY });
     await slAct(SLT.unread, 'rename');
