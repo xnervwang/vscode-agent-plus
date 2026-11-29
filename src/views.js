@@ -762,7 +762,6 @@ function create(host, opts = {}) {
       sendAnswer(q, text);
     },
   });
-  /* With `ticket`, the answer view has already marked the answer as on its way. */
   const sendAnswer = (q, text, ticket) => {
     try {
       const c = courierNow();

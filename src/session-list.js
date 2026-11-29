@@ -737,8 +737,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   async function openRow(key, where) { return (await opening(key, where, false)).outcome; }
 
-  /* openRow's work, as { outcome, reason }. `quiet` is set when an answer opens the conversation: nothing is shown to
-     the user, and a conversation another VS Code window shows is not brought forward. */
+  /* `quiet` is set when an answer opens the conversation: nothing is shown to the user. */
   async function opening(key, where, quiet) {
     const r = rows.get(key);
     if (!r) return { outcome: 'gone', reason: 'it is not in this window\'s session list' };

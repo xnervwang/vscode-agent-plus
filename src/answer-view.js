@@ -474,8 +474,6 @@ class AnswerView {
     suggestedBy = m.suggestedBy || '';
     $('text').disabled = !can;
     $('text').placeholder = can ? placeholder : '';
-    /* While the conversation is not running and the row takes an answer, the status line says that Send opens it first,
-       until an answer has an outcome to show. */
     $('status').textContent = !can ? m.notRunning : m.status || (m.running ? '' : m.notRunning);
     $('status').className = m.failed ? 'failed' : '';
     ready();
