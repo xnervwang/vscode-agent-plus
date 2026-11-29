@@ -327,8 +327,45 @@ function create(host, opts = {}) {
     if (!source) return false;
     try { return (await sources.call(source, 'reveal', [sessionId, row], false)) === true; } catch (_) { return false; }
   };
+  const answerReadyMs = Number.isFinite(opts.answerReadyMs) ? opts.answerReadyMs : windowOpen.READY_MS;
+  const answerReadyEvery = Number.isFinite(opts.answerReadyEvery) ? opts.answerReadyEvery : 250;
   const opener = keep(windowOpen.createWindowOpen({ dir: shared(windowOpen.OPEN_DIR), windowId, here: showsHere, reveal: revealHere,
-    front: () => windowOpen.bringToFront(vscode, say), log: say, waitMs: Number.isFinite(opts.openWaitMs) ? opts.openWaitMs : windowOpen.WAIT_MS }));
+    front: () => windowOpen.bringToFront(vscode, say), log: say, waitMs: Number.isFinite(opts.openWaitMs) ? opts.openWaitMs : windowOpen.WAIT_MS,
+    canPrepare: (sourceId, sessionId) => opensForAnswer(sourceId, sessionId),
+    prepare: (sourceId, sessionId, row) => readyHere(sourceId, sessionId, row), readyMs: answerReadyMs }));
+  /* ── An answer to a conversation that is not running ── */
+  const canTake = (sourceId, sessionId) => {
+    const source = registry.get(sourceId);
+    return !!source && sources.call(source, 'canDeliver', [sessionId], false) === true;
+  };
+  /* Whether this window is the one to open that conversation for an answer: it shows it, or its session list has it and
+     no other VS Code window shows it. */
+  const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
+    && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
+  /*
+   * Opens a conversation in this window for an answer, as a click on its row in the session list would, and waits until
+   * its source can take a message: { ready, reason }. canDeliver is what says so; a source answers it true only once a
+   * message handed over now reaches the conversation.
+   */
+  const readyHere = async (sourceId, sessionId, row) => {
+    if (closing || !trusted() || !registry.get(sourceId)) return { ready: false, reason: 'the window that was to open it can no longer do so' };
+    if (!canTake(sourceId, sessionId)) {
+      if (showsHere(sourceId, sessionId)) await revealHere(sourceId, sessionId, row);
+      else if (listed && listed.opensHere(sourceId, sessionId)) {
+        const r = await listed.openFor(sourceId, sessionId);
+        if (r.outcome !== 'done' && r.outcome !== 'here') return { ready: false, reason: `it could not be opened: ${r.reason || r.outcome}` };
+      } else return { ready: false, reason: 'the window that was to open it can no longer do so' };
+    }
+    const end = Date.now() + answerReadyMs;
+    while (!canTake(sourceId, sessionId)) {
+      if (closing) return { ready: false, reason: 'the window opening it closed before it could take messages' };
+      if (Date.now() >= end) {
+        return { ready: false, reason: `it was opened, but could not take messages within ${Math.round(answerReadyMs / 1000)} seconds; send it again once it has loaded` };
+      }
+      await new Promise((r) => after(r, answerReadyEvery));
+    }
+    return { ready: true, reason: '' };
+  };
   /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
      window or the window that shows it. Says so when no window has it. */
   const openAnywhere = async (target) => {
@@ -713,21 +750,63 @@ function create(host, opts = {}) {
     },
     send: (q, text) => {
       if (!trusted()) { answerView.setRestricted(true); return; }
-      let ticket;
-      try {
-        const c = courierNow();
-        if (!c) throw new Error('no answer folder');
-        const body = answers.message(q.row, q.question, text);
-        ticket = answerView.begin(q.key);
-        const target = { sourceId: q.sourceId, sessionId: q.sessionId, row: q.row, question: q.question || '' };
-        c.send({ sourceId: q.sourceId, sessionId: q.sessionId, row: q.row, text: body }, { key: q.key, ticket, target });
-      } catch (e) {
-        say('answer: ' + ((e && e.message) || e));
-        Promise.resolve(vscode.env.clipboard.writeText(answers.message(q.row, q.question, text))).catch(() => {});
-        answerView.setState(q.key, { kind: 'error' }, ticket);
-      }
+      if (!q.running && !canTake(q.sourceId, q.sessionId)) { answerStopped(q, text).catch((e) => say('answer: ' + ((e && e.message) || e))); return; }
+      sendAnswer(q, text);
     },
   });
+  /* Hands an answer to the window that can type it into the conversation. With `ticket`, the answer view has already
+     marked it as on its way. */
+  const sendAnswer = (q, text, ticket) => {
+    try {
+      const c = courierNow();
+      if (!c) throw new Error('no answer folder');
+      const body = answers.message(q.row, q.question, text);
+      if (ticket === undefined) ticket = answerView.begin(q.key);
+      else answerView.setState(q.key, { kind: 'waiting' }, ticket);
+      const target = { sourceId: q.sourceId, sessionId: q.sessionId, row: q.row, question: q.question || '' };
+      c.send({ sourceId: q.sourceId, sessionId: q.sessionId, row: q.row, text: body }, { key: q.key, ticket, target });
+    } catch (e) {
+      say('answer: ' + ((e && e.message) || e));
+      Promise.resolve(vscode.env.clipboard.writeText(answers.message(q.row, q.question, text))).catch(() => {});
+      answerView.setState(q.key, { kind: 'error' }, ticket);
+    }
+  };
+  /* Why no window opened a conversation for an answer, when none took the request. */
+  const nobodyOpens = (q) => {
+    const labels = listed ? listed.listedElsewhere(q.sourceId, q.sessionId) : [];
+    if (labels.length) {
+      return `the VS Code window of ${labels.map((l) => `"${l}"`).join(', ')} lists it but did not answer; it may run an older Agent Plus, `
+        + 'so reload that window and send it again';
+    }
+    return 'no VS Code window on this machine has its project open; open the folder it was started in, then send it again';
+  };
+  /*
+   * An answer to a conversation that is not running. It is opened first: here when this window shows it or its session
+   * list has it, else by the window that does. The answer then goes as any other, once the conversation can take it;
+   * when it cannot, the draft stays and the view says why.
+   */
+  const answerStopped = async (q, text) => {
+    const ticket = answerView.begin(q.key, 'opening');
+    const row = { title: String((q.open && q.open.title) || q.conversation || ''), cwd: String((q.open && q.open.cwd) || '') };
+    let r;
+    try {
+      if (opensForAnswer(q.sourceId, q.sessionId)) r = await readyHere(q.sourceId, q.sessionId, row);
+      else {
+        const got = await opener.prepareElsewhere(Object.assign({ sourceId: q.sourceId, sessionId: q.sessionId }, row));
+        r = got.taken ? got : { ready: false, reason: nobodyOpens(q) };
+      }
+    } catch (e) { r = { ready: false, reason: String((e && e.message) || e).slice(0, 200) }; }
+    /* The reader has moved on to what the row asks now, or the window is closing: this answer is not theirs to send. */
+    if (closing || !answerView.holds(q.key, ticket)) return;
+    if (r.ready) {
+      const now = questionNow(conversationsTree.data, q.key);
+      if (!now || (now.question || '') !== (q.question || '')) r = { ready: false, reason: 'its row stopped asking this while the conversation was opening' };
+    }
+    say(`answer to ${q.sourceId}/${q.sessionId} row ${q.row}: ${r.ready ? 'opened, sending' : 'not sent (' + r.reason + ')'}`);
+    if (r.ready) { sendAnswer(q, text, ticket); return; }
+    Promise.resolve(vscode.env.clipboard.writeText(answers.message(q.row, q.question, text))).catch(() => {});
+    answerView.setState(q.key, { kind: 'notReceived', reason: r.reason }, ticket);
+  };
   answerView.setLanguage(conversationsLang());
   answerView.setRestricted(!trusted());
   keep(vscode.window.registerWebviewViewProvider('agentPlus.answer', answerView, { webviewOptions: { retainContextWhenHidden: true } }));

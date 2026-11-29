@@ -49,11 +49,12 @@ const TEXT = {
     answerOpen: 'Go to the conversation',
     answerSuggested: (from) => `Suggested by ${from ? `supervisor "${from}"` : 'a supervisor'}.`,
     answerSend: 'Send',
-    answerNotRunning: 'Not running. Open the conversation to answer it.',
+    answerNotRunning: 'Not running. Send opens the conversation first, then sends the answer.',
     answerGone: 'This row is no longer asking this. Look at the conversation to see what it needs now.',
     answerRestricted: 'Restricted Mode: this window does not send answers. Trust the workspace to send one.',
     answerState: (kind, time, reason) => ({
       waiting: 'Sending...',
+      opening: 'Opening the conversation. The answer goes once it can take messages...',
       submitted: `Sent at ${time}.`,
       drafted: `Put in the conversation's input box at ${time}, not sent. Press Enter there to send it.`,
       notReceived: reason === 'nobody'

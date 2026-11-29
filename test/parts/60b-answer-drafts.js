@@ -116,7 +116,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   /* The page itself. */
   const page = runPage(view.html());
-  page.post({ type: 'show', key: 'k', running: true, busy: false, conversation: 'Task', row: 'Row 1', question: 'Merge it?', note: '', detail: '',
+  page.post({ type: 'show', key: 'k', running: true, can: true, busy: false, conversation: 'Task', row: 'Row 1', question: 'Merge it?', note: '', detail: '',
     draft: 'Yes.', suggested: 'Yes.', suggestedBy: 'Suggested by supervisor "Lead".', notRunning: '', status: '', failed: false });
   const hintShown = page.els.suggested.textContent;
   page.els.text.value = 'Yes, after the tests.';
@@ -128,7 +128,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   page.post({ type: 'suggest', key: 'k', text: 'Yes, now.', old: 'Yes.' });
   eq([hintShown, hintAfterEdit, kept, page.els.text.value], ['Suggested by supervisor "Lead".', '', 'Yes, after the tests.', 'Yes, now.'],
     'the page shows who suggested it while the box holds the suggestion unchanged, and replaces the box\'s text only if it still holds the old text');
-  page.post({ type: 'show', key: 'k', running: true, busy: false, conversation: 'Task', row: 'Row 1', question: 'Merge it?', note: '', detail: '',
+  page.post({ type: 'show', key: 'k', running: true, can: true, busy: false, conversation: 'Task', row: 'Row 1', question: 'Merge it?', note: '', detail: '',
     draft: 'Yes, now.', suggested: 'Yes, now.', suggestedBy: 'Suggested by supervisor "Lead".', notRunning: '', status: '', failed: false });
   page.fire(page.els.send, 'click');
   eq(page.sent.filter((m) => m.type === 'send').pop(), { type: 'send', key: 'k', text: 'Yes, now.' }, 'Send sends the text in the box as it is');
