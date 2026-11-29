@@ -348,10 +348,6 @@ function create(host, opts = {}) {
   };
   const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
-  /*
-   * Opens a conversation in this window for an answer and waits until the source's canDeliver is true:
-   * { ready, reason }.
-   */
   const readyHere = async (sourceId, sessionId, row) => {
     if (closing || !trusted() || !registry.get(sourceId)) return { ready: false, reason: 'the window that was going to open it no longer can' };
     if (!canTake(sourceId, sessionId)) {
