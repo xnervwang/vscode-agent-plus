@@ -186,9 +186,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   fs.unlinkSync(away);
   eq(await want([2, 2, 2, 2]), [2, 2, 2, 2], 'once that window is gone, the four agree again');
 
-  /* A wait that only this window's own attention file still holds and its session list no longer shows, as when a tab
-     is closed right after its wait was answered and the lists have not caught up. The row follows the session list, and
-     nothing counts it. */
   lagging.add('quiet');
   changed.fire();
   const ownWait = () => (own().items || []).some((x) => x.sessionId === 'quiet' && x.activity === 'waiting');

@@ -346,8 +346,6 @@ function create(host, opts = {}) {
     const source = registry.get(sourceId);
     return !!source && sources.call(source, 'canDeliver', [sessionId], false) === true;
   };
-  /* Whether this window opens that conversation for an answer: when it shows the conversation, or when its session list
-     has a row for it and no other VS Code window shows it, as two windows writing one conversation lose turns. */
   const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
   /*
@@ -404,8 +402,6 @@ function create(host, opts = {}) {
       return await opener.open(Object.assign({}, target, row), { elsewhere: true });
     } catch (e) { say('open: ' + ((e && e.message) || e)); return 'nowhere'; }
   };
-  /* For a row of the session list: the wait another window reports for its conversation. This window's own sources
-     give the row its state. */
   const waitOf = (sourceId, sessionId) => {
     const it = needs.waitingElsewhere().find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
     return it ? { waitingFor: it.waitingFor || null } : null;

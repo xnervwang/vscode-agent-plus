@@ -43,7 +43,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * `reveal(sourceId, sessionId, row)` brings it to the front in this window, resolving to true on success; `front()`
  * brings this window itself to the front. For answers, `canPrepare(sourceId, sessionId)` is true also when this
  * window can open that conversation, and `prepare(sourceId, sessionId, row)` opens it here and resolves
- * { ready, reason } once it can take a message or will not.
+ * { ready, reason } once the conversation can take a message or the attempt fails.
  */
 function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, here, reveal, front = () => {}, now = Date.now,
   waitMs = WAIT_MS, every = 200, log = () => {}, canPrepare = () => false,
