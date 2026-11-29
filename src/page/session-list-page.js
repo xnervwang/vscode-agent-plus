@@ -100,6 +100,10 @@
   let tempOn = false;
   const setTempOn = (on) => { tempOn = !!on && !newTemp.disabled; newTemp.classList.toggle('sl-on', tempOn); newTemp.setAttribute('aria-pressed', String(tempOn)); };
   newBar.append(newAgent, newTab, newSide, newTemp);
+  /* Like a row's buttons, these name themselves in the hover box (showTip): a webview's native tooltip does not show in
+     every VS Code, and where it does it would be drawn over that box. */
+  for (const b of [newAgent, newTab, newSide, newTemp]) b.removeAttribute('title');
+  const nameButton = (b, text) => { if (b.getAttribute('aria-label') !== text) b.setAttribute('aria-label', text); };
   /* A bar too narrow for both labels keeps the default half's label and shows the other half as an icon, rather than
      as a label cut down to a letter or two. */
   function fitNew() {
@@ -365,7 +369,7 @@
     newBar.classList.toggle('sl-hidden', !cur || !!model.restricted);
     if (cur) {
       setLogo(newLogo, cur.id);
-      newAgent.title = `New conversations start in ${cur.label}. Click to choose another agent`;
+      nameButton(newAgent, `New conversations start in ${cur.label}. Click to choose another agent`);
       newTemp.disabled = !cur.temporary;
       if (newTemp.disabled) setTempOn(false);
       const at = tempOn ? (cur.temporaryAt || []) : cur.create;
@@ -374,12 +378,12 @@
       newTab.classList.toggle('sl-primary', model.newWhere !== 'sidebar' && !newTab.disabled);
       newSide.classList.toggle('sl-primary', model.newWhere === 'sidebar' && !newSide.disabled);
       for (const [b, w] of [[newTab, 'tab'], [newSide, 'sidebar']]) {
-        if (tempOn && b.disabled && cur.create.includes(w)) b.title = `${cur.label} starts temporary conversations only in ${w === 'tab' ? 'the sidebar' : 'a tab'}`;
-        else b.title = w === 'tab' ? 'Start a conversation in a new editor tab' : 'Start a conversation in the sidebar';
+        if (tempOn && b.disabled && cur.create.includes(w)) nameButton(b, `${cur.label} starts temporary conversations only in ${w === 'tab' ? 'the sidebar' : 'a tab'}`);
+        else nameButton(b, w === 'tab' ? 'Start a conversation in a new editor tab' : 'Start a conversation in the sidebar');
       }
-      newTemp.title = cur.temporary ? (tempOn ? 'The next conversation you start is temporary. Click to turn off'
+      nameButton(newTemp, cur.temporary ? (tempOn ? 'The next conversation you start is temporary. Click to turn off'
         : 'Make the next conversation you start temporary: it stays out of this list and is deleted after it is closed')
-        : `${cur.label} cannot start temporary conversations`;
+        : `${cur.label} cannot start temporary conversations`);
       fitNew();
     }
     const lines = (model.problems || []).map((p) => el('div', 'sl-note sl-warn', p.text));
@@ -985,7 +989,7 @@
     }, HOVER_MS);
   }
 
-  /* A row's buttons show their own name in the hover box instead of the conversation's details. */
+  /* A row's buttons show their own name in the hover box instead of the conversation's details, and so do the New bar's. */
   const TIP_MS = 400;
   function showTip(b) {
     hideHover();
@@ -1073,7 +1077,7 @@
   });
   root.addEventListener('wheel', (e) => { if (cm && (e.deltaX || e.deltaY) && !inCtx(e.target)) closeCtx(); }, { passive: true });
   root.addEventListener('mouseover', (e) => {
-    const act = e.target.closest('.sl-row .sl-act');
+    const act = e.target.closest('.sl-row .sl-act, .sl-new > button');
     if (act) { if (act !== hoverRow) showTip(act); return; }
     const r = e.target.closest('.sl-row');
     if (r && r !== hoverRow && !r._editing) showHover(r);

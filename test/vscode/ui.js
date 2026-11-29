@@ -2761,8 +2761,19 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   await step('sessions-new', async () => {
     needs('sessions-rows');
     await showSessions('agentPlus.sessions');
-    const first = await until(() => sl.evaluate(() => document.querySelector('.sl-new-agent').title), 5000, 200);
+    const first = await until(() => sl.evaluate(() => document.querySelector('.sl-new-agent').getAttribute('aria-label')), 5000, 200);
     check(/starts? in Claude Code\b/.test(first || ''), 'the New bar starts with Claude Code, the first of Claude Code, Codex and OpenCode in the order it picks from, though Codex registered earlier', first);
+    /* Each of the New bar's buttons names itself in the list's own hover box, as a row's buttons do, with no native tooltip. */
+    for (const sel of ['.sl-new-agent', '.sl-new-half[data-where="tab"]', '.sl-new-half[data-where="sidebar"]', '.sl-new-temp']) {
+      await slAway();
+      await sl.locator(sel).first().hover();
+      const said = await until(() => sl.evaluate((s) => {
+        const b = document.querySelector(s), box = document.querySelector('.sl-hover');
+        return b && box && !box.classList.contains('sl-hidden') && box.textContent === b.getAttribute('aria-label') && { text: box.textContent, title: b.getAttribute('title') };
+      }, sel), 5000, 200);
+      check(!!said && !!said.text && said.title === null, `hovering the New bar's ${sel} shows its name in the list's own hover box, and it has no native tooltip`, said);
+    }
+    await slAway();
     const half = sl.locator('.sl-new-half.sl-primary');
     /* The page sometimes misses the first pointer move into the button, so the pointer is moved again, a pixel
        further each time, until the button itself reports :hover; then the colour is read after the next frame. */
@@ -2805,17 +2816,17 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!m && sameList(m, ['Codex', 'Claude Code', 'OpenCode']), 'the New bar\'s logo opens a list of the agents', m);
     await look('sessions-new-menu', { pointer: true, expect: 'Under the New bar\'s logo, a small menu listing Codex, Claude Code and OpenCode, each with its logo, with a tick in a column before Claude Code\'s logo only, as the agents filter marks its choices.' }, sidebarBox());
     await slItem('Claude Code').click();
-    await until(() => sl.evaluate(() => /Claude Code/.test(document.querySelector('.sl-new-agent').title)), 5000, 200);
+    await until(() => sl.evaluate(() => /Claude Code/.test(document.querySelector('.sl-new-agent').getAttribute('aria-label'))), 5000, 200);
     await sl.locator('.sl-new-half[data-where="sidebar"]').click();
     check(!!await until(async () => (await calls('claude-code')).some((c) => c[0] === 'create' && c[2].where === 'sidebar'), 8000, 300),
       'picking Claude Code, then New in sidebar, starts a Claude Code conversation in the sidebar');
     await sl.locator('.sl-new-agent').click();
     await slItem('Codex').click();
-    await until(() => sl.evaluate(() => /Codex/.test(document.querySelector('.sl-new-agent').title)), 5000, 200);
+    await until(() => sl.evaluate(() => /Codex/.test(document.querySelector('.sl-new-agent').getAttribute('aria-label'))), 5000, 200);
     await sl.locator('.sl-new-half[data-where="tab"]').click();
     check(!!await frontIs('New conversation 1'), 'and Codex, then New in tab, a Codex conversation in a tab');
     await sleep(1500);
-    const kept = await sl.evaluate(() => document.querySelector('.sl-new-agent').title);
+    const kept = await sl.evaluate(() => document.querySelector('.sl-new-agent').getAttribute('aria-label'));
     check(/Codex/.test(kept), 'after the Codex conversation starts, the New bar still shows Codex', kept);
   });
 
@@ -2827,9 +2838,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const pickAgent = async (label) => {
       await sl.locator('.sl-new-agent').click();
       await slItem(label).click();
-      return until(() => sl.evaluate((l) => document.querySelector('.sl-new-agent').title.includes(`start in ${l}`), label), 5000, 200);
+      return until(() => sl.evaluate((l) => document.querySelector('.sl-new-agent').getAttribute('aria-label').includes(`start in ${l}`), label), 5000, 200);
     };
-    const agentBefore = await sl.evaluate(() => document.querySelector('.sl-new-agent').title);
+    const agentBefore = await sl.evaluate(() => document.querySelector('.sl-new-agent').getAttribute('aria-label'));
     const toggle = sl.locator('.sl-new-temp');
     if (!/start in Codex/.test(agentBefore)) {
       check(await toggle.isDisabled(), 'with an agent that starts no temporary conversations, the toggle is greyed out', agentBefore);
@@ -2967,7 +2978,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await src('return src.addOther(arg);', []);
     await showSessions('agentPlus.sessions');
     /* Each agent comes back when its extension starts; until Codex is back, the bar names the first agent that is. */
-    const newTitle = () => sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'); return b ? b.title : null; });
+    const newTitle = () => sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'); return b ? b.getAttribute('aria-label') : null; });
     const title = await until(async () => { const t = await newTitle(); return /start in Codex\b/.test(t || '') && t; }, 15000, 300);
     check(!!title, 'after a reload the New bar still starts with Codex, the agent picked last', title || await newTitle());
   });
