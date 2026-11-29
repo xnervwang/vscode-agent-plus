@@ -96,6 +96,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await wait(150);
   eq(view.suggested.has(view.current.key), false, 'sending makes the suggestion the user\'s own answer');
 
+  /* The status line says how the last answer went; a new suggestion is not that answer. */
+  const keyS = view.current.key;
+  const sentLine = shown().status;
+  const r5 = await draft('1', 'Ship it after the release.', 'T');
+  eq([/^Sent at /.test(sentLine), r5.outcome, shown().status, shown().failed, view.states.has(keyS)], [true, 'drafted', '', false, false],
+    'once a suggestion is put in the box, the status line no longer says the last answer was sent');
+  view.setState(keyS, { kind: 'notReceived', reason: 'nobody' });
+  const failedLine = shown().status;
+  const r6 = await draft('1', 'Ship it next week.', 'T');
+  eq([/Copied to the clipboard/.test(failedLine), r6.outcome, shown().status, shown().failed], [true, 'drafted', '', false],
+    'nor that it was not sent');
+  const r7 = await draft('1', 'Ship it.', 'S');
+  view.receive({ type: 'draft', key: view.current.key, text: 'My own.' });
+  view.setState(view.current.key, { kind: 'notReceived', reason: 'nobody' });
+  const r8 = await draft('1', 'Ship it now.', 'S');
+  eq([r7.outcome, r8.outcome, /Copied to the clipboard/.test(shown().status)], ['drafted', 'kept', true],
+    'a suggestion the box does not take, as the user wrote their own, leaves the status line as it was');
+
   /* The page itself. */
   const page = runPage(view.html());
   page.post({ type: 'show', key: 'k', running: true, busy: false, conversation: 'Task', row: 'Row 1', question: 'Merge it?', note: '', detail: '',
