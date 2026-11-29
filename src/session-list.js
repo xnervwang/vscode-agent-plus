@@ -147,10 +147,11 @@ function resultsOf(answer, ids, why) {
 }
 
 /*
- * `host` is { vscode, registry, say, trusted(), settings(), memento, globalMemento, asksOf(sourceId, session), waitOf(sourceId,
- * sessionId), open(target), shared(name) }. `asksOf` says how many questions the conversation's plan puts to the user
- * after their last message; `waitOf` gives { waitingFor } while any window reports the conversation waiting for the
- * user, else null; `open` brings another window's conversation forward (src/window-open.js).
+ * `host` is { vscode, registry, say, trusted(), settings(), memento, globalMemento,
+ * asksOf(sourceId, session, { near }), waitOf(sourceId, sessionId), open(target), shared(name) }. `asksOf` says how
+ * many questions the conversation's plan puts to the user after their last message; `waitOf` gives { waitingFor } while
+ * another window reports the conversation waiting for the user, else null; `open` brings another window's conversation
+ * forward (src/window-open.js).
  */
 function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid } = {}) {
   const { vscode, registry, say = () => {} } = host;
@@ -168,7 +169,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
   const lastFront = new Map();
   let rows = new Map();
-  /* The rows the Needs you filter keeps, as the last build made them (see build()), and the hidden rows it would keep. */
+  /* What build() last found for Needs you: the rows its filter keeps, and the hidden rows it would keep if shown. */
   let needList = Object.freeze([]);
   let quietList = Object.freeze([]);
   let modelValue = null;
@@ -328,13 +329,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
            entry names the window. */
         const elsewhere = others.map((w) => ({ kind: 'vscode', label: windowLabel(w), detail: [], running: false, known: true }))
           .concat(x.elsewhere.filter((y) => y.kind !== 'vscode' || !others.length));
-        /* A wait another window reports, which this source's own list may not show yet, makes the row wait here too, so
-           that its dot and every count of the conversations that need the user change together. */
+        /* When another window reports this conversation waiting before its source's own list says so, the row is drawn
+           waiting here too, so that its dot and every count of the conversations that need the user change together. */
         let wait = null;
         try { wait = x.activity === 'waiting' || !host.waitOf ? null : host.waitOf(e.id, x.sessionId) || null; } catch (_) { wait = null; }
         const own = wait ? Object.assign({}, x, { activity: 'waiting', waitingFor: wait.waitingFor || null, detail: true }) : x;
         let questions = 0;
-        /* Open here or elsewhere, or running, its plan is read however long ago it was last active. */
+        /* `near` has asksOf read the plan however long ago the conversation was last active. */
         const near = look.here.has(k) || elsewhere.length > 0 || rules.busy(own);
         try { questions = host.asksOf ? Number(host.asksOf(e.id, own, { near })) || 0 : 0; } catch (_) { questions = 0; }
         const running = rules.runs(own);
@@ -456,7 +457,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   const shownTimer = setInterval(() => publishShown(true), SHOWN_EVERY_MS);
   if (shownTimer.unref) shownTimer.unref();
-  /* project key -> Set of row keys, for the windows other than this one; `labels` maps each project key to its name. */
+  /* project key -> Set of row keys; `labels`: project key -> name. */
   function shownElsewhere() {
     const out = new Map();
     out.labels = new Map();
@@ -736,11 +737,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   async function openRow(key, where) { return (await opening(key, where, false)).outcome; }
 
-  /* openRow's work, as { outcome, reason }. With `quiet`, as when an answer opens the conversation, nothing is shown to
-     the user, and a conversation another VS Code window shows is left there rather than brought forward. */
   async function opening(key, where, quiet) {
     const r = rows.get(key);
-    if (!r) return { outcome: 'gone', reason: 'the session list of this window does not list it' };
+    if (!r) return { outcome: 'gone', reason: 'it is not in this window\'s session list' };
     /* A conversation opened from the list counts as seen, even one marked unread while it was already in front. */
     if (heldUnread.delete(key)) { if (frontKey === key) frontSince = now(); schedule(); }
     const e = entryOf(r.sourceId);
@@ -967,7 +966,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     ];
   }
 
-  /* The hover's words for a row's dot: the two reds say whether a dialog or a question in the plan waits. */
+  /* The hover's words for a row's dot. A red dot is a dialog or a question in the plan, and dotWords() says which. */
   const DOT_WORDS = { red: 'Asked you a question and stopped', redRing: 'Asked you a question and is still working',
     green: 'A turn is running', greenRing: 'Background work is running', '': '' };
   const dotWords = (r, dot) => (dot === 'red' && rules.dialogOf(r) ? 'A dialog waits for you' : DOT_WORDS[dot] || '');
@@ -1178,7 +1177,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   return {
     refresh: (o) => { attach(); return refresh(o); },
-    /* `ms`, when given, is how long to wait before the refresh; otherwise the usual debounce. */
+    /* `ms`, when it is a finite number, is how long to wait before the refresh; otherwise the usual debounce. */
     schedule: (ms) => { attach(); schedule(Number.isFinite(ms) ? ms : undefined); },
     model: () => modelValue || buildModel(),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
@@ -1215,21 +1214,18 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     reopenLast() { const c = closedList().find((x) => !look.here.has(x.k) && rows.has(x.k)); if (c) return openRow(c.k, c.where); return null; },
     /* Rows and their keys, for the find command and the tests. */
     rows: () => [...rows.values()],
-    /* The conversations that need the user, as the Needs you filter and its count have them since the last build:
-       [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog, questions }], frozen. */
+    /* What Needs you counts, as of the last build: [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog,
+       questions }], frozen. */
     needing: () => needList,
-    /* [sourceId, sessionId] of the hidden rows that Needs you would keep, as of the last build. */
+    /* [sourceId, sessionId] of the hidden rows that Needs you would keep. */
     quiet: () => quietList,
     /* Whether the list has a row for that conversation, hidden or not. */
     has: (sourceId, sessionId) => rows.has(keyOf(sourceId, sessionId)),
-    /* For an answer to a conversation that is not running: whether this window is the one to open it, its list having
-       a row for it that no other VS Code window shows; and opening it, as a click on its row would, without a notice. */
     opensHere: (sourceId, sessionId) => {
       const r = rows.get(keyOf(sourceId, sessionId));
       return !!r && !r.elsewhere.some((x) => x.kind === 'vscode');
     },
     openFor: (sourceId, sessionId) => opening(keyOf(sourceId, sessionId), undefined, true),
-    /* The names of the projects whose list in another open window has a row for that conversation. */
     listedElsewhere: (sourceId, sessionId) => {
       if (host.trusted && !host.trusted()) return [];
       const k = keyOf(sourceId, sessionId), others = shownElsewhere();

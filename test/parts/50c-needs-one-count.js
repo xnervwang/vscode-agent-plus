@@ -18,7 +18,6 @@ const path = require('path');
 const { boot } = require('../boot');
 
 module.exports = async ({ eq, tmp, root, wait }) => {
-  /* Two windows' attention files: each reads what the other's session list counts and hides, and not its own. */
   {
     const at = require(path.join(root, 'src', 'attention.js'));
     const adir = tmp('attention-two');
@@ -69,7 +68,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       waitingFor: { kind: 'permission', tool: 'Bash' } },
     { sessionId: 'front', title: 'In front, waiting', state: 'prompt', activity: 'waiting', running: true, lastActiveAt: now - 7000, waitingFor: { kind: 'choice' } },
   ].map((c) => Object.assign({}, base, c));
-  /* Conversations the source's list of conversations reports waiting while its session list has them stopped. */
   const lagging = new Set();
   const changed = new vscode.EventEmitter();
   const frontTab = { label: 'In front, waiting', input: { source: 'codex', sid: 'front' } };
@@ -97,7 +95,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return [m ? Number(m[1]) : 0, tab ? tab.value : 0, views.sessionList.model().counts.needs, view.badge ? view.badge.value : 0];
   };
   const settle = async (n) => { for (let t = 0; t < 5000 && four().join() !== [n, n, n, n].join(); t += 20) await wait(20); return four(); };
-  /* While a change goes through, every look at the four finds them equal. */
+  /* Samples the four while a change goes through and keeps the samples in which they differ. */
   const watchAll = async (ms) => {
     const seen = [];
     for (let t = 0; t < ms; t += 5) { seen.push(four()); await wait(5); }
@@ -117,12 +115,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(views.sessionList.needing().map((r) => r.sessionId).sort(), ['busy', 'dialog', 'front', 'stopped'],
     'the status bar counts what the list\'s Needs you keeps; the waiting sub-agent, hidden from the list, is in neither');
 
-  /* A question added to a plan: all four move together. */
   plan('quiet', Date.now());
   control.state.watchers.forEach((w) => w.fire('change'));
   const during = watchAll(400);
   eq(await settle(5), [5, 5, 5, 5], 'a question added to a plan counts in all four');
-  eq(await during, [], 'and at no moment while it went through did two of them differ');
+  eq(await during, [], 'and the four never differed while it went through');
   /* Another window reports a wait the source has not listed yet. */
   const dir = path.join(b.home, 'attention');
   fs.mkdirSync(dir, { recursive: true });
@@ -132,7 +129,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       waitingFor: { kind: 'permission', tool: 'Edit' } }] }));
   const during2 = watchAll(400);
   eq(await settle(6), [6, 6, 6, 6], 'a wait another window reports counts in all four');
-  eq(await during2, [], 'again with no moment where they differed');
+  eq(await during2, [], 'and again the four never differed');
   eq((views.sessionList.model().sections.flatMap((s) => s.rows).find((r) => r.id === 'old') || {}).dot, 'red', 'and its row in the list turns red with it');
   fs.unlinkSync(other);
   plan('stopped', 0);
@@ -142,7 +139,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   control.state.watchers.forEach((w) => w.fire('change'));
   eq(await settle(2), [2, 2, 2, 2], 'answered and approved, they leave all four together');
 
-  /* What this window's list counts and hides goes into its attention file, with its project. */
   const own = () => {
     const n = fs.readdirSync(dir).find((x) => /\.json$/.test(x) && path.join(dir, x) !== other);
     try { return n ? JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')) : {}; } catch (_) { return {}; }
@@ -180,17 +176,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     tip2.some((l) => l.startsWith('In front, waiting') && !l.includes(' · in '))],
   ['4 conversations need you:', true, true, false, false, true],
   'the hover names the project of each conversation of another project, leaves out the one that project\'s list hides and the one this list has, '
-    + 'and names no project for this one\'s');
+    + 'and adds no project to the lines of this project');
   let picked = null;
   vscode.window.showQuickPick = async (items) => { picked = items.map((x) => [x.label, x.description]); return undefined; };
   await vscode.commands.executeCommand('agentPlus.showAttention');
   eq((picked || []).filter((p) => /in billing|in scripts/.test(p[1])).map((p) => p[0]).sort(), ['Far, stopped with a question', 'No list has it'],
-    'the list a click on the entry opens names the project of each of them too');
+    'clicking the entry opens a list that names their projects too');
   fs.unlinkSync(away);
   eq(await want([2, 2, 2, 2]), [2, 2, 2, 2], 'once that window is gone, the four agree again');
 
-  /* A wait only this window's own attention file holds, which its session list no longer shows: what a tab closed right
-     after its wait was answered leaves while the lists catch up. The row follows the session list, and nothing counts it. */
   lagging.add('quiet');
   changed.fire();
   const ownWait = () => (own().items || []).some((x) => x.sessionId === 'quiet' && x.activity === 'waiting');
@@ -199,6 +193,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(await during5, [], 'while only this window reports it waiting, the four never differ');
   const quietDot = (views.sessionList.model().sections.flatMap((s) => s.rows).find((r) => r.id === 'quiet') || {}).dot;
   eq([ownWait(), four(), quietDot], [true, [2, 2, 2, 2], ''],
-    'a wait only this window\'s own file reports does not turn its session list row red or add to the count');
+    'a wait reported only in this window\'s own attention file does not turn its session list row red or add to the count');
   b.close();
 };

@@ -19,9 +19,9 @@ const DAY_MS = 24 * 3600 * 1000;
 const DOTS = ['red', 'redRing', 'green', 'greenRing', ''];
 const FILTERS = ['all', 'open', 'running', 'needs'];
 
-/* Red for whatever waits on the user: a dialog (a permission, a choice, a question form, a plan to review), or a question
-   in the plan asked after their last message. Both come before a turn or background work running. A question while a
-   turn or background work runs is drawn as a ring, since the agent is not yet waiting on it. */
+/* Red for whatever waits on the user: a dialog, or a question in the plan asked after their last message. Both come
+   before a turn or background work running. A question while a turn or background work runs is drawn as a ring, since
+   the agent is not yet waiting on it. */
 function dotOf(row) {
   const a = row && row.activity;
   const busy = a === 'working' || a === 'background';
@@ -31,11 +31,12 @@ function dotOf(row) {
   return '';
 }
 
-/* Whether a dialog, rather than a question in the plan, is what the conversation waits on. */
+/* A dialog: a wait for a permission, a choice, a question form or a plan to review, anything but a question in the
+   plan. */
 const dialogOf = (row) => !!row && row.activity === 'waiting' && !!row.waitingFor && row.waitingFor.kind !== 'planQuestion';
 
-/* Needs you: a red dot or ring. The session list's Needs you filter, its count and badge, the status bar's
-   "N conversations need you" and the Conversations tab's badge all count this. */
+/* What the session list's Needs you filter, its count and badge, the status bar's "N conversations need you" and the
+   Conversations tab's badge all count. */
 const needsYou = (row) => ['red', 'redRing'].includes(dotOf(row));
 const runs = (row) => !!row && (row.activity === 'working' || row.activity === 'background');
 const busy = (row) => !!row && (runs(row) || row.activity === 'waiting');

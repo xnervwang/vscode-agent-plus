@@ -96,7 +96,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await wait(150);
   eq(view.suggested.has(view.current.key), false, 'sending makes the suggestion the user\'s own answer');
 
-  /* The status line says how the last answer went; a new suggestion is not that answer. */
   const keyS = view.current.key;
   const sentLine = shown().status;
   const r5 = await draft('1', 'Ship it after the release.', 'T');
@@ -112,7 +111,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   view.setState(view.current.key, { kind: 'notReceived', reason: 'nobody' });
   const r8 = await draft('1', 'Ship it now.', 'S');
   eq([r7.outcome, r8.outcome, /Copied to the clipboard/.test(shown().status)], ['drafted', 'kept', true],
-    'a suggestion the box does not take, as the user wrote their own, leaves the status line as it was');
+    'a suggestion that the user\'s own text keeps out of the box does not change the status line');
 
   /* The page itself. */
   const page = runPage(view.html());

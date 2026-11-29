@@ -105,8 +105,8 @@ function create(host, opts = {}) {
   /* Each pass of the Conversations tree is numbered and every plan read stamped with it; one not read for two passes
      is let go, so a window open for weeks does not keep every plan it was ever shown. */
   let pass = 0;
-  /* Most conversations have no plan file and a session list build asks about every row, so a missing file is answered
-     without an exception, and neither its archive nor the reader looks at it again. */
+  /* Most conversations have no plan file and a session list build asks about every row, so a missing file costs no
+     exception, and neither its archive nor the reader looks at it again. */
   const statOf = (file) => { try { return fs.statSync(file, { throwIfNoEntry: false }) || null; } catch (_) { return null; } };
   const planOf = (sourceId, session) => {
     const source = registry.get(sourceId);
@@ -187,7 +187,7 @@ function create(host, opts = {}) {
   const conversationsLang = () => conversationsText.language(vscode.env.language);
   const statusEntry = keep(vscode.window.createStatusBarItem('agentPlus.conversations', vscode.StatusBarAlignment.Right, 100));
   statusEntry.name = 'Conversations';
-  /* The session list (src/session-list.js), once made below. */
+  /* The session list (src/session-list.js). */
   let listed = null;
   const keyOfPair = (c) => `${c.sourceId}\n${c.sessionId}`;
   /*
@@ -207,8 +207,8 @@ function create(host, opts = {}) {
    * report; the list's Needs you count and its badge show that number. The status bar entry and the Conversations view's
    * badge add the conversations of the other projects open on this machine: what the session list of each other window
    * keeps, by that project's own rules (src/attention.js), and the waits any window reports for a conversation that no
-   * session list here has and none elsewhere hides. A source that keeps no session list adds its conversations in the
-   * Conversations view that need the user, and those any window reports waiting for it.
+   * session list here has and none elsewhere hides. A source that keeps no session list adds, while the Conversations
+   * view is on, its conversations there that need the user, and any of its conversations a window reports waiting.
    * [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog, questions, listKey, elsewhere, project }], `listKey` being
    * the session list's key of a row it has, `elsewhere` true for a conversation of another project and `project` that
    * project's name, '' when it is not known.
@@ -267,9 +267,9 @@ function create(host, opts = {}) {
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
     const why = (it) => { const b = waitReason.brief(it.waitingFor); return b ? ` (${b})` : ''; };
-    /* The hover names each conversation once, as the count does, and last the project of one in another project. One
-       that waits on its plan's questions is listed with them; one that waits for something else is listed with the
-       waiting ones, its questions after what it waits for. */
+    /* The hover names each conversation once, as the count does, and ends the line of a conversation from another
+       project with that project's name. One that waits on its plan's questions is listed with them; one that waits for
+       something else is listed with the waiting ones, its questions after what it waits for. */
     const asked = (it) => (it.questions ? ` · ${t.questions(it.questions)}` : '');
     const where = (it) => (it.elsewhere ? ` · ${t.inProject(it.project)}` : '');
     const plain = all.filter((it) => !it.dialog && it.questions > 0);
@@ -289,8 +289,8 @@ function create(host, opts = {}) {
   const shared = (name) => path.join(opts.home || sharedHome(), name);
   const notifySettings = () => ({ enabled: cfg().get('notifications.enabled', true) !== false,
     finished: cfg().get('notifications.finished', true) !== false, waiting: cfg().get('notifications.waiting', true) !== false });
-  /* A change in which conversations wait, or for what, is taken into the session list at once, and the count follows
-     it from there. */
+  /* A change in which conversations wait, or for what, goes into the session list at once, and the count is taken from
+     the list, so that a row's dot and the count change together. */
   let waitsSaid = '[]';
   const paintAttention = () => {
     const said = JSON.stringify(needs.waiting().map((it) => [it.key, it.waitingFor]).sort());
@@ -346,29 +346,22 @@ function create(host, opts = {}) {
     const source = registry.get(sourceId);
     return !!source && sources.call(source, 'canDeliver', [sessionId], false) === true;
   };
-  /* Whether this window is the one to open that conversation for an answer: it shows it, or its session list has it and
-     no other VS Code window shows it. */
   const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
-  /*
-   * Opens a conversation in this window for an answer, as a click on its row in the session list would, and waits until
-   * its source can take a message: { ready, reason }. canDeliver is what says so; a source answers it true only once a
-   * message handed over now reaches the conversation.
-   */
   const readyHere = async (sourceId, sessionId, row) => {
-    if (closing || !trusted() || !registry.get(sourceId)) return { ready: false, reason: 'the window that was to open it can no longer do so' };
+    if (closing || !trusted() || !registry.get(sourceId)) return { ready: false, reason: 'the window that was going to open it no longer can' };
     if (!canTake(sourceId, sessionId)) {
       if (showsHere(sourceId, sessionId)) await revealHere(sourceId, sessionId, row);
       else if (listed && listed.opensHere(sourceId, sessionId)) {
         const r = await listed.openFor(sourceId, sessionId);
         if (r.outcome !== 'done' && r.outcome !== 'here') return { ready: false, reason: `it could not be opened: ${r.reason || r.outcome}` };
-      } else return { ready: false, reason: 'the window that was to open it can no longer do so' };
+      } else return { ready: false, reason: 'the window that was going to open it no longer can' };
     }
     const end = Date.now() + answerReadyMs;
     while (!canTake(sourceId, sessionId)) {
       if (closing) return { ready: false, reason: 'the window opening it closed before it could take messages' };
       if (Date.now() >= end) {
-        return { ready: false, reason: `it was opened, but could not take messages within ${Math.round(answerReadyMs / 1000)} seconds; send it again once it has loaded` };
+        return { ready: false, reason: `it opened but could not take messages within ${Math.round(answerReadyMs / 1000)} seconds; send the answer again once it has loaded` };
       }
       await new Promise((r) => after(r, answerReadyEvery));
     }
@@ -405,8 +398,6 @@ function create(host, opts = {}) {
       return await opener.open(Object.assign({}, target, row), { elsewhere: true });
     } catch (e) { say('open: ' + ((e && e.message) || e)); return 'nowhere'; }
   };
-  /* What another window reports a conversation waiting for, for its row in the session list; this window's own sources
-     give the row its state. */
   const waitOf = (sourceId, sessionId) => {
     const it = needs.waitingElsewhere().find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
     return it ? { waitingFor: it.waitingFor || null } : null;
@@ -414,7 +405,7 @@ function create(host, opts = {}) {
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waitOf, openElsewhere }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
-  /* After each build the list's count goes into this window's attention file, for the status bars of the other windows. */
+  /* After each build, what the list counts and hides goes into this window's attention file (setNeeds). */
   keep(listed.onDidChange(() => {
     needs.setNeeds({ project: listed.project().label, rows: listed.needing(), quiet: listed.quiet() });
     paintConversations();
@@ -455,11 +446,11 @@ function create(host, opts = {}) {
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
   };
-  /* After each list pass: what every source lists, through listAllConversations() where a source has it and something
-     here uses it (the notifications, or a dependent extension listening for every conversation), else this window's own
-     lists. Once gathered it goes into this window's attention file whether or not the notifications are on here: the
-     status bars of the other windows count what it reports, and showing a notification is decided separately
-     (src/attention.js). */
+  /* After each list pass: what every source lists. A source's listAllConversations() is asked only while the
+     notifications or a dependent extension listening for every conversation want the whole machine; otherwise this
+     window's own lists serve. Either way the result goes into this window's attention file, notifications on or off:
+     the status bars of the other windows count what it reports, and whether to show a notification is decided in
+     src/attention.js. */
   const publishAttention = async (pairs) => {
     const wide = notifySettings().enabled || everyone.wanted(), linking = everyone.wanted();
     const gathered = await Promise.all(pairs.map(async ({ entry, list }) => {
@@ -573,8 +564,8 @@ function create(host, opts = {}) {
       if (!conversationsOn()) {
         conversationsTree.set(NO_CONVERSATIONS, '', conversationsLang());
         paintConversations();
-        /* The notifications and the session list still read plans, so this counts as a pass and lets go of those not
-           read in it or the one before. */
+        /* With the view off, the notifications and the session list read plans, so this is a pass too: plans read in
+           neither it nor the one before are let go. */
         pass++;
         const asked = registry.list();
         const got = await Promise.all(asked.map((entry) => listFor(entry, cachedOnly)));
@@ -688,7 +679,7 @@ function create(host, opts = {}) {
     if (workplan.refresh() || moved) paintBadge();
     recheckSummaries();
     refreshConversations(false);
-    /* A question added to or answered in a plan changes the list's dots, and the count with them. */
+    /* A question added to or answered in a plan can change the list's dots. */
     if (listed) listed.schedule(0);
   };
 
@@ -767,8 +758,6 @@ function create(host, opts = {}) {
       sendAnswer(q, text);
     },
   });
-  /* Hands an answer to the window that can type it into the conversation. With `ticket`, the answer view has already
-     marked it as on its way. */
   const sendAnswer = (q, text, ticket) => {
     try {
       const c = courierNow();
@@ -784,20 +773,14 @@ function create(host, opts = {}) {
       answerView.setState(q.key, { kind: 'error' }, ticket);
     }
   };
-  /* Why no window opened a conversation for an answer, when none took the request. */
   const nobodyOpens = (q) => {
     const labels = listed ? listed.listedElsewhere(q.sourceId, q.sessionId) : [];
     if (labels.length) {
       return `the VS Code window of ${labels.map((l) => `"${l}"`).join(', ')} lists it but did not answer; it may run an older Agent Plus, `
-        + 'so reload that window and send it again';
+        + 'so reload that window and send the answer again';
     }
-    return 'no VS Code window on this machine has its project open; open the folder it was started in, then send it again';
+    return 'no VS Code window on this machine has its project open; open the folder it was started in, then send the answer again';
   };
-  /*
-   * An answer to a conversation that is not running. It is opened first: here when this window shows it or its session
-   * list has it, else by the window that does. The answer then goes as any other, once the conversation can take it;
-   * when it cannot, the draft stays and the view says why.
-   */
   const answerStopped = async (q, text) => {
     const ticket = answerView.begin(q.key, 'opening');
     const row = { title: String((q.open && q.open.title) || q.conversation || ''), cwd: String((q.open && q.open.cwd) || '') };
@@ -809,11 +792,10 @@ function create(host, opts = {}) {
         r = got.taken ? got : { ready: false, reason: nobodyOpens(q) };
       }
     } catch (e) { r = { ready: false, reason: String((e && e.message) || e).slice(0, 200) }; }
-    /* The reader has moved on to what the row asks now, or the window is closing: this answer is not theirs to send. */
     if (closing || !answerView.holds(q.key, ticket)) return;
     if (r.ready) {
       const now = questionNow(conversationsTree.data, q.key);
-      if (!now || (now.question || '') !== (q.question || '')) r = { ready: false, reason: 'its row stopped asking this while the conversation was opening' };
+      if (!now || (now.question || '') !== (q.question || '')) r = { ready: false, reason: 'its row stopped asking that question while the conversation was opening' };
     }
     say(`answer to ${q.sourceId}/${q.sessionId} row ${q.row}: ${r.ready ? 'opened, sending' : 'not sent (' + r.reason + ')'}`);
     if (r.ready) { sendAnswer(q, text, ticket); return; }

@@ -189,7 +189,7 @@ class AnswerView {
     if (before ? now !== before.text : now.trim() !== '') return { outcome: 'kept', reason: 'the user has written their own answer to it' };
     this.drafts.set(key, text);
     this.suggested.set(key, { text, question: q.question || '', from: String(from || '') });
-    /* The status line told how the last answer went; beside a new draft it would read as this draft's outcome. */
+    /* The status line reports the last answer; left in place, it would seem to report this draft. */
     this.states.delete(key);
     if (!this.asked.has(key)) this.asked.set(key, q.question || '');
     this.trim();
@@ -265,7 +265,8 @@ class AnswerView {
     return ticket;
   }
 
-  /** Whether `ticket` is still the sending of question `key`: false once the row has gone on to ask something else. */
+  /** Whether `ticket` still belongs to the answer being sent for question `key`: false once the row asks something
+      else. */
   holds(key, ticket) {
     return this.tickets.get(key) === ticket;
   }
@@ -319,7 +320,6 @@ class AnswerView {
       suggested: hint ? hint.text : '',
       suggestedBy: hint ? t.answerSuggested(hint.from) : '',
       running: !!q.running && !this.restricted,
-      /* A row still asking takes an answer whether or not its conversation runs: one not running is opened first. */
       can: !q.gone && !this.restricted,
       busy: this.sending(q.key),
       notRunning: this.restricted ? t.answerRestricted : q.gone ? t.answerGone : t.answerNotRunning,
@@ -474,7 +474,6 @@ class AnswerView {
     suggestedBy = m.suggestedBy || '';
     $('text').disabled = !can;
     $('text').placeholder = can ? placeholder : '';
-    /* A conversation not running says that Send opens it first, until an answer to it has an outcome to show. */
     $('status').textContent = !can ? m.notRunning : m.status || (m.running ? '' : m.notRunning);
     $('status').className = m.failed ? 'failed' : '';
     ready();

@@ -42,8 +42,8 @@
  * stopped with an unread reply. Such a window never reports a turn running, so its unread reply is announced on
  * turning up, after the stable period, as that version announced it.
  *
- * Each window also writes what its session list counts as needing the user (`needs`), the keys of the conversations
- * that list would count but hides (`quiet`), and the name of its project, so that the status bar of every window counts
+ * Each window also writes the conversations its session list counts as needing the user (`needs`), the keys of those
+ * it would count but hides (`quiet`), and its project's name (`project`), so that the status bar of every window counts
  * the conversations of every project open on this machine by that project's own rules. A window of an older version
  * writes none of them, and only its waits reach the other windows.
  */
@@ -60,8 +60,9 @@ const FORMAT = 1;
 /* A window writes its file at least this often, and a file older than STALE_MS is a window that has gone. */
 const BEAT_MS = 20000;
 const STALE_MS = 60000;
-/* A file this old is from a window that will never remove it, one that was killed or crashed: every window reads every
-   file each second, so readAll() removes such a file when asked to. */
+/* A live window rewrites its file at least every BEAT_MS, so a file this old is from a window that was killed or
+   crashed and will never remove it. Every window reads every file each second, so readAll() removes such files when
+   asked to. */
 const DROP_MS = 10 * 60000;
 const BATCH_MS = 2000;
 /* A window that reads a machine-wide list can hear of a permission prompt before the window whose panel shows it, and
@@ -130,8 +131,8 @@ function itemsOf(lists, shown = () => false) {
   return out.sort((a, b) => need(a) - need(b)).slice(0, MAX_ITEMS);
 }
 
-/* What a window's file says its session list counts as needing the user, `rows` in the shape src/session-list.js
-   needing() gives them less `listKey`, and the keys of the rows it hides (`quiet`); each row carries `project`. */
+/* Reads `needs`, `quiet` and `project` from a window's file: `rows` shaped as src/session-list.js needing() gives them,
+   less `listKey`, each tagged with the window's `project`, and `quiet` as keys. */
 function needsOf(d) {
   const project = clip(d.project, MAX_PROJECT);
   const rows = [];
@@ -149,8 +150,8 @@ function needsOf(d) {
 /*
  * Every live window's items, by key, each with `from` (the windows that reported it), `kind` and `waitingFor`. `live` is
  * the set of windows whose file is fresh; `front` maps each of them to the keys it shows in front while it has the focus;
- * `settled` maps each of them to the conversations it told the user about, key -> time; `needed` maps each of them to
- * what its session list counts (needsOf above).
+ * `settled` maps each of them to the conversations it told the user about, key -> time; and `needed` holds what each
+ * one's session list counts and hides (needsOf above).
  */
 function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), needed = new Map();
@@ -159,8 +160,8 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   /* On Windows a read can fail while that window renames its new copy into place; that read uses the kept copy
      instead, so the window's conversations stay in the union. */
   if (kept) for (const n of [...kept.keys()]) if (!names.includes(n)) kept.delete(n);
-  /* With `dropAfter`, a file last written that long ago is removed; one that cannot be read is judged by its
-     modification time. */
+  /* With `dropAfter`, remove each file last written that long ago, going by the modification time of one that cannot be
+     read, and keeping one whose modification time cannot be read either. */
   const mtime = (n) => { try { return fs.statSync(path.join(dir, n)).mtimeMs; } catch (_) { return now; } };
   const dropped = (n, at) => {
     if (!dropAfter || !(now - at >= dropAfter)) return false;
@@ -303,8 +304,8 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     write();
   }
 
-  /* What this window's session list counts as needing the user: `rows` as its needing() gives them, `quiet` the
-     [sourceId, sessionId] of those it would count but hides, `project` the name of its project. */
+  /* `rows` as the session list's needing() gives them, `quiet` the [sourceId, sessionId] of the rows it would count but
+     hides, `project` the label the list gives the window's project. */
   function setNeeds({ project = '', rows = [], quiet = [] } = {}) {
     if (closed) return;
     ownNeeds = { project: clip(project, MAX_PROJECT),
@@ -460,15 +461,13 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     if (written) { try { fs.unlinkSync(own); } catch (_) { /* gone */ } }
   }
 
-  /* The conversations some window reports waiting for the user, the one in front of them included, as of the last
+  /* The conversations some window reports waiting for the user, the one in front of the user included, as of the last
      refresh. The notification settings do not change it: they turn off notifications, not the count. */
   const waiting = () => (union ? [...union.values()].filter((it) => it.kind === 'waiting' && !held(it.key)) : []);
-  /* The same, each reported by at least one other window. This window's own report comes from the lists its sources gave
-     before its last refresh, which can still hold a wait the user answered just before closing the conversation's tab. */
+  /* The same, each reported by at least one other window. This window's own report comes from its sources' lists as of
+     its last refresh, and can still hold a wait answered just before its tab closed. */
   const waitingElsewhere = () => waiting().filter((it) => [...it.from].some((n) => n !== ownName));
 
-  /* What the session lists of the other live windows count as needing the user, each conversation once, with the
-     project of the window that lists it; and the keys of the conversations those lists hide. As of the last refresh. */
   const elsewhere = () => away;
 
   return { publish, setNeeds, refresh, dispose, waiting, waitingElsewhere, elsewhere,

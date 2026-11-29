@@ -91,7 +91,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     'a conversation\'s dot comes from what the agent is doing and a question put after the user last wrote, as in the session list: '
       + 'a dialog waiting is red like a question');
     const q = tree.getTreeItem(tree.getChildren(top[4])[0]);
-    eq([q.iconPath.id, q.iconPath.color.id], ['question', 'charts.yellow'], 'a question row keeps its question mark, in the amber of the plan\'s questions');
+    eq([q.iconPath.id, q.iconPath.color.id], ['question', 'charts.yellow'], 'a question row keeps its question mark, drawn in amber');
     tree.set(data, '', 'zh-cn');
     const zh = tree.getTreeItem(tree.getChildren().filter((e) => e.kind === 'conversation')[1]);
     eq(deco.provideFileDecoration(zh.resourceUri).tooltip === d.tooltip, false, 'the badge\'s tooltip follows the view\'s language');

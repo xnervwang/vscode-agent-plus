@@ -46,7 +46,8 @@ function projectOf(folders, workspaceFile) {
 }
 
 const empty = () => ({ format: FORMAT, label: '', groups: {}, s: {}, imported: {}, sweepAt: 0 });
-/* Store files this process has written; see read() in createStore(). */
+/* How many times the stores of this process have written their files: when it changes, every store looks at its file
+   again (read() in createStore()). */
 let writes = 0;
 
 function readFile(file) {
@@ -119,10 +120,10 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
   const listeners = new Set();
   /*
    * A build of the session list reads the record of every row in one synchronous run, so the file is looked at once per
-   * run: `looked` is cleared on the next microtask, and a write by any store of this process makes every store look
-   * again. Only another process's write waits for the next run. The pending changes are applied to a copy once per
-   * change to `pending` or to the file, not once per read: a copy of a project's record is tens of kilobytes, and while
-   * writing is not allowed every read would otherwise make one.
+   * run: `looked` is cleared on the next microtask, and after a write from this process every one of its stores looks
+   * again. The pending changes are applied to one copy per change to `pending` or to the file rather than per read,
+   * since a copy of a project's record is tens of kilobytes and, while writing is not allowed, every read would make
+   * one.
    */
   let looked = false, lookedAt = -1, edits = 0, view = null, viewOf = null, viewEdits = -1;
 

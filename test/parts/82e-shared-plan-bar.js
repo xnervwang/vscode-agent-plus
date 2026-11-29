@@ -112,7 +112,7 @@ module.exports = async ({ eq, root, wait }) => {
   }
   eq(Object.keys(bar.COLOR).map((k) => k + ' ' + bar.COLOR[k].replace(/^var\(--vscode-([\w-]+).*$/, '$1')), [
     'done charts-green', 'doing charts-blue', 'waiting descriptionForeground', 'discussing charts-yellow', 'todo charts-purple', 'parked disabledForeground'],
-  'the colours are the theme colours of the work plan view\'s state icons: amber for discussing, a neutral grey for waiting and a fainter one for parked');
+  'the states use the theme colours of the work plan view\'s state icons: amber for discussing, a neutral grey for waiting and a fainter one for parked');
   {
     const { vscode } = fake.create({});
     const undo = fake.install(vscode);
@@ -126,7 +126,7 @@ module.exports = async ({ eq, root, wait }) => {
     const view = fs.readFileSync(path.join(root, 'src', 'workplan-view.js'), 'utf8');
     const asked = (/ThemeIcon\('question', new vscode\.ThemeColor\('([\w.]+)'\)\)/.exec(view) || [])[1] || '';
     eq([bar.ASK.replace(/^var\(--vscode-([\w-]+).*$/, '$1'), asked.replace('.', '-')], [bar.COLOR.discussing.replace(/^var\(--vscode-([\w-]+).*$/, '$1'), 'charts-yellow'],
-      '"to decide" is filled with the colour the work plan view uses for its question mark, the amber of discussing');
+      '"to decide" has the colour of the work plan view\'s question mark, which discussing uses too');
     eq(new Set(Object.values(bar.COLOR)).size, Object.keys(bar.COLOR).length, 'no two states of the bar share a colour');
   }
   {
@@ -136,7 +136,7 @@ module.exports = async ({ eq, root, wait }) => {
       /\.apb-q\{' \+ pill \+ '[^}]*color:' \+ ASK_TEXT \+ ';background:' \+ ASK \+ '\}/.test(css), /'body\.vscode-high-contrast-light \.apb-q\{color:#fff\}'/.test(css),
       /body\.vscode-high-contrast \.apb-q/.test(css)],
     [true, true, true, true, true, false],
-    'one line of one height; bubbles tinted more in light themes; "to decide" a solid fill with dark text, white text only in the light high contrast theme, where its amber is a deep brown');
+    'one line of one height; bubbles tinted more in light themes; "to decide" a solid fill with dark text, white text only in the light high contrast theme');
   }
 
   const doc = stand();
@@ -157,7 +157,7 @@ module.exports = async ({ eq, root, wait }) => {
   'with a summary it shows Plan, a bubble for each state with rows, tinted with its colour, "to decide", the arrow and a spoken label');
   eq([bubbles()[1].getAttribute('data-state'), bubbles()[1].style.background, Object.keys(bar.QUIET)],
     ['waiting', 'color-mix(in srgb, ' + bar.COLOR.waiting + ' var(--apb-quiet), transparent)', ['waiting']],
-    'the waiting bubble alone is tinted at half the strength, so its grey stays quiet');
+    'the waiting bubble alone is tinted at half the strength');
   b.fit(narrow);
   eq([b.el.getAttribute('data-compact'), !!b.el.find('apb-name'), bubbles().length, b.el.find('apb-q').textContent, !!b.el.find('apb-chev')],
     ['1', false, 4, '3', false], 'narrowed below the threshold it drops Plan and the arrow, keeps the bubbles, and "to decide" shows just the number');

@@ -756,7 +756,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   });
 
   await step('answer-not-received', async () => {
-    /* It sends the draft answer-drafted leaves in the box. */
+    /* It sends the draft that the answer-drafted step leaves in the box. */
     needs('answer-drafted');
     await src('return src.configure({ canDeliver: false, outcome: { outcome: "submitted" } });');
     await clearToasts();
@@ -784,7 +784,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const hintOf = (f) => f.evaluate(() => document.getElementById('suggested').textContent);
   await step('answer-suggested', async () => {
     needs('answer-sent');
-    /* The user's own draft, as the steps before leave it, typed again so that this step also runs on its own. */
+    /* Types again the user's draft that the steps before leave in the box, so that this step also runs alone. */
     await answer.locator('#text').fill('From the hotfix branch.');
     await sleep(300);
     const kept = await suggest(SUGGESTION);
@@ -799,10 +799,11 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!r && r.outcome === 'drafted' && !!shown && shown.send
       && hint === 'Suggested by supervisor "Release supervisor".',
     'in an empty box it becomes the draft, with a line above the box naming the supervisor, and Send is enabled', { r, shown, hint });
-    check(!!last && !!shown && shown.status === '', 'and the status line, which said how the last answer went, is empty: the suggestion has not been sent', { last, now: shown && shown.status });
-    /* The step before ends with notes.txt in front, which leaves a short window's panel too low for the question and Send. */
+    check(!!last && !!shown && shown.status === '', 'and the status line is empty, since the suggestion has not been sent', { last, now: shown && shown.status });
+    /* The step before ends with notes.txt in front, which leaves a short window's panel too low for the question and
+       Send. */
     await showConversations();
-    await look('answer-suggested', { expect: 'The Answer view with the release branch question; above the box, in grey italics, Suggested by supervisor "Release supervisor".; the box holds From main, after the two fixes are merged.; Send is enabled, and nothing beside it says an answer was sent or not sent.' },
+    await look('answer-suggested', { expect: 'The Answer view with the release branch question; above the box, in grey italics, Suggested by supervisor "Release supervisor".; the box holds From main, after the two fixes are merged.; Send is enabled, with no status text beside it.' },
       pane('agentPlus.answer'));
     await answer.locator('#text').fill(`${SUGGESTION} Tag it 2.4.`);
     const gone = await hintOf(answer);
@@ -817,7 +818,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   });
 
   /* A question whose conversation is not running: Send opens the conversation first, here through its row in the session
-     list, as this window is its project's, and the answer goes once the conversation can take it. */
+     list, as this window has its project open, and the answer goes once the conversation can take it. */
   const Q3 = 'Keep the old importer for one more release?';
   await step('answer-not-running', async () => {
     needs('question-rows');
@@ -941,7 +942,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
 
   await step('status-entry', async () => {
     needs('question-rows');
-    /* The step before may have just changed the conversations listed, and the count follows once the list is built again. */
+    /* The step before may have changed the listed conversations; the count catches up once the list is rebuilt. */
     const st = await until(async () => { const e = await entry('conversations'); return e && /1 conversation needs you/.test(e.text) && e; }, 10000, 300)
       || await entry('conversations');
     check(!!st && /1 conversation needs you/.test(st.text), 'the status bar entry says 1 conversation needs you', st);
@@ -1169,7 +1170,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     for (const f of page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar] .apb-b'))) return f; } catch (_) { /* not that frame */ } }
     return null;
   }, 20000, 300);
-  /* Each bubble's icon and fill, "to decide"'s fill and words, and the icons of the rows the hover lists, as computed. */
+  /* The computed colours of each bubble's icon and fill, of "to decide"'s fill and words, and of the row icons in the
+     hover list. */
   const barColours = (f) => f.evaluate(() => {
     const bar = document.querySelector('[data-agent-plus-plan-bar]'), cs = (e) => (e ? getComputedStyle(e) : null);
     const bubbles = {};
@@ -1180,7 +1182,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     return { bubbles, ask: q ? { fill: cs(q).backgroundColor, text: cs(q).color } : null, listed,
       under: [cs(bar).backgroundColor, cs(document.body).backgroundColor] };
   });
-  /* A colour as drawn over the first opaque one of `under`. */
+  /* The RGB a colour shows as over the first opaque colour in `under`. */
   const over = (c, under) => {
     const base = under.map(rgbaOfCss).find((x) => x && x[3] > 0.99) || [0, 0, 0, 1];
     const x = rgbaOfCss(c);
@@ -1199,8 +1201,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
 
   await step('plan-bar-colours', async () => {
     writeBarPlan();
-    /* The plan steps after this one work on the conversations listed before it, so this step's conversation goes beside
-       them and the list is put back at its end. */
+    /* The plan steps that follow use the conversations listed before this step, so its conversation is added beside
+       them and the list is put back at the end. */
     const listed = await src('return src.conversations();');
     await conversations([...listed.filter((c) => c.sessionId !== 'bar'), conv('bar', 'Plan bar colours', 'working', 'working')]);
     try {
@@ -1209,7 +1211,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       const drew = await until(() => src('return src.showPlanBar(arg);', 'bar'), 15000, 500);
       check(!!drew, 'the stand-in conversation draws the plan bar of shared/page/plan-bar.js from Agent Plus\'s plan summary', drew);
       const BODY = { [THEMES.dark]: 'vscode-dark', [THEMES.light]: 'vscode-light', [THEMES.hcDark]: 'vscode-high-contrast', [THEMES.hcLight]: 'vscode-high-contrast-light' };
-      /* Checks the bar in theme `name` with its hover list open, and gives the box of the two for the picture. */
+      /* Checks the bar in theme `name` with its hover list open, and returns the box around the bar and its list, for
+         the picture. */
       const barIn = async (name) => {
         await theme(name);
         const f = await barFrame();
@@ -1230,17 +1233,17 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         check(pairs.every((p) => p[2] >= 60), `${name}: no two bubbles' icons are close in colour`, pairs);
         const fill = c.ask ? over(c.ask.fill, c.under) : null, words = c.ask ? over(c.ask.text, [c.ask.fill]) : null;
         check(!!fill && apart(fill, icon('discussing')) <= 2 && ratio(words, fill) >= 4.5,
-          `${name}: "to decide" is filled with the amber of discussing, and its words are easy to read on it`, { fill, discussing: icon('discussing'), words, contrast: fill && words ? ratio(words, fill) : null });
+          `${name}: "to decide" has the discussing bubble's amber as its fill, with words easy to read on it`, { fill, discussing: icon('discussing'), words, contrast: fill && words ? ratio(words, fill) : null });
         const waitRow = over(c.listed['Wait for the CI run'], c.under), parkRow = over(c.listed['Port to Windows'], c.under), askRow = over(c.listed['Pick the grey'], c.under);
         check(greyish(waitRow) && greyish(parkRow) && apart(waitRow, parkRow) >= 10,
           `${name}: in the bar's hover list the waiting row's clock and the parked row's pause are both grey, the parked one fainter`, { waitRow, parkRow, apart: apart(waitRow, parkRow) });
-        check(apart(askRow, icon('discussing')) <= 2, `${name}: and the row waiting for the user's answer has the amber of discussing`, { askRow, discussing: icon('discussing') });
+        check(apart(askRow, icon('discussing')) <= 2, `${name}: and the hover list's row waiting for the user's answer has that same amber`, { askRow, discussing: icon('discussing') });
         const bar = await f.locator('[data-agent-plus-plan-bar]').boundingBox().catch(() => null);
         const list = await f.locator('[data-agent-plus-plan-bar-list]').boundingBox().catch(() => null);
         return bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
           height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
       };
-      const barLook = (name) => ({ pointer: true, expect: `The plan bar in the ${name} theme, one line: a list icon (and the word Plan where the bar is wide enough), then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), a grey clock (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar), its words easy to read. The four bubbles are easy to tell apart by colour, the grey clock reads as quiet next to the others, and only the discussing bubble and to decide share the amber. Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is grey, the pause of Port to Windows a fainter grey, and Pick the grey has an amber question mark. The grey clock bubble on the bar is the palest of the four.` });
+      const barLook = (name) => ({ pointer: true, expect: `The plan bar in the ${name} theme, one line: a list icon (and the word Plan where the bar is wide enough), then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), a grey clock (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar), its words easy to read. The four bubbles are easy to tell apart by colour, the grey clock reads as quiet next to the others, and only the discussing bubble and to decide share the amber. Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is grey, the pause of Port to Windows a fainter grey, and Pick the grey has an amber question mark.` });
       await look('plan-bar-dark', barLook(THEMES.dark), await barIn(THEMES.dark));
       await unhover();
       await look('plan-bar-light', barLook(THEMES.light), await barIn(THEMES.light));
@@ -1264,7 +1267,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         check(!!rows && !wrong.length && of('Pick the grey').icon === 'codicon-question',
           `${name}: in the Work plan view, doing is blue, waiting on someone else grey, discussing and the question for the user amber, to do purple and parked a fainter grey`, wrong.length ? wrong : rows);
       };
-      const statesLook = (name) => ({ expect: `The Agent Plus side bar's Work plan of Plan bar colours in the ${name} theme: Draw the bubbles with a blue triangle, Wait for the CI run with a grey clock, Talk over the palette with an amber speech bubble, Write the docs with a purple ring, Port to Windows with a fainter grey pause, Pick the grey with an amber question mark, and List the states done. Waiting and parked can be told apart, and nothing but the question and the discussing row is amber.` });
+      const statesLook = (name) => ({ expect: `The Work plan of the conversation Plan bar colours, in the Agent Plus side bar in the ${name} theme: Draw the bubbles with a blue triangle, Wait for the CI run with a grey clock, Talk over the palette with an amber speech bubble, Write the docs with a purple ring, Port to Windows with a fainter grey pause, Pick the grey with an amber question mark, and List the states done. Waiting and parked can be told apart, and nothing but the question and the discussing row is amber.` });
       await statesIn(THEMES.dark);
       await look('plan-states-dark', statesLook(THEMES.dark), page.locator('#workbench\\.parts\\.sidebar'));
       await statesIn(THEMES.light);
@@ -1827,7 +1830,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     if (!rows) return;
     const dot = (t) => (slFind(rows, t) || {}).dot;
     check(sameList([SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map(dot), ['green', 'greenRing', 'red', 'red', 'redRing', 'none']),
-      'each of the dots: a turn running, background work only, a dialog waiting in red like a question asked and stopped, a question asked while still working, and none', [SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map((t) => [t, dot(t)]));
+      'the dots: green for a turn running, a green ring for background work only, red for a dialog waiting and for a question asked once stopped, a red ring for a question asked while still working, and none', [SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map((t) => [t, dot(t)]));
     const run = slFind(rows, SLT.run), other = slFind(rows, SLT.other), term = slFind(rows, SLT.ocTerm);
     check(run.stripe === 'here' && !run.dim && other.stripe === 'elsewhere' && other.dim && term.stripe === 'elsewhere' && term.dim && dot(SLT.ocTerm) === 'green',
       'the conversation in this window\'s tab has the solid stripe; one in another VS Code window and one in a terminal have the outlined stripe and are dimmed but keep their dot', [run, other, term]);
@@ -1845,9 +1848,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const chips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
     check(chips.needs === 3 && chips.running === 5 && chips.open === 1, 'the chips count both red dots for Needs you, the five running for Running, and the one open here for Open', chips);
     const four = await until(async () => { const c = await needCounts(); return sameCount(c) && c.chip === 3 && c; }, 15000, 300) || await needCounts();
-    check(sameCount(four) && four.chip === 3, 'the status bar\'s N conversations need you, the Conversations tab\'s badge and the session list\'s badge in the activity bar say 3, as Needs you does', four);
-    /* A window of another project, as its attention file tells the others: a conversation its session list counts, and a
-       wait that no session list has. Both add to the status bar and the Conversations tab's badge only. */
+    check(sameCount(four) && four.chip === 3, 'the status bar\'s N conversations need you, the Conversations tab\'s badge and the session list\'s badge in the activity bar say 3, the same as the Needs you chip', four);
+    /* The attention file of a window of another project: a conversation its session list counts, and a wait that no
+       session list has. Both add to the status bar and the Conversations tab's badge only. */
     const awayFile = path.join(profile.shared, 'attention', `${Date.now().toString(36)}-0f0f0f0f.json`);
     fs.mkdirSync(path.dirname(awayFile), { recursive: true });
     fs.writeFileSync(awayFile, JSON.stringify({ format: 1, at: Date.now(), front: [], settled: [], project: 'billing-service',
@@ -1863,8 +1866,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const awayTip = await hoverText(entryLoc('conversations'));
     check(awayTip.startsWith('5 conversations need you:') && awayTip.includes('Which rounding rule for refunds · 1 question · in billing-service')
       && awayTip.includes('Approve the schema migration (approve Bash) · in scripts') && awayTip.split('\n').filter((l) => / · in /.test(l)).length === 2,
-    'the hover ends the line of each conversation of another project with that project\'s name, and names no project for those of this one', awayTip);
-    await look('attention-other-project', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 5 conversations need you, reading 5 conversations need you:, then the two headings. Which rounding rule for refunds · 1 question · in billing-service is under Waiting for your answer to a question in their plan:, and Approve the schema migration (approve Bash) · in scripts under Waiting for you to approve something or answer:. The other lines name no project.' },
+    'the hover ends each line for another project\'s conversation with that project\'s name, and adds no project to this project\'s lines', awayTip);
+    await look('attention-other-project', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 5 conversations need you. Its first line is 5 conversations need you:, and the two headings follow. Which rounding rule for refunds · 1 question · in billing-service is under Waiting for your answer to a question in their plan:, and Approve the schema migration (approve Bash) · in scripts under Waiting for you to approve something or answer:. The other lines name no project.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
     fs.unlinkSync(awayFile);
@@ -1968,7 +1971,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const judge = (which, d, { tint = true } = {}) => {
       const here = rgbaOf(d.css.here), away = rgbaOf(d.css.away), dot = rgbaOf(d.css.dot), body = rgbaOf(d.css.body);
       check(!!here && !!dot && !!body && sameList(rgbOf(here), BLUE[which]) && contrast(here, body) >= 3 && Math.hypot(...rgbOf(here).map((v, i) => v - rgbOf(dot)[i])) > 150,
-        `${which}: the stripe of the conversation open in this window is a solid blue, far from the red of a dot that waits for the user, and stands out from the list`,
+        `${which}: the stripe of the conversation open in this window is a solid blue, far from the red of a waiting conversation's dot, and stands out from the list`,
         { stripe: d.css.here, dot: d.css.dot, body: d.css.body, contrast: here && body ? contrast(here, body) : null });
       check(!!away && sameList(rgbOf(away), BLUE[which]) && (rgbaOf(d.css.awayFill) || [0, 0, 0, 0])[3] === 0 && parseFloat(d.css.awayWidth) >= 1,
         `${which}: a row open somewhere else has a hollow stripe outlined in the same blue as the one open in this window`, d.css);
@@ -2267,7 +2270,6 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }, SLT.weeks);
     check(!!procs && procs.text === '· 2 processes' && procs.whole && procs.right <= procs.marksRight + 1,
       'a pinned row whose title is cut short keeps its · 2 processes whole before the pin; its badge gives way instead', procs);
-    /* The title gives way before a badge: a badge is cut only once its row's title is down to its narrowest. */
     const early = await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].map((r) => {
       const t = r.querySelector('.sl-title');
       const cut = [...r.querySelectorAll('.sl-badge')].filter((b) => b.scrollWidth > b.clientWidth + 1);
@@ -2964,7 +2966,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await w.hostUp(before);
     await src('return src.addOther(arg);', []);
     await showSessions('agentPlus.sessions');
-    /* Each agent comes back when its extension starts, and until Codex has, the bar names the first agent that has. */
+    /* Each agent comes back when its extension starts; until Codex is back, the bar names the first agent that is. */
     const newTitle = () => sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'); return b ? b.title : null; });
     const title = await until(async () => { const t = await newTitle(); return /start in Codex\b/.test(t || '') && t; }, 15000, 300);
     check(!!title, 'after a reload the New bar still starts with Codex, the agent picked last', title || await newTitle());

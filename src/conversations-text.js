@@ -32,7 +32,8 @@ const TEXT = {
     statusMore: (n) => `and ${n} more`,
     statusAsking: 'Waiting for your answer to a question in their plan:',
     statusWaits: 'Waiting for you to approve something or answer:',
-    /* After a conversation of another project in the hover of the count and its list. */
+    /* Ends the line of a conversation from another project, in the count's hover and in the list a click on the count
+       opens. */
     inProject: (name) => (name ? `in ${name}` : 'in another project'),
     aboutRow: (row, title) => `About row ${row} (${title}): `,
     prefillCopied: (why) => `Agent Plus could not put it in the conversation's message box: ${why}. It is on the clipboard instead.`,
@@ -54,7 +55,7 @@ const TEXT = {
     answerRestricted: 'Restricted Mode: this window does not send answers. Trust the workspace to send one.',
     answerState: (kind, time, reason) => ({
       waiting: 'Sending...',
-      opening: 'Opening the conversation. The answer goes once it can take messages...',
+      opening: 'Opening the conversation. The answer goes once the conversation can take messages...',
       submitted: `Sent at ${time}.`,
       drafted: `Put in the conversation's input box at ${time}, not sent. Press Enter there to send it.`,
       notReceived: reason === 'nobody'

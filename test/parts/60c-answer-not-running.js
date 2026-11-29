@@ -54,7 +54,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         asked.push([s, id, row]);
         if (id === 'hung') return new Promise(() => {});
         await new Promise((r) => setTimeout(r, 50));
-        return id === 'ready' ? { ready: true, reason: '' } : { ready: false, reason: 'it was opened, but could not take messages in time' };
+        return id === 'ready' ? { ready: true, reason: '' } : { ready: false, reason: 'it opened but could not take messages in time' };
       } });
     const showing = make('c', { here: (s, id) => id === 'ready' });
     const pump = setInterval(() => { taker.take(); showing.take(); }, 10);
@@ -62,13 +62,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const ready = await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'ready', title: 'T', cwd: '/w' });
       eq([ready, asked], [{ taken: true, ready: true, reason: '' }, [['codex', 'ready', { title: 'T', cwd: '/w' }]]],
         'the window that can open the conversation takes the request, opens it, and says once it can take a message; a window that only shows conversations to bring to the front leaves it');
-      eq(await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'slow' }), { taken: true, ready: false, reason: 'it was opened, but could not take messages in time' },
+      eq(await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'slow' }), { taken: true, ready: false, reason: 'it opened but could not take messages in time' },
         'when it cannot take a message, the reason comes back to the asking window');
-      eq(await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'nobody' }), { taken: false }, 'a request no window takes in time is not taken');
+      eq(await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'nobody' }), { taken: false }, 'when no window takes the request in time, the asking window is told so');
       eq(fs.readdirSync(dir).filter((n) => n.endsWith('.json')), [], 'and it is withdrawn, so no window takes it afterwards');
       const hung = await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'hung' });
-      eq([hung.taken, hung.ready, /did not say within 5 seconds whether the conversation could take messages/.test(hung.reason)], [true, false, true],
-        'a window that took it and never says is waited for no longer than it has to open the conversation');
+      eq([hung.taken, hung.ready, /did not answer within 5 seconds/.test(hung.reason)], [true, false, true],
+        'the asking window stops waiting for a window that took the request and wrote nothing once that window\'s time to open the conversation is up');
       const opened = [];
       const front = make('d', { here: (s, id) => id === 'shown', reveal: async (s, id) => { opened.push(id); return true; }, front: () => {} });
       const plain = asker.open({ sourceId: 'codex', sessionId: 'shown' });
@@ -144,11 +144,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([posted.length > before, q.running, first.running, first.can, first.notRunning],
       [true, false, false, true, 'Not running. Send opens the conversation first, then sends the answer.'],
       'a question whose conversation is not running can be answered, and the view says that Send opens the conversation first');
-    eq(opening, { kind: 'opening', busy: true, status: 'Opening the conversation. The answer goes once it can take messages...' },
+    eq(opening, { kind: 'opening', busy: true, status: 'Opening the conversation. The answer goes once the conversation can take messages...' },
       'while it opens, the view says so and Send is not available, so a second click sends nothing');
     eq([calls.filter((c) => c[1].includes('here')), typed.filter((t) => t[0] === 'here').map((t) => t[1]), view.states.get(key).kind, view.drafts.get(key)],
       [[['open', ['here'], { where: 'tab' }]], [answers.message('1', 'Merge here?', text)], 'submitted', ''],
-      'its session list opens it here as a click on its row would, and once it can take a message the answer goes, with the text as it was in the box; the draft is cleared');
+      'its session list opens it here as a click on its row would, and once it can take a message the answer goes; the draft is cleared');
     eq(answers.message('1', 'Merge here?', text).endsWith('\n' + text), true, 'the message ends with the box\'s text, its lines kept');
   }
 
@@ -160,9 +160,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await done(key);
     const st = view.states.get(key);
     eq([st.kind, st.reason, view.drafts.get(key), typed.some((t) => t[0] === 'slow'), control.state.clipboard],
-      ['notReceived', 'it was opened, but could not take messages within 1 seconds; send it again once it has loaded', text, false, answers.message('1', 'Merge slow?', text)],
+      ['notReceived', 'it opened but could not take messages within 1 seconds; send the answer again once it has loaded', text, false, answers.message('1', 'Merge slow?', text)],
       'one that opens but cannot take a message in time is not sent; the view says so, the draft stays and the answer is on the clipboard');
-    eq(shown().status, 'Not sent: it was opened, but could not take messages within 1 seconds; send it again once it has loaded. Copied to the clipboard.',
+    eq(shown().status, 'Not sent: it opened but could not take messages within 1 seconds; send the answer again once it has loaded. Copied to the clipboard.',
       'in those words');
   }
 
@@ -174,7 +174,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await done(key);
     const st = view.states.get(key);
     eq([st.kind, st.reason, view.drafts.get(key), control.state.clipboard, calls.some((c) => c[1].includes('gone'))],
-      ['notReceived', 'no VS Code window on this machine has its project open; open the folder it was started in, then send it again', text,
+      ['notReceived', 'no VS Code window on this machine has its project open; open the folder it was started in, then send the answer again', text,
         answers.message('1', 'Merge gone?', text), false],
       'when no window has its project open, it is not sent and the view says why; the draft stays');
   }
@@ -187,7 +187,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fs.writeFileSync(file, JSON.stringify({ format: 1, at: Date.now(), project: 'other-key', label: 'billing-service', keys: [['codex', 'listed']] }));
     const { key } = await answer('listed', 'Ship it.');
     await done(key);
-    eq(view.states.get(key).reason, 'the VS Code window of "billing-service" lists it but did not answer; it may run an older Agent Plus, so reload that window and send it again',
+    eq(view.states.get(key).reason, 'the VS Code window of "billing-service" lists it but did not answer; it may run an older Agent Plus, so reload that window and send the answer again',
       'when another window\'s session list has it and that window did not take the request, the view names that project');
     fs.unlinkSync(file);
   }
@@ -209,7 +209,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await done(key);
       eq([view.states.get(key).kind, theirs, calls.some((c) => c[1].includes('there')), typed.some((x) => x[0] === 'there'), view.drafts.get(key)],
         ['submitted', [answers.message('1', 'Merge there?', text)], false, false, ''],
-        'another window that can open it takes the request, opens it, and takes the answer once it can; this window opens nothing');
+        'the window that took the request gets the answer once the conversation there can take it; this window opens nothing');
     } finally { clearInterval(t); courier.dispose(); other.dispose(); }
   }
 
