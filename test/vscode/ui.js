@@ -555,7 +555,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!gone, 'opening a conversation with a reply not read takes the envelope off its row', await convRow('Stopped with a reply not read'));
     const others = (await convRows() || []).filter((r) => r.badge).map((r) => r.title);
     check(sameList(others.sort(), ['Background work, reply not read', LONG, 'Running, with a reply not read yet'].sort()), 'and leaves the others\' envelopes', others);
-    await look('envelope-read', { expect: 'The same eight rows. Stopped with a reply not read now has no envelope and no dot, and reads idle; Running, with a reply not read yet, Background work, reply not read and the long-titled row still end with an envelope.' },
+    await look('envelope-read', { expect: 'The same eight rows. Stopped with a reply not read now has no envelope and no dot (its long title may leave no room for the idle after it); Running, with a reply not read yet, Background work, reply not read and the long-titled row still end with an envelope.' },
       pane('agentPlus.conversations'));
     await patch('done-new', { unseen: true, state: 'unread' });
     await openNotes();
@@ -571,7 +571,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     };
     const said = (name, glyph) => ({ expect: `The Conversations view in the ${name} theme. The four rows with a reply not read end with an envelope (Stopped with a reply not read has one again, as the script marked it unread after the step before), drawn ${name !== THEMES.dark
       ? 'as a plain envelope in a dark outline, easy to see on the light background, not a white or faint emoji'
-      : 'as the envelope with a downward arrow, in colour where the machine has a colour emoji font, and otherwise as an outline: the text is the character the window test checks'}; the dots are the theme's green and red, filled for running and waiting, hollow for only background work left, and the stopped rows have none.` });
+      : 'as the envelope with a downward arrow, in colour where the machine has a colour emoji font, and otherwise as an outline: the text is the character the window test checks'}; the dots are the theme's colours: green, filled for running a turn and hollow for only background work left, and a filled blue one on At a permission prompt; the stopped rows have none.` });
     await inTheme(THEMES.light, TEXT);
     await look('envelope-light', said(THEMES.light, TEXT), pane('agentPlus.conversations'));
     await inTheme(THEMES.hcLight, TEXT);
@@ -1058,6 +1058,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const f = await answerFrame({ title: 'Asked about the release branch' });
     const shown = f && await answerSays(f);
     check(!!shown && shown.question === Q1 && /^Row 1: Pick the release branch/.test(shown.row), 'agentPlus.answerQuestionOf shows that conversation\'s question in the Answer view', shown);
+    /* In a short window the box takes the focus and the page scrolls the question out of a panel that low. */
+    await showConversations();
     await look('plan-summary-answer', { expect: 'The Answer view shows Asked about the release branch with Row 1: Pick the release branch, the question Release from main or from the hotfix branch?, and a box to answer in.' },
       pane('agentPlus.answer'));
     await openNotes();
@@ -1399,7 +1401,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       }, 20000, 500);
       check(!!settings && settings.query === `@id:${CODEX_SWITCHES.join(',')}`,
         'and opens the Settings editor on the stand-in extension\'s five feature settings', settings || await page.evaluate(() => !!document.querySelector('.settings-editor')));
-      await look('token-mode-custom', { expect: 'The Settings editor in front, its search box holding @id: followed by five codexPlus setting ids, 5 Settings Found, and below it five settings of Codex Plus, each a ticked checkbox: Conversation Brief, Detached End Notices, Tell Codex Your Time Zone, Wake Ups and Work Plan.' });
+      await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by codexPlus setting ids (the end of the box may cut the last of them off), 5 Settings Found, and below it settings of Codex Plus, each a ticked checkbox, in the order Conversation Brief, Detached End Notices, Tell Codex Your Time Zone, Wake Ups and Work Plan; in a short window the last of them are below the picture.' });
       /* The Settings editor covers the whole window, and hovering the status bar does nothing until it closes. */
       await page.keyboard.press('Escape');
       await exec('workbench.action.closeActiveEditor');
@@ -1532,7 +1534,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     return { x: left, y: top - 8, width: right - left, height: bottom - top + 16 };
   };
   /* What both close views of the two entries should show, after the theme's own words. */
-  const BAR_LOOK = 'on top the robot of the Conversations session list (a speech-bubble head with two square eyes, a small ear on each side and an antenna ending in a ring), and right under it the Work plan of Agent Plus (a page with a folded corner, a tick and a list). The two icons look the same size and line weight: the robot\'s head is about as wide as the page and the whole robot about as tall. The robot\'s entry is the active one, so it is the brighter of the two and may have a marker line at its left edge. Neither icon is cut off, and nothing but a number badge covers either.';
+  const BAR_LOOK = 'on top the Conversations session list (an outlined box whose lower edge narrows, over two boxes side by side that meet under it), and right under it the Work plan of Agent Plus (three small rings joined by a line down the left, each with a line to its right). The two icons look the same size and line weight, each drawn to the edges of its square. The Conversations entry is the active one, so its square is lit or it may have a marker line at its left edge. Neither icon is cut off, and nothing but a number badge covers either.';
   const DAY = 86400e3;
   /* A stand-in for another VS Code window: an entry in each source's windows/<pid>.json, with this test's own process
      as the window. */
@@ -1799,6 +1801,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const newRest = fresh && fresh.filter((r) => r.section === 'ungrouped' && !/^(green|greenRing|redRing)$/.test(r.dot || '')).map((r) => r.title);
     check(!!withNew && newRest[0] === FRESH && sameList(withNew.filter((t) => t !== FRESH), held),
       'a new conversation still shows up first among the idle rows, and the rest keep their places', withNew);
+    /* The new row pushed the rows under it down, out from under the pointer. */
+    await slRowLoc(SLT.quiet).hover();
+    await sleep(300);
     await look('sessions-order-held', { pointer: true, expect: 'The list, scrolled to show Nothing going on, the row under the pointer: it is highlighted, with its buttons in place of its time (a hover box may show beside it). Near the end of UNGROUPED, Quiet for three weeks shows the time now at its right, yet it is still in its old place under Claude Code, stopped, rather than at the top. The first rows of UNGROUPED may be scrolled out of view.' },
       sidebarBox());
     await slAway();
@@ -2673,8 +2678,12 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     'Show Status writes the version, trust, the extensions using it, the token mode and each agent with its plans folder to the Agent Plus output', said && said.split('\n').filter((l) => /^(Agent Plus|Workspace|Extensions|Token|Source|In front|Answers)/.test(l)));
     const shown = await until(() => page.evaluate(() => { const o = document.querySelector('.part.panel .output-view, .part.panel [id="workbench.panel.output"]'); return !!o && !!o.offsetParent; }), 10000, 300);
     check(!!shown, 'and opens the Output panel');
-    await look('show-status', { expect: 'The Output panel at the bottom with Agent Plus chosen, its last lines naming the Agent Plus version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, the conversation in front and the source codex with its plans folder.' },
+    /* The Output view keeps its last line in view, and in a short window that is all that shows under the editor. */
+    const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
+    if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
+    await look('show-status', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the Agent Plus version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, the conversation in front, the source codex with its plans folder and the session list; the first of them may be scrolled above the picture.' },
       page.locator('#workbench\\.parts\\.panel'));
+    if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });
   await step('sessions-new-remembered', async () => {
     needs('sessions-new');
