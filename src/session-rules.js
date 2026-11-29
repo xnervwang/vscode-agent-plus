@@ -57,12 +57,12 @@ function unread(row) {
   return +row.lastReplyAt > 0 && +row.lastReplyAt > seen;
 }
 
-/* Open in this window or anywhere else: another VS Code window, a terminal, a command-line run. The page draws all of
-   these with a stripe (stripeOf). */
+/* `elsewhere` holds places such as another VS Code window, a terminal or a command-line run. The page draws a stripe
+   for a row open in any of them, as for one open here (stripeOf). */
 const isOpen = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length));
 
-/* The start of the 15-minute slot that `ms` falls in, on this machine's clock: 10:00 for any time from 10:00 to 10:14.
-   A slot starts where the local clock reads :00, :15, :30 or :45, whatever the time zone's offset. 0 for no time. */
+/* The start of the 15-minute slot that `ms` falls in: 10:00 for any time from 10:00 to 10:14 on this machine's clock,
+   whatever the time zone's offset. */
 function slotOf(ms) {
   const t = +ms || 0;
   if (!(t > 0)) return 0;
@@ -72,17 +72,17 @@ function slotOf(ms) {
 
 const byTitle = (a, b) => String(a.title || '').localeCompare(String(b.title || '')) || String(a.key).localeCompare(String(b.key));
 const byActivity = (a, b) => (+b.lastActiveAt || 0) - (+a.lastActiveAt || 0) || byTitle(a, b);
-/* The order of a group or Ungrouped with nothing kept from an earlier showing: the open rows, then the closed ones,
-   each part by last activity, newest first. Neither pinning nor running moves a row. */
+/* The order of a group or Ungrouped with nothing kept from an earlier showing. Neither pinning nor running moves a
+   row. */
 const compare = (a, b) => (isOpen(b) - isOpen(a)) || byActivity(a, b);
 const byArchive = (a, b) => (+b.archivedAt || 0) - (+a.archivedAt || 0) || byTitle(a, b);
 
 /*
- * The open rows of a group or Ungrouped, by slot of their last activity, newest slot first. Within a slot, the rows
- * that were in it at the last showing keep the order they had; a row whose activity moved it up from an older slot
- * since then, or a conversation started within the slot, goes before them, and any other row, such as a conversation
- * just opened, after them, each of these two by last activity. `before` is what placesOf() kept of the last showing
- * for this section; with none, every row counts as new and the slot goes by last activity alone.
+ * The open rows of a group or Ungrouped, newest slot of last activity first. Within a slot, the rows that were in it
+ * at the last showing keep the order they had. Rows new to the slot go by last activity, before those rows if they
+ * moved up from an older slot since then or their conversation started within the slot, and after them otherwise, as
+ * a conversation just opened does. `before` is what placesOf() kept of the last showing for this section; with none,
+ * every row counts as new and the slot goes by last activity alone.
  */
 function openOrder(rows, before) {
   const slot = new Map(rows.map((r) => [r, slotOf(r.lastActiveAt)]));
@@ -101,9 +101,9 @@ const ordered = (list, before) => openOrder(list.filter(isOpen), before).concat(
  * The sections: Recently closed, then each group in `groups` order, Ungrouped, Archived. A conversation is in its
  * group, Ungrouped or Archived once; one closed in this window lately is in Recently closed as well, newest closed
  * first, at most `recent` of them. A group shows when it holds a row or was made in this window (`made`), which keeps
- * an empty group the user just made. `groups` is [{ id, name, made }] in the order the user put them. A group and
- * Ungrouped put their open rows first (openOrder, given `before`, the placesOf() of the last showing) and then the
- * closed ones by last activity; Archived goes by when each was archived, newest first.
+ * an empty group the user just made. `groups` is [{ id, name, made }] in the order the user put them. `before` is
+ * what placesOf() returned at the last showing; openOrder keeps the order of the open rows of each group and of
+ * Ungrouped by it.
  */
 function sections(rows, { groups = [], recent = 10, before = null } = {}) {
   const known = new Set(groups.map((g) => g.id));

@@ -1868,8 +1868,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const chips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
     check(chips.needs === 3 && chips.running === 5 && chips.open === 1 && chips.pinned === 0,
       'the chips count both red dots for Needs you, the five running for Running, the one open here for Open, and none for Pinned', chips);
-    /* The Conversations tab's badge is read from the panel's tab bar, where the tab shows only while the panel is open and
-       can be pushed into the bar's overflow by the others unless it is the one shown; a run that starts with these steps
+    /* The Conversations tab's badge is read from the panel's tab bar. The tab is in that bar only while the panel is open,
+       and other tabs can push it into the bar's overflow unless it is the tab shown. A run that starts with these steps
        has not shown it yet. */
     await exec('agentPlus.conversations.focus');
     await sleep(500);
@@ -2066,7 +2066,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const isOpen = (r) => r.stripe === 'here' || r.stripe === 'elsewhere';
     const ungrouped = async () => (await slRows()).filter((r) => r.section === 'ungrouped');
     const order = async () => (await ungrouped()).map((r) => r.title);
-    /* The open rows of Codex, the agent whose times the test sets; the one in a terminal is another agent's. */
+    /* Titles of the open Codex rows, whose times the test sets; OpenCode in a terminal belongs to another agent. */
     const mine = async () => (await ungrouped()).filter((r) => isOpen(r) && r.title !== SLT.ocTerm).map((r) => r.title);
     const closedOnes = async () => (await ungrouped()).filter((r) => !isOpen(r)).map((r) => r.title);
     const timeOf = (title) => sl.evaluate((t) => { const r = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
@@ -2081,22 +2081,22 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     };
     const first = await ungrouped();
     check(sameList(first.map((r) => r.title), [SLT.run, SLT.ocTerm, SLT.other, ...CLOSED]) && first.slice(0, 3).every(isOpen) && !first.slice(3).some(isOpen),
-      'the open rows come first, here, in a terminal and in another window; then the closed ones by last message, the running ones among them', first.map((r) => [r.title, r.stripe, r.dot]));
+      'the step starts from the order sessions-rows found: the rows open here, in a terminal and in another window first, then the closed ones', first.map((r) => [r.title, r.stripe, r.dot]));
 
-    /* Two 15-minute slots of this machine's clock, half an hour and more before now, as the list cuts them. */
+    /* Two of the list's 15-minute slots on this machine's clock, the newer one starting at least half an hour before now. */
     const slotOf = (ms) => { const d = new Date(ms); return ms - ((d.getMinutes() % 15) * 60e3 + d.getSeconds() * 1e3 + d.getMilliseconds()); };
     const newer = slotOf(Date.now()) - 30 * 60e3, older = newer - 15 * 60e3;
     otherWindow(['sl-other']);
     const moved = await setTime('sl-other', SLT.other, older + 120e3) && await setTime('sl-run', SLT.run, older + 180e3);
     check(moved && sameList(await mine(), [SLT.other, SLT.run]), 'set up: both Codex rows open, in one slot, Open in another window first', await order());
     await setTime('sl-run', SLT.run, older + 360e3);
-    check(sameList(await mine(), [SLT.other, SLT.run]), 'a newer message in the same slot moves no row, though that row is now the newer one', await order());
+    check(sameList(await mine(), [SLT.other, SLT.run]), 'a newer message in the same slot moves no row: Fix the sessions page filter stays under Open in another window', await order());
     await setTime('sl-run', SLT.run, newer + 300e3);
     otherWindow(['sl-other']);
     await setTime('sl-other', SLT.other, newer + 120e3);
     check(sameList(await mine(), [SLT.other, SLT.run]),
-      'a row whose new message falls in a newer slot goes first in that slot, even before a row there with a newer message', await order());
-    /* The other window stops listing Open in another window, as when it is closed there, and lists it again later. */
+      'a row whose new message falls in a newer slot goes first in that slot: Open in another window, though its message is older than that of Fix the sessions page filter', await order());
+    /* The other window stops listing Open in another window, as when it is closed there. */
     otherWindow([]);
     await setTime('sl-other', SLT.other, newer + 540e3);
     const down = await until(async () => { const c = await closedOnes(); return c.includes(SLT.other) && c; }, 10000, 300);
@@ -2108,9 +2108,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const back = await until(async () => { const m = await mine(); return m.includes(SLT.other) && m; }, 10000, 300);
     await sleep(500);
     check(!!back && sameList(await mine(), [SLT.run, SLT.other]),
-      'opened again, it counts as just opened: last in the slot of its last message, though that message is the newest there, and not back in its old place', await order());
+      'opened again, Open in another window goes last in its slot, under Fix the sessions page filter, though its message is the newer one', await order());
     await slAway();
-    await look('sessions-order-slots', { expect: 'UNGROUPED starts with the three rows that have a stripe at their start, in this order: OpenCode in a terminal, Fix the sessions page filter, Open in another window. The last two say between about 20 and 45 minutes, Open in another window a few minutes less than Fix the sessions page filter (such as 26m and 30m), so their times alone would put them the other way round. Fix the sessions page filter has the solid blue stripe of the conversation open in this window and is tinted blue as the one in front; the other two have an outlined stripe and are dimmed. The rows without a stripe follow, from A Claude Code conversation down.' },
+    await look('sessions-order-slots', { expect: 'The first three rows of UNGROUPED have a stripe at their start, in this order: OpenCode in a terminal, Fix the sessions page filter, Open in another window. The last two say between about 20 and 45 minutes, Open in another window a few minutes less than Fix the sessions page filter (such as 26m and 30m), so their times alone would put them the other way round. Fix the sessions page filter has the solid blue stripe of the conversation open in this window and is tinted blue as the one in front; the other two have an outlined stripe and are dimmed. The rows without a stripe follow, from A Claude Code conversation down.' },
       sidebarBox());
     otherWindow(['sl-other']);
     await setTime('sl-other', SLT.other, slAt - 420e3);
@@ -2138,7 +2138,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slAway();
     const after = await until(async () => { const c = await closedOnes(); return c[0] === FRESH && c[1] === SLT.weeks && c; }, 5000, 200);
     check(!!after, 'once the pointer moves off the sections, to the blank strip above the New bar, the closed rows take the order of their last messages', after || await order());
-    await look('sessions-order-after', { expect: 'The list with the pointer gone from the rows. UNGROUPED starts with the three conversations open somewhere, each with a stripe at its start: Fix the sessions page filter, then OpenCode in a terminal and Open in another window in either order. Below them, among the rows without a stripe, come first A conversation started just now and then Quiet for three weeks, which says now and has its feature-x badge and red · 2 processes; the green dots of the running ones below do not put them first.' },
+    await look('sessions-order-after', { expect: 'The list with the pointer gone from the rows. UNGROUPED starts with the three conversations open somewhere, each with a stripe at its start: Fix the sessions page filter, then OpenCode in a terminal and Open in another window in either order. Below them, among the rows without a stripe, come first A conversation started just now and then Quiet for three weeks, which says now and has its feature-x badge and red · 2 processes; the running ones, with green dots, come further down by their last message.' },
       sidebarBox());
 
     await slAway();
@@ -2172,7 +2172,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await patch('sl-perm', { lastActiveAt: slAt - 180e3 });
     await slAway();
     check(!!await slWait((r) => !slFind(r, FRESH) && sameList(r.filter((x) => x.section === 'ungrouped' && !isOpen(x)).map((x) => x.title), CLOSED)),
-      'and with the test\'s changes taken back, the closed rows are in their first order again', await order());
+      'at the end of the step the closed rows are back in the order it started with', await order());
   });
 
   await step('sessions-hover', async () => {
@@ -2299,7 +2299,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slAway();
     await toView([SLT.quiet, SLT.ccStop]);
     await sleep(300);
-    await look('sessions-pinned-dark', { expect: 'The list in a dark theme. Nothing going on, in Ungrouped below the rows with a stripe and the newer rows without one, just above Claude Code, stopped, has a small pin at its right end, filled in purple. No other row has a pin.' }, sidebarBox());
+    await look('sessions-pinned-dark', { expect: 'The list in a dark theme. In Ungrouped, Nothing going on sits just above Claude Code, stopped, below the rows with a stripe and the newer rows without one. It has a small pin at its right end, filled in purple. No other row has a pin.' }, sidebarBox());
     await toView([SLT.quiet, SLT.ccStop]);
     await slRowLoc(SLT.quiet).hover();
     await sleep(500);
@@ -2354,7 +2354,6 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       return width > min + 1 ? { title: t.textContent, width: Math.round(width), min, badge: cut[0].textContent } : null;
     }).filter(Boolean));
     check(!early.length, 'a badge is cut only once its row\'s title is down to its narrowest', early);
-    /* Pinned, the last chip, keeps the three pinned rows and counts them. */
     await sl.locator('.sl-chip[data-chip="pinned"]').click();
     const pinnedOnly = await slWait((r) => sameList(r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title).sort(), [SLT.quiet, SLT.month, SLT.weeks].sort()) && r);
     const pinChip = await sl.evaluate(() => { const c = [...document.querySelectorAll('.sl-chip')]; const p = c.find((x) => x.dataset.chip === 'pinned');
@@ -2851,7 +2850,6 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await showSessions('agentPlus.sessions');
     const first = await until(() => sl.evaluate(() => document.querySelector('.sl-new-agent').getAttribute('aria-label')), 5000, 200);
     check(/starts? in Claude Code\b/.test(first || ''), 'the New bar starts with Claude Code, the first of Claude Code, Codex and OpenCode in the order it picks from, though Codex registered earlier', first);
-    /* Each of the New bar's buttons names itself in the list's own hover box, as a row's buttons do, with no native tooltip. */
     for (const sel of ['.sl-new-agent', '.sl-new-half[data-where="tab"]', '.sl-new-half[data-where="sidebar"]', '.sl-new-temp']) {
       await slAway();
       await sl.locator(sel).first().hover();

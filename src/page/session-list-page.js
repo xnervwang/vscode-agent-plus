@@ -989,7 +989,7 @@
     }, HOVER_MS);
   }
 
-  /* A row's buttons show their own name in the hover box instead of the conversation's details, and so do the New bar's. */
+  /* A row's buttons show their own name in the hover box instead of the conversation's details. */
   const TIP_MS = 400;
   function showTip(b) {
     hideHover();
