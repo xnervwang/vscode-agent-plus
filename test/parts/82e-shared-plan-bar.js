@@ -112,7 +112,7 @@ module.exports = async ({ eq, root, wait }) => {
   }
   eq(Object.keys(bar.COLOR).map((k) => k + ' ' + bar.COLOR[k].replace(/^var\(--vscode-([\w-]+).*$/, '$1')), [
     'done charts-green', 'doing charts-blue', 'waiting descriptionForeground', 'discussing charts-yellow', 'todo charts-purple', 'parked disabledForeground'],
-  'the colours are the theme colours of the work plan view\'s state icons: amber for discussing, a neutral grey for waiting and a fainter one for parked');
+  'the states use the theme colours of the work plan view\'s state icons: amber for discussing, a neutral grey for waiting and a fainter one for parked');
   {
     const { vscode } = fake.create({});
     const undo = fake.install(vscode);

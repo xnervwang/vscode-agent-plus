@@ -1229,7 +1229,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       return !!r && !r.elsewhere.some((x) => x.kind === 'vscode');
     },
     openFor: (sourceId, sessionId) => opening(keyOf(sourceId, sessionId), undefined, true),
-    /* By name, the projects of the other open windows whose session list has a row for that conversation. */
     listedElsewhere: (sourceId, sessionId) => {
       if (host.trusted && !host.trusted()) return [];
       const k = keyOf(sourceId, sessionId), others = shownElsewhere();

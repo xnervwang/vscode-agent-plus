@@ -346,14 +346,13 @@ function create(host, opts = {}) {
     const source = registry.get(sourceId);
     return !!source && sources.call(source, 'canDeliver', [sessionId], false) === true;
   };
-  /* Whether this window is the one to open that conversation for an answer: it shows it, or its session list has it and
-     no other VS Code window shows it. */
+  /* Whether this window opens that conversation for an answer: when it shows the conversation, or when its session list
+     has a row for it and no other VS Code window shows it, as two windows writing one conversation lose turns. */
   const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
   /*
-   * Opens a conversation in this window for an answer, as a click on its row in the session list would, and waits until
-   * its source can take a message: { ready, reason }. It goes by the source's canDeliver, which is true only once a
-   * message handed over now reaches the conversation.
+   * Opens a conversation in this window for an answer and waits until its source can take a message: { ready, reason }.
+   * It goes by the source's canDeliver, which is true only once a message handed over now reaches the conversation.
    */
   const readyHere = async (sourceId, sessionId, row) => {
     if (closing || !trusted() || !registry.get(sourceId)) return { ready: false, reason: 'the window that was to open it can no longer do so' };
@@ -368,7 +367,7 @@ function create(host, opts = {}) {
     while (!canTake(sourceId, sessionId)) {
       if (closing) return { ready: false, reason: 'the window opening it closed before it could take messages' };
       if (Date.now() >= end) {
-        return { ready: false, reason: `it was opened, but could not take messages within ${Math.round(answerReadyMs / 1000)} seconds; send it again once it has loaded` };
+        return { ready: false, reason: `it opened but could not take messages within ${Math.round(answerReadyMs / 1000)} seconds; send the answer again once it has loaded` };
       }
       await new Promise((r) => after(r, answerReadyEvery));
     }
