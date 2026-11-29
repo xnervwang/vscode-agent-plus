@@ -111,7 +111,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   view.setState(view.current.key, { kind: 'notReceived', reason: 'nobody' });
   const r8 = await draft('1', 'Ship it now.', 'S');
   eq([r7.outcome, r8.outcome, /Copied to the clipboard/.test(shown().status)], ['drafted', 'kept', true],
-    'a suggestion kept out of the box by the user\'s own text leaves the status line as it was');
+    'a suggestion that the user\'s own text keeps out of the box does not change the status line');
 
   /* The page itself. */
   const page = runPage(view.html());

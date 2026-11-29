@@ -15,9 +15,9 @@
  * conversation.
  *
  * For an answer to a conversation that is not running, a window asks the same way, with a request of kind 'answer'
- * (prepareElsewhere): the window that shows the conversation, or can open it, takes it, opens the conversation without
- * coming to the front, waits until it can take a message, and says in <id>.done whether it can. Such a request has a
- * format of its own, so that a window of a build that only brings conversations to the front leaves it alone.
+ * (prepareElsewhere). The window that takes it opens the conversation in the background and says in <id>.done whether
+ * the conversation can take messages. Such a request has a format of its own, so that a window of a build that only
+ * brings conversations to the front leaves it alone.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -43,8 +43,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /*
  * `here(sourceId, sessionId)` answers whether this window shows that conversation;
  * `reveal(sourceId, sessionId, row)` brings it to the front in this window and resolves true when it did; `front()`
- * brings this window itself to the front. For answers, `canPrepare(sourceId, sessionId)` answers whether this window
- * shows that conversation or can open it, and `prepare(sourceId, sessionId, row)` opens it here and resolves
+ * brings this window itself to the front. For answers, `canPrepare(sourceId, sessionId)` is true also when this
+ * window can open that conversation, and `prepare(sourceId, sessionId, row)` opens it here and resolves
  * { ready, reason } once it can take a message or will not.
  */
 function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, here, reveal, front = () => {}, now = Date.now,
@@ -108,7 +108,7 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
     const d = said();
     if (d) return d;
     if (!taken) { try { fs.renameSync(file('.json'), file('.gone')); return { taken: false }; } catch (_) { /* taken after all */ } }
-    return { taken: true, ready: false, reason: closed ? 'this window closed before the window that took it said whether the conversation could take messages'
+    return { taken: true, ready: false, reason: closed ? 'this window closed before the window that took the request answered'
       : `the window that took it did not answer within ${Math.round((readyMs + READY_SLACK_MS) / 1000)} seconds` };
   }
 
