@@ -95,6 +95,8 @@ module.exports = async ({ eq, root, wait }) => {
     eq([Object.keys(l).sort(), l[''].now, l[''].head, l[''].rows.length, l[''].rows[1], l[''].more],
       [['', 'ask', 'discussing', 'doing', 'todo', 'waiting'], '3.2 CLI: budget subcommand', '10 rows not done', 10, { state: 'doing', text: '3.2 CLI: budget subcommand', depth: 2 }, 0],
       'hovering the rest of the bar lists the open rows, under the current row\'s whole title and how many are not done');
+    eq(l[''].rows.filter((r) => r.state === 'question').map((r) => r.text), ['4 Refunds', '7 Month', '8 Names'],
+      'and a row waiting for the user\'s answer there has the question mark, as in the work plan view');
     eq([l.waiting, l.discussing.rows.map((r) => r.text)],
       [{ now: '', head: '2 waiting', rows: [{ state: 'waiting', text: '5 Report', depth: 1 }, { state: 'waiting', text: '6 Fonts', depth: 1 }], more: 0 }, ['9 Colours']],
       'hovering a bubble lists the rows of its state, without the ones that wait for the answer');
@@ -129,8 +131,8 @@ module.exports = async ({ eq, root, wait }) => {
   }
   {
     const css = (text.match(/var CSS = ([\s\S]*?);\n/) || [])[1] || '';
-    eq([/\]\{display:flex[^}]*height:26px[^}]*overflow:hidden[^}]*white-space:nowrap[^}]*--apb-tint:' \+ TINT\.dark \+ '%/.test(css),
-      /body\.vscode-light \[' \+ MARK \+ '\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\]\{--apb-tint:' \+ TINT\.light \+ '%\}/.test(css), bar.TINT.light > bar.TINT.dark,
+    eq([/\]\{display:flex[^}]*height:26px[^}]*overflow:hidden[^}]*white-space:nowrap[^}]*--apb-tint:' \+ TINT\.dark \+ '%;--apb-quiet:' \+ TINT\.dark \/ 2 \+ '%/.test(css),
+      /body\.vscode-light \[' \+ MARK \+ '\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\]\{--apb-tint:' \+ TINT\.light \+ '%;--apb-quiet:' \+ TINT\.light \/ 2 \+ '%\}/.test(css), bar.TINT.light > bar.TINT.dark,
       /\.apb-q\{' \+ pill \+ '[^}]*color:' \+ ASK_TEXT \+ ';background:' \+ ASK \+ '\}/.test(css), /'body\.vscode-high-contrast-light \.apb-q\{color:#fff\}'/.test(css),
       /body\.vscode-high-contrast \.apb-q/.test(css)],
     [true, true, true, true, true, false],
@@ -153,6 +155,9 @@ module.exports = async ({ eq, root, wait }) => {
   ['', true, ['doing 2', 'waiting 2', 'discussing 1', 'todo 2'], 'color-mix(in srgb, ' + bar.COLOR.doing + ' var(--apb-tint), transparent)', '3 to decide', true,
     'Work plan: 2 doing, 2 waiting, 1 discussing, 2 to do; 3 questions wait for your answer'],
   'with a summary it shows Plan, a bubble for each state with rows, tinted with its colour, "to decide", the arrow and a spoken label');
+  eq([bubbles()[1].getAttribute('data-state'), bubbles()[1].style.background, Object.keys(bar.QUIET)],
+    ['waiting', 'color-mix(in srgb, ' + bar.COLOR.waiting + ' var(--apb-quiet), transparent)', ['waiting']],
+    'the waiting bubble alone is tinted at half the strength, so its grey stays quiet');
   b.fit(narrow);
   eq([b.el.getAttribute('data-compact'), !!b.el.find('apb-name'), bubbles().length, b.el.find('apb-q').textContent, !!b.el.find('apb-chev')],
     ['1', false, 4, '3', false], 'narrowed below the threshold it drops Plan and the arrow, keeps the bubbles, and "to decide" shows just the number');
