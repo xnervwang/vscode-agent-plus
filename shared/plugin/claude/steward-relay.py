@@ -526,7 +526,7 @@ def archive(args):
 
 
 def said_at(text):
-    """Milliseconds since the epoch of a time as steward-peek.py --said prints it ("2026-11-28 23:41:05 UTC") or in ISO
+    """Milliseconds since the epoch of a time as steward-peek.py --said prints it ("2026-01-15 09:30:00 UTC") or in ISO
     form, taken as UTC without a zone; None when it does not parse."""
     m = re.match(r"^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(?:\.\d+)?\s*(?:Z|UTC|\+00:00)?$", str(text or "").strip())
     if not m:
@@ -548,7 +548,7 @@ def transfer(args):
                 return 2
             at = said_at(args[i + 1])
             if at is None:
-                print('Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-11-28 23:41:05 UTC".')
+                print('Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-01-15 09:30:00 UTC".')
                 return 2
             i += 2
             continue

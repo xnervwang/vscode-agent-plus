@@ -383,7 +383,7 @@ When the user asks you in this conversation to create a supervisor and move conv
    python3 <this plugin>/hooks/steward-relay.py --transfer <session id> <session id or key> [<session id or key> ...]
    ```
 
-   You can also give one ID or key per line in a here-document. Add `--said-at` only if the user typed something else in this conversation after asking for the move. Use the time printed for the request by `steward-peek.py --said <your own session id>`, such as `2026-11-28 23:41:05 UTC`.
+   You can also give one ID or key per line in a here-document. Add `--said-at` only if the user typed something else in this conversation after asking for the move. Use the time printed for the request by `steward-peek.py --said <your own session id>`, such as `2026-01-15 09:30:00 UTC`.
 
    ```bash
    python3 <this plugin>/hooks/steward-relay.py --transfer <session id> --said-at "<time>" <<'EOF'

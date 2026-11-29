@@ -388,16 +388,16 @@ module.exports = async ({ eq, note, tmp, root }) => {
   /* --transfer: the script refuses before writing a request what this supervisor does not lead, names the user's
      message by --said-at, and prints the window's answer a line per conversation. */
   {
-    const d = world(), T = S(7), said = Date.UTC(2026, 10, 28, 23, 41, 5);
+    const d = world(), T = S(7), said = Date.UTC(2026, 0, 15, 9, 30, 0);
     const answer = (req) => ({ outcome: 'submitted', said: { at: said, text: 'Give the build work to a new supervisor' },
       results: req.ids.map((k) => ({ key: k, title: k === M ? 'Fix the build' : '', outcome: 'moved' })),
       targetLine: `"Build supervisor" (${T}) leads them now; it was sent one notice listing them.` });
-    const some = await relay(d, LEAD, ['--transfer', T, M, M2, NOBODY, '--said-at', '2026-11-28 23:41:05 UTC'], { answer });
+    const some = await relay(d, LEAD, ['--transfer', T, M, M2, NOBODY, '--said-at', '2026-01-15 09:30:00 UTC'], { answer });
     const r = some.asked[0] || {};
     eq([some.code, some.out.trim().split('\n'), some.asked.length, r.action, r.to, r.ids, r.saidAt, r.terms, r.steward],
       [1, [`Not moved: "Port the parser" (${M2}): it is led by ${NAME(OBS)}; you observe it.`,
         `Not moved: ${NOBODY}: it is not on your list.`,
-        'The user\'s message that asked for it: 2026-11-28 23:41:05 UTC, "Give the build work to a new supervisor"',
+        'The user\'s message that asked for it: 2026-01-15 09:30:00 UTC, "Give the build work to a new supervisor"',
         `Moved: "Fix the build" (${M}).`, `"Build supervisor" (${T}) leads them now; it was sent one notice listing them.`],
       1, 'transfer', T, [M], said, { [M]: 3 }, LEAD],
       '--transfer refuses what another supervisor leads and what is not on the list before writing the request, which names '
@@ -412,7 +412,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     [0, [[[M], 0]], 1, 'Not done: no conversation was named.', [
       [1, 'Not done: opencode-plus:ses_1 is not a Claude Code session id; only a Claude Code conversation can be a supervisor.', 0],
       [1, 'Not done: the target is this supervisor itself.', 0],
-      [2, 'Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-11-28 23:41:05 UTC".', 0],
+      [2, 'Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-01-15 09:30:00 UTC".', 0],
       [1, `Not moved: ${T}: it is the target.`, 0]]],
     '--transfer takes the conversations from a here-document once each, leaves the user\'s message to the window without '
       + '--said-at, and refuses another agent\'s conversation as the target, the supervisor itself, a time it cannot read and '
