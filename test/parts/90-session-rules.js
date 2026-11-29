@@ -74,7 +74,7 @@ module.exports = async ({ eq, root }) => {
     ['group:g2', []],
     ['ungrouped', ['closed and open again', 'newest', 'closed early', 'closed late', 'lost group', 'new', 'old pinned']],
     ['archived', ['archived']],
-  ], 'Recently closed, the groups in order (an empty one only if made here), Ungrouped and Archived; in a group or Ungrouped the open rows first, then the rest newest first and by title for equal times, pinned or not');
+  ], 'Recently closed, the groups in order (an empty one only if made here), Ungrouped and Archived; in a group or Ungrouped the open rows first, then the rest newest first');
   eq(R.sections(rows, { groups, recent: 1 })[0].rows.map((r) => r.title), ['closed late'], 'Recently closed keeps only the newest, up to the number set');
   eq(R.sections([row({ title: 'closed first', closedAt: 10, lastActiveAt: now }), row({ title: 'closed last', closedAt: 20, lastActiveAt: now - 9 * DAY }),
     row({ title: 'archived first', archived: true, archivedAt: now - 5e6, lastActiveAt: now }),
@@ -102,7 +102,6 @@ module.exports = async ({ eq, root }) => {
     row({ title: 'c 10:16', here: true, lastActiveAt: hm(10, 16) }), row({ title: 'b 10:12', here: true, lastActiveAt: hm(10, 12) })]),
   ['c 10:16', 'b 10:12', 'a 10:03', 'd 9:59'], 'shown for the first time, the open rows go by slot, newest first, and within a slot by last activity');
 
-  /* The same list built again and again, each time from the placesOf() of the time before. */
   const showing = (groupsNow = []) => {
     let before;
     return (list, key = 'ungrouped') => {
@@ -117,7 +116,7 @@ module.exports = async ({ eq, root }) => {
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 12)), cv('c', hm(10, 28))]), ['c', 'b', 'a'],
     'a row whose last activity moves on within its slot keeps its place there, even past a row it was older than');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28))]), ['b', 'c', 'a'],
-    'a row whose last activity moves into a newer slot goes first in that slot, even before a row with newer activity');
+    'a row whose last activity moves into a newer slot goes to the top of that slot');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30), { here: false, elsewhere: [{ kind: 'vscode', label: 'proj-b' }] })]),
     ['b', 'c', 'a', 'd'], 'a row just opened, here or elsewhere, goes to the end of the slot of its last activity, though a row there has older activity');
   eq(show([cv('a', hm(10, 14), { here: false }), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30)), cv('e', hm(10, 40), { here: false })]),
@@ -130,7 +129,7 @@ module.exports = async ({ eq, root }) => {
   const shut = showing();
   shut([cv('x', hm(9, 0), { here: false }), cv('y', hm(9, 10), { here: false })]);
   eq(shut([cv('x', hm(9, 12), { here: false }), cv('y', hm(9, 10), { here: false })]), ['x', 'y'],
-    'the closed rows go strictly by last activity, newest first, with no slots and nothing kept from the last showing');
+    'closed rows go by last activity alone, with no slots and nothing kept from the last showing');
   const moving = showing([{ id: 'g1', name: 'Plugins' }]);
   moving([cv('p', hm(10, 5), { group: 'g1' }), cv('q', hm(10, 1))]);
   eq(moving([cv('p', hm(10, 5)), cv('q', hm(10, 1))]), ['q', 'p'],

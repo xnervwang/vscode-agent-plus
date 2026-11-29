@@ -1828,8 +1828,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await conversations(slConvs(slAt));
     await src('return src.addOther(arg);', [conv('cc-1', SLT.cc, 'working', 'working', false, { lastActiveAt: slAt - 90e3 }),
       conv('cc-2', SLT.ccStop, 'idle', 'stopped', false, { running: false, lastActiveAt: slAt - 2 * HOUR })]);
-    /* Opened before the conversations in a terminal and in another window show up, so that it is first among the open
-       rows whatever 15-minute slots their times fall in. */
+    /* Opened before the conversations in a terminal and in another window show up, so that they come in after it.
+       With the newest time of the three, it is then first among the open rows whatever 15-minute slots their times
+       fall in. */
     await openConv('sl-run');
     await src('return src.addThird(arg[0], arg[1]);', [[conv('oc-1', SLT.oc, 'idle', 'stopped', false, { running: false, lastActiveAt: slAt - 150e3 }),
       conv('oc-term', SLT.ocTerm, 'working', 'working', false, { lastActiveAt: slAt - 200e3, elsewhere: [{ kind: 'terminal', label: 'terminal pts/3', detail: ['opencode in /work/expense-tracker'], running: true }] }),
@@ -2081,7 +2082,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     };
     const first = await ungrouped();
     check(sameList(first.map((r) => r.title), [SLT.run, SLT.ocTerm, SLT.other, ...CLOSED]) && first.slice(0, 3).every(isOpen) && !first.slice(3).some(isOpen),
-      'the step starts from the order sessions-rows found: the rows open here, in a terminal and in another window first, then the closed ones', first.map((r) => [r.title, r.stripe, r.dot]));
+      'the step starts from the order sessions-rows found', first.map((r) => [r.title, r.stripe, r.dot]));
 
     /* Two of the list's 15-minute slots on this machine's clock, the newer one starting at least half an hour before now. */
     const slotOf = (ms) => { const d = new Date(ms); return ms - ((d.getMinutes() % 15) * 60e3 + d.getSeconds() * 1e3 + d.getMilliseconds()); };
@@ -2090,19 +2091,19 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const moved = await setTime('sl-other', SLT.other, older + 120e3) && await setTime('sl-run', SLT.run, older + 180e3);
     check(moved && sameList(await mine(), [SLT.other, SLT.run]), 'set up: both Codex rows open, in one slot, Open in another window first', await order());
     await setTime('sl-run', SLT.run, older + 360e3);
-    check(sameList(await mine(), [SLT.other, SLT.run]), 'a newer message in the same slot moves no row: Fix the sessions page filter stays under Open in another window', await order());
+    check(sameList(await mine(), [SLT.other, SLT.run]), 'a newer message in the same slot moves no row', await order());
     await setTime('sl-run', SLT.run, newer + 300e3);
     otherWindow(['sl-other']);
     await setTime('sl-other', SLT.other, newer + 120e3);
     check(sameList(await mine(), [SLT.other, SLT.run]),
-      'a row whose new message falls in a newer slot goes first in that slot: Open in another window, though its message is older than that of Fix the sessions page filter', await order());
-    /* The other window stops listing Open in another window, as when it is closed there. */
+      'a row whose new message falls in a newer slot goes first in that slot', await order());
+    /* As when Open in another window is closed in the other window. */
     otherWindow([]);
     await setTime('sl-other', SLT.other, newer + 540e3);
     const down = await until(async () => { const c = await closedOnes(); return c.includes(SLT.other) && c; }, 10000, 300);
     const below = await closedOnes();
     check(!!down && sameList(await mine(), [SLT.run]) && below.indexOf(SLT.other) === below.indexOf(SLT.quiet) + 1 && below.indexOf(SLT.ccStop) === below.indexOf(SLT.other) + 1,
-      'a conversation closed goes down among the closed rows, at the place of its last message: under Nothing going on, minutes ago, and above Claude Code, stopped, two hours ago', await order());
+      'closed in the other window, Open in another window moves down among the closed rows to the place of its last message, under Nothing going on and above Claude Code, stopped', await order());
     otherWindow(['sl-other']);
     await patch('sl-other', {});
     const back = await until(async () => { const m = await mine(); return m.includes(SLT.other) && m; }, 10000, 300);
@@ -2110,7 +2111,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!back && sameList(await mine(), [SLT.run, SLT.other]),
       'opened again, Open in another window goes last in its slot, under Fix the sessions page filter, though its message is the newer one', await order());
     await slAway();
-    await look('sessions-order-slots', { expect: 'The first three rows of UNGROUPED have a stripe at their start, in this order: OpenCode in a terminal, Fix the sessions page filter, Open in another window. The last two say between about 20 and 45 minutes, Open in another window a few minutes less than Fix the sessions page filter (such as 26m and 30m), so their times alone would put them the other way round. Fix the sessions page filter has the solid blue stripe of the conversation open in this window and is tinted blue as the one in front; the other two have an outlined stripe and are dimmed. The rows without a stripe follow, from A Claude Code conversation down.' },
+    await look('sessions-order-slots', { expect: 'The first three rows of UNGROUPED have a stripe at their start, in this order: OpenCode in a terminal, Fix the sessions page filter, Open in another window. The last two say between about 20 and 45 minutes, Open in another window a few minutes less than Fix the sessions page filter (such as 26m and 30m). Fix the sessions page filter has the solid blue stripe of the conversation open in this window and is tinted blue as the one in front; the other two have an outlined stripe and are dimmed. The rows without a stripe follow, from A Claude Code conversation down.' },
       sidebarBox());
     otherWindow(['sl-other']);
     await setTime('sl-other', SLT.other, slAt - 420e3);
@@ -2138,7 +2139,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slAway();
     const after = await until(async () => { const c = await closedOnes(); return c[0] === FRESH && c[1] === SLT.weeks && c; }, 5000, 200);
     check(!!after, 'once the pointer moves off the sections, to the blank strip above the New bar, the closed rows take the order of their last messages', after || await order());
-    await look('sessions-order-after', { expect: 'The list with the pointer gone from the rows. UNGROUPED starts with the three conversations open somewhere, each with a stripe at its start: Fix the sessions page filter, then OpenCode in a terminal and Open in another window in either order. Below them, among the rows without a stripe, come first A conversation started just now and then Quiet for three weeks, which says now and has its feature-x badge and red · 2 processes; the running ones, with green dots, come further down by their last message.' },
+    await look('sessions-order-after', { expect: 'The list with the pointer gone from the rows. UNGROUPED starts with the three conversations open somewhere, each with a stripe at its start: Fix the sessions page filter, then OpenCode in a terminal and Open in another window in either order. Below them, the first rows without a stripe are A conversation started just now and then Quiet for three weeks, which says now and has its feature-x badge and red · 2 processes; the running ones, with green dots, come further down by their last message.' },
       sidebarBox());
 
     await slAway();
@@ -2264,7 +2265,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     otherWindow(['sl-other']);
     await showSessions('agentPlus.sessions');
     const ungroupedNow = async () => (await slRows()).filter((x) => x.section === 'ungrouped').map((x) => x.title);
-    /* Scrolls the rows of Ungrouped with these titles into view: the last one to the bottom, then the first one if that left it above. */
+    /* Brings the rows of Ungrouped with these titles into view: it scrolls the last of them to the bottom of the view,
+       then scrolls the first of them back in if that left the first above the top. */
     const toView = (titles) => sl.evaluate((ts) => { const rows = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')];
       const r = rows.filter((x) => ts.includes(x.querySelector('.sl-title').textContent)); if (r.length) r[r.length - 1].scrollIntoView({ block: 'end' }); if (r.length) r[0].scrollIntoView({ block: 'nearest' }); }, titles);
     await slAway();
@@ -2359,9 +2361,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const pinChip = await sl.evaluate(() => { const c = [...document.querySelectorAll('.sl-chip')]; const p = c.find((x) => x.dataset.chip === 'pinned');
       return { last: c[c.length - 1] === p, after: c.indexOf(p) === c.findIndex((x) => x.dataset.chip === 'needs') + 1, n: p ? Number(p.lastChild.textContent) : -1, on: !!p && p.classList.contains('sl-on') }; });
     check(!!pinnedOnly && pinChip.last && pinChip.after && pinChip.n === 3 && pinChip.on,
-      'the Pinned chip, after Needs you, keeps only the three pinned conversations and counts 3', { pinChip, shown: (pinnedOnly || await slRows()).filter((x) => x.shown).map((x) => x.title) });
+      'the Pinned chip, after Needs you, keeps only the pinned conversations and counts 3', { pinChip, shown: (pinnedOnly || await slRows()).filter((x) => x.shown).map((x) => x.title) });
     await slAway();
-    await look('sessions-pinned-filter', { expect: 'Under the New bar the chips All, Open, Running, Needs you and Pinned, each with its count; Pinned is chosen, in the button colour, and reads 3. The list below holds only Quiet for three weeks, Quiet for a month and Nothing going on, each with its purple pin.' }, sidebarBox());
+    await look('sessions-pinned-filter', { expect: 'Under the New bar the chips All, Open, Running, Needs you and Pinned, each with its count; Pinned is chosen: it has the button colour and reads 3. The list below holds only Quiet for three weeks, Quiet for a month and Nothing going on, each with its purple pin.' }, sidebarBox());
     await sl.locator('.sl-chip[data-chip="all"]').click();
     for (const t of [SLT.month, SLT.weeks]) await slAct(t, 'unpin');
     await patch('sl-month', { lastActiveAt: Date.now() - 30 * DAY });

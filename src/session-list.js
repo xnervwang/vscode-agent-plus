@@ -13,9 +13,9 @@
  * front, imports what each source's own list had the first time the list runs for a project, and archives and deletes
  * on its own once an hour in one window of the project at a time.
  *
- * Each group and Ungrouped keeps the order of its open rows within a 15-minute slot from one model to the next
- * (sections and placesOf in src/session-rules.js). That order is kept in memory only: a new list, as after a window
- * reload, orders them by their last activity again.
+ * In each group and in Ungrouped, open rows that stay in their 15-minute slot keep their order from one model to the
+ * next (sections and placesOf in src/session-rules.js). That order is kept in memory only: a new list, as after a
+ * window reload, orders them by their last activity again.
  *
  * A source's list is read again when the source fires onDidChangeSessions, and every RELIST_MS besides. A source
  * whose list could not be read keeps its previous list, and the list says so above its rows; nothing of a source
@@ -178,7 +178,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   let pendingGroup = null;
   let elsewhereByKey = new Map();
   const queues = new Map();
-  /* rules.placesOf() of the last model, which the next one passes to rules.sections() to keep the open rows' order. */
   let placed = null;
   const lastNew = () => (host.globalMemento && host.globalMemento.get(LAST_NEW_KEY)) || {};
   /* The agent last picked in the New bar's menu, in any window: kept with the half of the bar in LAST_NEW_KEY. */

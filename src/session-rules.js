@@ -72,8 +72,8 @@ function slotOf(ms) {
 
 const byTitle = (a, b) => String(a.title || '').localeCompare(String(b.title || '')) || String(a.key).localeCompare(String(b.key));
 const byActivity = (a, b) => (+b.lastActiveAt || 0) - (+a.lastActiveAt || 0) || byTitle(a, b);
-/* The order of a group or Ungrouped with nothing kept from an earlier showing. Neither pinning nor running moves a
-   row. */
+/* With no earlier showing to keep, a group or Ungrouped comes out in this order. Neither pinning nor running moves
+   a row. */
 const compare = (a, b) => (isOpen(b) - isOpen(a)) || byActivity(a, b);
 const byArchive = (a, b) => (+b.archivedAt || 0) - (+a.archivedAt || 0) || byTitle(a, b);
 
@@ -101,9 +101,7 @@ const ordered = (list, before) => openOrder(list.filter(isOpen), before).concat(
  * The sections: Recently closed, then each group in `groups` order, Ungrouped, Archived. A conversation is in its
  * group, Ungrouped or Archived once; one closed in this window lately is in Recently closed as well, newest closed
  * first, at most `recent` of them. A group shows when it holds a row or was made in this window (`made`), which keeps
- * an empty group the user just made. `groups` is [{ id, name, made }] in the order the user put them. `before` is
- * what placesOf() returned at the last showing; openOrder keeps the order of the open rows of each group and of
- * Ungrouped by it.
+ * an empty group the user just made. `groups` is [{ id, name, made }] in the order the user put them.
  */
 function sections(rows, { groups = [], recent = 10, before = null } = {}) {
   const known = new Set(groups.map((g) => g.id));
@@ -122,7 +120,7 @@ function sections(rows, { groups = [], recent = 10, before = null } = {}) {
   return out;
 }
 
-/* What sections() needs of this showing to keep its order at the next: for each group and Ungrouped, a Map from the
+/* What sections() needs at the next showing to keep this one's order: for each group and Ungrouped, a Map from the
    key of each open row to { slot, at }, its slot and its place among the open rows. */
 function placesOf(parts) {
   const out = new Map();
