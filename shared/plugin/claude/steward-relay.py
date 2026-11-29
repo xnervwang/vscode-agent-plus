@@ -33,6 +33,7 @@
     python3 steward-relay.py --all on|off [<plugin data directory>]
     python3 steward-relay.py --new on|off [<plugin data directory>]
     python3 steward-relay.py --archive <session id> [<session id> ...] [<plugin data directory>]
+    python3 steward-relay.py --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]
 
 Run from the steward conversation: its session id comes from CLAUDE_CODE_SESSION_ID. Claude Code Plus types the
 message into that conversation's input in the VS Code window that has it open and sends it, so it arrives as the
@@ -92,6 +93,24 @@ conversation leaves its group and is unpinned. It can still be opened and run, a
 list. The script prints one line per conversation: "Archived: ..." or "Not archived: ...: <reason>". It exits 0 only if
 all were archived.
 
+--transfer <target session id> <session id or key> [<session id or key> ...] [--said-at <time>] asks the window showing
+this steward to move up to 100 conversations to the target Claude Code conversation. A here-document can supply one
+session id or key per line. The window moves conversations on this steward's list that it leads or that have no lead. It
+skips the target itself, supervisors and conversations off the list. If another steward leads a conversation, the script
+prints which one. The window unticks the moved conversations for this steward and ticks them for the target in the
+Supervisor panel. The target becomes their lead, the only steward that acts on them; other stewards on their lists
+observe them. If the target becomes a steward, it leaves all lists it was on. With "All, including new ones" on, the
+moved conversations stay off this steward's list until the user turns the switch off and on again or this steward takes
+one back with --take. "New conversations" does not add them back either. The window requires a request the user typed in
+this steward's conversation no more than 30 minutes before the command. By default it uses the latest message typed
+there by the user; --said-at selects the request by the time steward-peek.py --said <session id> prints for it.
+Intervening Claude Code Plus notices and messages from other sessions do not affect the request. Neither can authorize a
+move, nor can a handoff, an answer from Agent Plus's Answer view or a subagent's call. The script prints the user's
+message, one "Moved: ..." or "Not moved: ...: <reason>" line per conversation, then a line saying the target leads the
+moved conversations. It exits 0 only if all were moved. Claude Code Plus sends the target one notice listing the moved
+conversations. The target's first message to each starts with a line saying this steward handed it over at the user's
+request.
+
 A key "<source id>:<session id>" (steward_table.py) names another agent's conversation, which takes only a plain
 message from its lead, and --take-lead and --hand-over. The request goes to Agent Plus through the window that shows
 the steward, and Agent Plus sends the message as the user's in the window where the conversation is open. Agent Plus
@@ -100,6 +119,7 @@ refuses it while the conversation waits for the user to approve a tool or answer
 Prints what happened and exits 0 when it was done, 1 otherwise.
 """
 
+import calendar
 import glob
 import json
 import os
@@ -140,9 +160,10 @@ NO_ACTIONS = ("Not done: a supervisor can only send plain messages to %(label)s 
 
 WINDOWS_DIR = steward_table.WINDOWS_DIR
 FLAGS = ("--rename", "--close", "--open", "--resume", "--handoff", "--take", "--drop", "--all", "--new", "--archive",
-         "--take-lead", "--hand-over")
+         "--take-lead", "--hand-over", "--transfer")
 # Agent Plus archives at most this many in one call.
 ARCHIVE_MAX = 50
+TRANSFER_MAX = steward_table.MAX_MANAGED
 LIST = ("--take", "--drop", "--all", "--new")
 SWITCHES = ("--all", "--new")
 # Each takes the next argument.
@@ -409,7 +430,8 @@ USAGE = ("usage: steward-relay.py [--rename | --close [--confirmed] | --open [--
          "       steward-relay.py --hand-over <session id or key> [<plugin data directory>] < note\n"
          "       steward-relay.py --take | --drop <session id, key or title> [<plugin data directory>]\n"
          "       steward-relay.py --all | --new on|off [<plugin data directory>]\n"
-         "       steward-relay.py --archive <session id> [<session id> ...] [<plugin data directory>]")
+         "       steward-relay.py --archive <session id> [<session id> ...] [<plugin data directory>]\n"
+         "       steward-relay.py --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]")
 
 
 def gone(args):
@@ -503,6 +525,126 @@ def archive(args):
     return 1
 
 
+def said_at(text):
+    """Milliseconds since the epoch of a time as steward-peek.py --said prints it ("2026-01-15 09:30:00 UTC") or in ISO
+    form, taken as UTC without a zone; None when it does not parse."""
+    m = re.match(r"^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(?:\.\d+)?\s*(?:Z|UTC|\+00:00)?$", str(text or "").strip())
+    if not m:
+        return None
+    try:
+        return calendar.timegm(time.strptime("%s %s" % m.groups(), "%Y-%m-%d %H:%M:%S")) * 1000
+    except ValueError:
+        return None
+
+
+def transfer(args):
+    """--transfer, as the paragraph about it at the top of this file says."""
+    rest, at, i = [], 0, 0
+    while i < len(args):
+        a = args[i]
+        if a == "--said-at":
+            if i + 1 >= len(args) or at:
+                print(USAGE)
+                return 2
+            at = said_at(args[i + 1])
+            if at is None:
+                print('Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-01-15 09:30:00 UTC".')
+                return 2
+            i += 2
+            continue
+        if a != "--transfer":
+            rest.append(a)
+        i += 1
+    if any(a in FLAGS + MODIFIERS + VALUED for a in rest) or not rest:
+        print(USAGE)
+        return 2
+    data = rest.pop() if len(rest) > 1 and os.path.isabs(rest[-1]) else A.FALLBACK
+    target = steward_table.managed_id(rest[0])
+    if not target or steward_table.is_other(target):
+        print("Not done: %s is not a Claude Code session id; only a Claude Code conversation can be a supervisor." % rest[0])
+        return 1
+    names = rest[1:] or (read_input().split() if not sys.stdin.isatty() else [])
+    steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if not SESSION_NAME.match(steward):
+        print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation.")
+        return 1
+    me = steward.lower()
+    if target == me:
+        print("Not done: the target is this supervisor itself.")
+        return 1
+    keys = []
+    for n in names:
+        key = steward_table.managed_id(n)
+        if not key:
+            print("Not done: %s is neither a Claude Code session id nor a key." % n)
+            return 1
+        if key not in keys:
+            keys.append(key)
+    if not keys:
+        print("Not done: no conversation was named.")
+        return 1
+    if len(keys) > TRANSFER_MAX:
+        print("Not done: %d conversations were named; give at most %d at a time." % (len(keys), TRANSFER_MAX))
+        return 1
+    table = stewards_table(data)
+    refused = []
+    for key in keys:
+        lead = steward_table.lead_of(table, key)
+        why = "it is the target" if key == target else "it is a supervisor" if key in table \
+            else "it is not on your list" if not steward_table.manages(table, me, key) \
+            else "it is led by %s; you observe it" % steward_table.name_of(table, lead) if lead and lead != me else ""
+        refused.append((key, why))
+    for key, why in refused:
+        if why:
+            t = steward_table.title_of(table, key)
+            print("Not moved: %s: %s." % ('"%s" (%s)' % (t, key) if t else key, why))
+    keys = [key for key, why in refused if not why]
+    if not keys:
+        return 1
+    directory = os.path.join(data, RELAY_DIR)
+    request_file, result = write_request(directory, {
+        "id": str(uuid.uuid4()), "action": "transfer", "to": target, "ids": keys, "text": "", "steward": me,
+        "saidAt": at, "terms": {key: steward_table.term_of(table, key) for key in keys}, "at": int(time.time() * 1000)})
+    deadline = time.time() + WAIT_SECONDS
+    while time.time() < deadline:
+        if os.path.exists(result):
+            try:
+                with open(result, encoding="utf-8") as fh:
+                    r = json.load(fh)
+            except (OSError, ValueError):
+                time.sleep(0.2)
+                continue
+            try:
+                os.remove(result)
+            except OSError:
+                pass
+            said = r.get("said") if isinstance(r.get("said"), dict) else {}
+            if said.get("text"):
+                print('The user\'s message that asked for it: %s UTC, "%s"' % (
+                    time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime((said.get("at") or 0) / 1000)), said["text"]))
+            each = [e for e in listed(r.get("results")) if isinstance(e, dict)]
+            if not each:
+                print("Not done: %s" % end(r.get("reason") or r.get("outcome") or "no answer"))
+                return 1
+            for e in each:
+                key = str(e.get("key") or "")
+                who = '"%s" (%s)' % (e.get("title"), key) if e.get("title") else key
+                if e.get("outcome") == "moved":
+                    print("Moved: %s." % who)
+                else:
+                    print("Not moved: %s: %s" % (who, end(e.get("reason") or e.get("outcome") or "no reason given")))
+            if isinstance(r.get("targetLine"), str) and r["targetLine"]:
+                print(r["targetLine"])
+            return 0 if all(e.get("outcome") == "moved" for e in each) and len(each) == len(refused) else 1
+        time.sleep(0.25)
+    try:
+        os.remove(request_file)
+        print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(data, me))
+    except OSError:
+        print("Unclear whether it was done: a window took the request but gave no answer in time.")
+    return 1
+
+
 def end(reason):
     """`reason` as the end of a sentence: the window's reasons end with their own full stop, older ones do not."""
     reason = str(reason).rstrip()
@@ -548,6 +690,8 @@ def main(argv):
         return 2
     if "--archive" in args:
         return archive(args)
+    if "--transfer" in args:
+        return transfer(args)
     action = next((a for a in args if a in FLAGS), "")
     confirmed = "--confirmed" in args
     listing = "--windows" in args

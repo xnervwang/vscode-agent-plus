@@ -11,6 +11,8 @@ Several stewards can manage the same conversation, but a steward is never on a l
 of its list ticked by hand rather than added by "all"; it is written only for a steward with "all" on. "title" is the
 steward's own title, and "newSince", "newSkip" and "newBefore" belong to its "New conversations" switch. "since" gives
 when the steward started managing each conversation, and "allSince" when "All, including new ones" was turned on.
+"allSkip" lists the conversations a steward with "all" on does not manage, because the user moved them to another
+steward (steward-relay.py --transfer); it is written only with "all" on.
 
 Of the stewards that manage a conversation, one is its lead, the only one that may act on it; the others observe it.
 Version 4 keeps the leads beside the stewards: "leads" maps a key to { lead, term, at, why, was, pending, tell }, where
@@ -42,7 +44,7 @@ KEY = re.compile(r"^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$
 OTHER_SOURCES = ("opencode-plus",)
 LABELS = {"opencode-plus": "OpenCode Agent Plus"}
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-WHY = ("first", "opened", "new", "migrated", "takeover", "panel", "dead", "dropped", "archived", "none")
+WHY = ("first", "opened", "new", "migrated", "takeover", "panel", "dead", "dropped", "archived", "none", "handover")
 TELL_KINDS = ("handover", "intro", "farewell")
 MAX_TELL = 4000
 TICKET_SECONDS = 30 * 60
@@ -130,6 +132,7 @@ def entries_of(data):
                     "names": names, "paths": paths,
                     "since": {m: _positive(began.get(m)) for m in manages if _positive(began.get(m))},
                     "allSince": _positive(v.get("allSince")), "at": _when(v.get("at")), "all": v.get("all") is True,
+                    "allSkip": _ids(v.get("allSkip"), sid) if v.get("all") is True else [],
                     "title": v["title"][:MAX_NAME] if isinstance(v.get("title"), str) else "",
                     "newSince": since, "newSkip": _ids(v.get("newSkip"), sid) if since else [],
                     "newBefore": _ids(v.get("newBefore"), sid) if since else []}
@@ -210,7 +213,7 @@ def settle(entries):
              "names": {c: e["names"][c] for c in kept if c in e["names"]},
              "paths": {c: e["paths"][c] for c in kept if c in e.get("paths", {})},
              "since": {c: e["since"][c] for c in kept if c in e.get("since", {})}, "allSince": e.get("allSince") or 0,
-             "at": e["at"], "all": e["all"],
+             "at": e["at"], "all": e["all"], "allSkip": [c for c in e.get("allSkip") or [] if c not in kept] if e["all"] else [],
              "title": e.get("title") or "", "newSince": since,
              "newSkip": list(e.get("newSkip") or []) if since else [], "newBefore": list(e.get("newBefore") or []) if since else []}
         if not is_steward(t):
@@ -262,11 +265,12 @@ def read(directory):
 
 
 def manages(table, steward, sid):
-    """Whether `steward` manages `sid`: `sid` is on its list, or `steward` has "all" on and `sid` is not a steward."""
+    """Whether `steward` manages `sid`: `sid` is on its list, or `steward` has "all" on and `sid` is neither a steward nor
+    one it was moved away from."""
     t = table.get(steward)
     if not t:
         return False
-    return sid in t["manages"] or (t["all"] and sid != steward and sid not in table)
+    return sid in t["manages"] or (t["all"] and sid != steward and sid not in table and sid not in t.get("allSkip", []))
 
 
 def stewards_of(table, sid):
