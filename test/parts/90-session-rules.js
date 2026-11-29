@@ -93,9 +93,11 @@ module.exports = async ({ eq, root }) => {
   'pinned rows stay in the order they were pinned, latest first, even when one runs; Archived lists the latest archived first');
 
   /* ── Filters and counts ── */
-  const mixed = [row({ title: 'a', here: true }), row({ title: 'b', activity: 'working' }), row({ title: 'c', activity: 'background', asks: true }),
-    row({ title: 'd', activity: 'waiting' }), row({ title: 'e' })];
-  eq(R.counts(mixed), { all: 5, open: 1, running: 2, needs: 2 }, 'the chips count All, Open (in this window), Running (a turn or background work) and Needs you');
+  const mixed = [row({ title: 'a', here: true, pinned: true }), row({ title: 'b', activity: 'working' }), row({ title: 'c', activity: 'background', asks: true }),
+    row({ title: 'd', activity: 'waiting' }), row({ title: 'e', pinned: true })];
+  eq(R.counts(mixed), { all: 5, open: 1, running: 2, needs: 2, pinned: 2 },
+    'the chips count All, Open (in this window), Running (a turn or background work), Needs you and Pinned');
+  eq(mixed.filter((r) => R.passes(r, 'pinned')).map((r) => r.title), ['a', 'e'], 'Pinned keeps the pinned rows, open or not, and only those');
 
   /* ── Archiving on its own ── */
   const old = { lastActiveAt: now - 20 * DAY };

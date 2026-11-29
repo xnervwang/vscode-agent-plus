@@ -17,7 +17,7 @@
 
 const DAY_MS = 24 * 3600 * 1000;
 const DOTS = ['red', 'redRing', 'green', 'greenRing', ''];
-const FILTERS = ['all', 'open', 'running', 'needs'];
+const FILTERS = ['all', 'open', 'running', 'needs', 'pinned'];
 
 /* Red for whatever waits on the user: a dialog, or a question in the plan asked after their last message. Both come
    before a turn or background work running. A question while a turn or background work runs is drawn as a ring, since
@@ -100,6 +100,7 @@ function passes(row, filter) {
   if (filter === 'open') return !!row.here;
   if (filter === 'running') return runs(row);
   if (filter === 'needs') return row.detail !== false && needsYou(row);
+  if (filter === 'pinned') return !!row.pinned;
   return true;
 }
 

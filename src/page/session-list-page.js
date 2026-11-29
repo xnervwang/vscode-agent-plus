@@ -30,7 +30,7 @@
   const saved = host.getState() || {};
   const ui = {
     collapsed: Object.assign({ account: true, closed: true, archived: true }, saved.collapsed || {}),
-    filter: ['all', 'open', 'running', 'needs'].includes(saved.filter) ? saved.filter : 'all',
+    filter: ['all', 'open', 'running', 'needs', 'pinned'].includes(saved.filter) ? saved.filter : 'all',
     hidden: Object.assign({}, saved.hidden || {}),
     search: typeof saved.search === 'string' ? saved.search : '',
     searchOpen: typeof saved.search === 'string' && saved.search !== '',
@@ -143,7 +143,7 @@
   fitHover();
   new MutationObserver(fitHover).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
   const chips = el('div', 'sl-chips');
-  const CHIPS = [['all', 'All'], ['open', 'Open'], ['running', 'Running'], ['needs', 'Needs you']];
+  const CHIPS = [['all', 'All'], ['open', 'Open'], ['running', 'Running'], ['needs', 'Needs you'], ['pinned', 'Pinned']];
   const chipEls = new Map(CHIPS.map(([k, label]) => {
     const b = button('sl-chip', '', el('span', '', label), el('span', 'sl-chip-n', '0'));
     b.dataset.chip = k;
@@ -490,6 +490,7 @@
     if (ui.filter === 'open' && !row.here) return false;
     if (ui.filter === 'running' && !row.runs) return false;
     if (ui.filter === 'needs' && !row.needs) return false;
+    if (ui.filter === 'pinned' && !row.pinned) return false;
     const q = term();
     return !q || matches(row, q);
   }

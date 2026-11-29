@@ -1846,7 +1846,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(ungrouped.indexOf(SLT.run) < ungrouped.indexOf(SLT.cc) && ungrouped.indexOf(SLT.cc) < ungrouped.indexOf(SLT.bg) && ungrouped.indexOf(SLT.weeks) < ungrouped.indexOf(SLT.month),
       'Ungrouped is in order of the last message, newest first, across the agents', ungrouped);
     const chips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
-    check(chips.needs === 3 && chips.running === 5 && chips.open === 1, 'the chips count both red dots for Needs you, the five running for Running, and the one open here for Open', chips);
+    check(chips.needs === 3 && chips.running === 5 && chips.open === 1 && chips.pinned === 0,
+      'the chips count both red dots for Needs you, the five running for Running, the one open here for Open, and none for Pinned', chips);
     const four = await until(async () => { const c = await needCounts(); return sameCount(c) && c.chip === 3 && c; }, 15000, 300) || await needCounts();
     check(sameCount(four) && four.chip === 3, 'the status bar\'s N conversations need you, the Conversations tab\'s badge and the session list\'s badge in the activity bar say 3, the same as the Needs you chip', four);
     /* The attention file of a window of another project: a conversation its session list counts, and a wait that no
@@ -2278,6 +2279,16 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       return width > min + 1 ? { title: t.textContent, width: Math.round(width), min, badge: cut[0].textContent } : null;
     }).filter(Boolean));
     check(!early.length, 'a badge is cut only once its row\'s title is down to its narrowest', early);
+    /* Pinned, the last chip, keeps the three pinned rows and counts them. */
+    await sl.locator('.sl-chip[data-chip="pinned"]').click();
+    const pinnedOnly = await slWait((r) => sameList(r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title).sort(), [SLT.quiet, SLT.month, SLT.weeks].sort()) && r);
+    const pinChip = await sl.evaluate(() => { const c = [...document.querySelectorAll('.sl-chip')]; const p = c.find((x) => x.dataset.chip === 'pinned');
+      return { last: c[c.length - 1] === p, after: c.indexOf(p) === c.findIndex((x) => x.dataset.chip === 'needs') + 1, n: p ? Number(p.lastChild.textContent) : -1, on: !!p && p.classList.contains('sl-on') }; });
+    check(!!pinnedOnly && pinChip.last && pinChip.after && pinChip.n === 3 && pinChip.on,
+      'the Pinned chip, after Needs you, keeps only the three pinned conversations and counts 3', { pinChip, shown: (pinnedOnly || await slRows()).filter((x) => x.shown).map((x) => x.title) });
+    await slAway();
+    await look('sessions-pinned-filter', { expect: 'Under the New bar the chips All, Open, Running, Needs you and Pinned, each with its count; Pinned is chosen, in the button colour, and reads 3. The list below holds only Quiet for three weeks, Quiet for a month and Nothing going on, each with its purple pin.' }, sidebarBox());
+    await sl.locator('.sl-chip[data-chip="all"]').click();
     for (const t of [SLT.month, SLT.weeks]) await slAct(t, 'unpin');
     await patch('sl-month', { lastActiveAt: Date.now() - 30 * DAY });
     await slAct(SLT.unread, 'rename');
@@ -2674,7 +2685,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       const on = await pixelOf(sl.locator('.sl-chip.sl-on'), 4), off = await pixelOf(sl.locator('.sl-chip[data-chip="all"]'), 4);
       return { on, off, contrast: on && off ? contrast(on, off) : 0, grey: off ? Math.max(...off) - Math.min(...off) : 99 };
     };
-    const CHIPS_LOOK = 'under the New bar, the chips All, Open, Running and Needs you with their counts. Running, the chosen chip, has the button colour and light text; the other three are a neutral grey with ordinary text.';
+    const CHIPS_LOOK = 'under the New bar, the chips All, Open, Running, Needs you and Pinned with their counts. Running, the chosen chip, has the button colour and light text; the other four are a neutral grey with ordinary text.';
     let c = await chipsDrawn();
     check(c.contrast >= 1.5 && c.grey <= 12, 'dark: the chips not chosen are grey, and the chosen one stands out against them', c);
     await look('sessions-chips-dark', { expect: `The top of the list in a dark theme: ${CHIPS_LOOK}` }, sl.locator('.sl-top'));
