@@ -18,7 +18,6 @@ const path = require('path');
 const { boot } = require('../boot');
 
 module.exports = async ({ eq, tmp, root, wait }) => {
-  /* Two windows' attention files: each reads what the other's session list counts and hides, and not its own. */
   {
     const at = require(path.join(root, 'src', 'attention.js'));
     const adir = tmp('attention-two');
@@ -94,7 +93,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return [m ? Number(m[1]) : 0, tab ? tab.value : 0, views.sessionList.model().counts.needs, view.badge ? view.badge.value : 0];
   };
   const settle = async (n) => { for (let t = 0; t < 5000 && four().join() !== [n, n, n, n].join(); t += 20) await wait(20); return four(); };
-  /* While a change goes through, every look at the four finds them equal. */
+  /* Samples the four while a change goes through and keeps the samples in which they differ. */
   const watchAll = async (ms) => {
     const seen = [];
     for (let t = 0; t < ms; t += 5) { seen.push(four()); await wait(5); }

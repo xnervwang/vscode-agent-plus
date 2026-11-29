@@ -147,10 +147,10 @@ function resultsOf(answer, ids, why) {
 }
 
 /*
- * `host` is { vscode, registry, say, trusted(), settings(), memento, globalMemento, asksOf(sourceId, session), waitOf(sourceId,
- * sessionId), open(target), shared(name) }. `asksOf` says how many questions the conversation's plan puts to the user
- * after their last message; `waitOf` gives { waitingFor } while any window reports the conversation waiting for the
- * user, else null; `open` brings another window's conversation forward (src/window-open.js).
+ * `host` is { vscode, registry, say, trusted(), settings(), memento, globalMemento, asksOf(sourceId, session,
+ * { near }), waitOf(sourceId, sessionId), open(target), shared(name) }. `asksOf` says how many questions the conversation's plan
+ * puts to the user after their last message; `waitOf` gives { waitingFor } while any window reports the conversation
+ * waiting for the user, else null; `open` brings another window's conversation forward (src/window-open.js).
  */
 function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid } = {}) {
   const { vscode, registry, say = () => {} } = host;
@@ -1218,7 +1218,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* What Needs you counts, as of the last build: [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog,
        questions }], frozen. */
     needing: () => needList,
-    /* [sourceId, sessionId] of the hidden rows that Needs you would keep, as of the last build. */
+    /* [sourceId, sessionId] of the hidden rows that Needs you would keep. */
     quiet: () => quietList,
     /* Whether the list has a row for that conversation, hidden or not. */
     has: (sourceId, sessionId) => rows.has(keyOf(sourceId, sessionId)),
