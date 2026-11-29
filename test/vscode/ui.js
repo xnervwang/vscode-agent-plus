@@ -941,7 +941,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
 
   await step('status-entry', async () => {
     needs('question-rows');
-    const st = await entry('conversations');
+    /* The step before may have just changed the conversations listed, and the count follows once the list is built again. */
+    const st = await until(async () => { const e = await entry('conversations'); return e && /1 conversation needs you/.test(e.text) && e; }, 10000, 300)
+      || await entry('conversations');
     check(!!st && /1 conversation needs you/.test(st.text), 'the status bar entry says 1 conversation needs you', st);
     const tip = await hoverText(entryLoc('conversations'));
     check(tip.startsWith('1 conversation needs you:') && tip.includes('Asked about the release branch · 1 question') && !tip.includes('Asked days ago')
