@@ -1800,6 +1800,30 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(chips.needs === 3 && chips.running === 5 && chips.open === 1, 'the chips count both red dots for Needs you, the five running for Running, and the one open here for Open', chips);
     const four = await until(async () => { const c = await needCounts(); return sameCount(c) && c.chip === 3 && c; }, 15000, 300) || await needCounts();
     check(sameCount(four) && four.chip === 3, 'the status bar\'s N conversations need you, the Conversations tab\'s badge and the session list\'s badge in the activity bar say 3, as Needs you does', four);
+    /* A window of another project, as its attention file tells the others: a conversation its session list counts, and a
+       wait that no session list has. Both add to the status bar and the Conversations tab's badge only. */
+    const awayFile = path.join(profile.shared, 'attention', `${Date.now().toString(36)}-0f0f0f0f.json`);
+    fs.mkdirSync(path.dirname(awayFile), { recursive: true });
+    fs.writeFileSync(awayFile, JSON.stringify({ format: 1, at: Date.now(), front: [], settled: [], project: 'billing-service',
+      needs: [{ sourceId: 'codex', sessionId: 'away-asks', title: 'Which rounding rule for refunds', cwd: '/work/billing-service', dialog: false, questions: 1 }],
+      quiet: [],
+      items: [{ sourceId: 'codex', sessionId: 'away-waits', title: 'Approve the schema migration', cwd: '/work/scripts', state: 'prompt', activity: 'waiting',
+        unseen: false, lastActiveAt: Date.now() - 60e3, waitingFor: { kind: 'permission', tool: 'Bash' } }] }));
+    const more = await until(async () => { const c = await needCounts(); return c.status === 5 && c.tab === 5 && c.chip === 3 && c.bar === 3 && c; }, 15000, 300) || await needCounts();
+    check(more.status === 5 && more.tab === 5 && more.chip === 3 && more.bar === 3,
+      'another project\'s conversations needing the user make the status bar and the Conversations tab\'s badge say 5, and Needs you and its badge stay at 3', more);
+    await toastWith('Approve the schema migration', 8000);
+    await clearToasts();
+    const awayTip = await hoverText(entryLoc('conversations'));
+    check(awayTip.startsWith('5 conversations need you:') && awayTip.includes('Which rounding rule for refunds · 1 question · in billing-service')
+      && awayTip.includes('Approve the schema migration (approve Bash) · in scripts') && awayTip.split('\n').filter((l) => / · in /.test(l)).length === 2,
+    'the hover ends the line of each conversation of another project with that project\'s name, and names no project for those of this one', awayTip);
+    await look('attention-other-project', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 5 conversations need you, reading 5 conversations need you:, then the two headings. Which rounding rule for refunds · 1 question · in billing-service is under Waiting for your answer to a question in their plan:, and Approve the schema migration (approve Bash) · in scripts under Waiting for you to approve something or answer:. The other lines name no project.' },
+      page.locator('.monaco-hover, .workbench-hover').first());
+    await unhover();
+    fs.unlinkSync(awayFile);
+    const back = await until(async () => { const c = await needCounts(); return sameCount(c) && c.chip === 3 && c; }, 15000, 300) || await needCounts();
+    check(sameCount(back) && back.chip === 3, 'once that window has gone, the four say 3 again', back);
     const whole = await sl.evaluate(() => { const s = document.querySelector('.sl-new-half.sl-primary span'); return !!s && s.scrollWidth <= s.clientWidth + 1 && s.textContent; });
     check(whole === 'New in tab', 'the New bar\'s default half shows its whole label', whole);
     const heads = await sl.evaluate(() => [...document.querySelectorAll('.sl-section')].filter((x) => !x.classList.contains('sl-hidden') && x.dataset.key !== 'account')
