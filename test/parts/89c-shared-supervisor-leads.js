@@ -207,9 +207,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'the supervisor taking the conversation over is told to wait until the hand-over is done');
   }
 
-  /* The window's reasons are printed as they are. */
+  /* The window's reasons are printed as they are. Each reason gets a data directory of its own, so the reasons run at
+     once, and its four requests run one after another. */
   {
-    const d = world();
     const reasons = [
       `"Fix the build" is led by ${NAME(OBS)}; you observe it. To act on it, run steward-relay.py --take-lead ${M} --ask and ask the user.`,
       `"Fix the build" has no lead supervisor now; run steward-relay.py --take-lead ${M} --ask and ask the user.`,
@@ -219,14 +219,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
       `The take-over question for "Fix the build" was asked more than 30 minutes ago. Ask the user again with --take-lead ${M} --ask.`,
       `Only ${NAME(LEAD)}, the lead handing "Fix the build" over, can run --hand-over.`,
     ];
-    const sends = [], renames = [], takes = [], gives = [];
-    for (const reason of reasons) {
+    const each = await Promise.all(reasons.map(async (reason) => {
+      const d = world();
       const refuse = () => ({ outcome: 'refused', reason });
-      sends.push((await relay(d, LEAD, [M], { input: 'Go on.', answer: refuse })).out.trim());
-      renames.push((await relay(d, LEAD, ['--rename', M], { input: 'Build fix', answer: refuse })).out.trim());
-      takes.push((await relay(d, OBS, ['--take-lead', M, '--ask'], { answer: refuse })).out.trim());
-      gives.push((await relay(d, LEAD, ['--hand-over', M], { input: 'Over to the night supervisor.', answer: refuse })).out.trim());
-    }
+      return [
+        (await relay(d, LEAD, [M], { input: 'Go on.', answer: refuse })).out.trim(),
+        (await relay(d, LEAD, ['--rename', M], { input: 'Build fix', answer: refuse })).out.trim(),
+        (await relay(d, OBS, ['--take-lead', M, '--ask'], { answer: refuse })).out.trim(),
+        (await relay(d, LEAD, ['--hand-over', M], { input: 'Over to the night supervisor.', answer: refuse })).out.trim(),
+      ];
+    }));
+    const [sends, renames, takes, gives] = [0, 1, 2, 3].map((i) => each.map((r) => r[i]));
     eq([sends, renames, takes, gives],
       [reasons.map((r) => `Not sent: ${r}`), reasons.map((r) => `Not done: ${r}`), reasons.map((r) => `Not done: ${r}`),
         reasons.map((r) => `Not done: ${r}`)],
@@ -322,28 +325,34 @@ module.exports = async ({ eq, note, tmp, root }) => {
       + 'conversation has no lead; the observers are not named');
   }
 
-  /* No window takes the request: the one showing the conversation runs an older build, which leaves new requests alone. */
+  /* No window takes the request: the one showing the conversation runs an older build, which leaves new requests alone.
+     Each run waits out its second, so the four run at once. */
   {
-    const quick = (data, as, argv, input) => {
-      const r = cp.spawnSync(python, ['-B', '-c', [
+    const quick = (data, as, argv, input) => new Promise((resolve) => {
+      const kid = cp.spawn(python, ['-B', '-c', [
         'import importlib.util, sys',
         'spec = importlib.util.spec_from_file_location("relay", sys.argv[1])',
         'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
         'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = 1',
         'sys.exit(m.main(["steward-relay.py"] + sys.argv[2:]))'].join('\n'), path.join(hooks, 'steward-relay.py'), ...argv, data],
-      { input, encoding: 'utf8', env: { ...env, CLAUDE_CODE_SESSION_ID: as } });
-      return [r.status, (r.stdout || r.stderr).trim(), fs.readdirSync(path.join(data, 'relay')).length];
-    };
+      { env: { ...env, CLAUDE_CODE_SESSION_ID: as } });
+      let out = '', err = '';
+      kid.stdout.on('data', (d) => { out += d; });
+      kid.stderr.on('data', (d) => { err += d; });
+      kid.stdin.end(input);
+      kid.on('close', (status) => resolve([status, (out || err).trim(), fs.readdirSync(path.join(data, 'relay')).length]));
+    });
     const reload = ' The VS Code window "Main" shows it but took no request; it may run an older build of Claude Code Plus, which does '
       + 'not take requests from this one. Ask the user to reload that window.';
-    eq([quick(world(), LEAD, [M], 'Go on.'), quick(world({ showing: [LEAD, M] }), LEAD, [M], 'Go on.'),
-      quick(world({ showing: [M] }), OBS, ['--take-lead', M, '--ask'], '')], [
+    const [plain, older, own, ownShown] = await Promise.all([quick(world(), LEAD, [M], 'Go on.'), quick(world({ showing: [LEAD, M] }), LEAD, [M], 'Go on.'),
+      quick(world({ showing: [M] }), OBS, ['--take-lead', M, '--ask'], ''), quick(world({ showing: [OBS] }), OBS, ['--take-lead', M, '--ask'], '')]);
+    eq([plain, older, own], [
       [1, 'Not done: no VS Code window that shows that conversation took the request. If no window has it open, --resume opens it.', 0],
       [1, `Not done: no VS Code window that shows that conversation took the request.${reload}`, 0],
       [1, 'Not done: no VS Code window showing this supervisor conversation took the request.', 0]],
     'a request no window took is withdrawn, and if a window shows the conversation the script says it may run an older build and '
       + 'should be reloaded');
-    eq(quick(world({ showing: [OBS] }), OBS, ['--take-lead', M, '--ask'], '')[1],
+    eq(ownShown[1],
       `Not done: no VS Code window showing this supervisor conversation took the request.${reload}`,
       'the same when the window showing the supervisor should take the request itself');
   }
