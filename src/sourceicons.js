@@ -17,10 +17,9 @@ const path = require('path');
 const { writeAtomic } = require('./files');
 const { readBounded } = require('./bounded');
 
-/* charts.blue, charts.red and charts.green in the default themes, for the session list's dots as
-   src/conversations-view.js colours them. `ring` draws the dot hollow; '' is the logo alone. */
+/* charts.red and charts.green in the default themes, for the session list's dots as src/conversations-view.js colours
+   them. `ring` draws the dot hollow; '' is the logo alone. */
 const COLORS = {
-  blue: { light: '#1a85ff', dark: '#3794ff' },
   red: { light: '#e51400', dark: '#f14c4c' },
   redRing: { light: '#e51400', dark: '#f14c4c', ring: true },
   green: { light: '#388a34', dark: '#89d185' },

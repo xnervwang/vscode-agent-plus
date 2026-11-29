@@ -10,8 +10,7 @@
  *
  * A conversation counts as asking the user something when a question row in its plan is newer than the user's last
  * message, as in the Conversations view (src/conversations.js activityOf). Plans are read only for conversations active
- * in the last ASKS_DAYS days, since the list may hold thousands, plus any that are open or running, however old, as
- * the status bar's count covers those too.
+ * in the last ASKS_DAYS days, since the list may hold thousands, plus any that are open or running, however old.
  */
 const sources = require('./sources');
 const { planQuestions } = require('./folders');
@@ -26,8 +25,9 @@ const CLOSED_KEY = 'agentPlus.lastClosedWasConversation';
 const ASKS_DAYS = 14;
 
 /*
- * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), openElsewhere(target) }
- * from src/views.js; `planOf` gives { plan } and `openElsewhere` brings another window's conversation forward.
+ * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), waitOf(sourceId,
+ * sessionId), openElsewhere(target) } from src/views.js; `planOf` gives { plan }, `waitOf` what another window reports
+ * the conversation waiting for (src/session-list.js), and `openElsewhere` brings another window's conversation forward.
  */
 function startSessionList(host, opts = {}) {
   const { vscode, context, registry, say } = host;
@@ -42,12 +42,13 @@ function startSessionList(host, opts = {}) {
       hideBackground: c.get('hideBackground', true) !== false,
       tempMinutes: (() => { const v = Number(vscode.workspace.getConfiguration(TEMP_SETTINGS).get('deleteAfterMinutes', 10)); return Number.isFinite(v) ? Math.max(1, Math.min(1440, Math.floor(v))) : 10; })() };
   };
+  /* How many questions of the plan were asked after the user's last message; 0 without a lastUserAt. */
   const asksOf = (sourceId, s, { near = false } = {}) => {
-    if (!(s.lastUserAt > 0) || (!near && now() - (s.lastActiveAt || 0) > ASKS_DAYS * 86400e3)) return false;
+    if (!(s.lastUserAt > 0) || (!near && now() - (s.lastActiveAt || 0) > ASKS_DAYS * 86400e3)) return 0;
     const got = host.planOf(sourceId, s.sessionId);
     const plan = got && got.plan;
-    if (!plan || plan.error) return false;
-    return planQuestions(plan.nodes).some((q) => q.since > s.lastUserAt);
+    if (!plan || plan.error) return 0;
+    return planQuestions(plan.nodes).filter((q) => q.since > s.lastUserAt).length;
   };
   let lastClosed = false;
   const setClosed = (on) => {
@@ -57,7 +58,7 @@ function startSessionList(host, opts = {}) {
   };
   const list = createSessionList({
     vscode, registry, say, trusted: host.trusted, settings, memento: context.workspaceState, globalMemento: context.globalState,
-    asksOf, open: host.openElsewhere, shared: host.shared, closed: () => setClosed(true),
+    asksOf, waitOf: host.waitOf, open: host.openElsewhere, shared: host.shared, closed: () => setClosed(true),
   }, opts.list || {});
   const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say });
   keep(vscode.window.registerWebviewViewProvider(VIEW_ID, view));

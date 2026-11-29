@@ -30,6 +30,7 @@ const waitReason = require('./wait-reason');
 const windowOpen = require('./window-open');
 const planSummary = require('./plan-summary');
 const { startSessionList } = require('./session-list-host');
+const sessionRules = require('./session-rules');
 const noticeTime = require('./notice-time');
 
 const CONFIG = 'agentPlus';
@@ -183,43 +184,63 @@ function create(host, opts = {}) {
   const conversationsLang = () => conversationsText.language(vscode.env.language);
   const statusEntry = keep(vscode.window.createStatusBarItem('agentPlus.conversations', vscode.StatusBarAlignment.Right, 100));
   statusEntry.name = 'Conversations';
-  /* The conversations in any window that wait for the user or stopped with a reply the user has not read, as
-     paintAttention below last set them. */
-  let attentionItems = [];
-  /* One entry counts the conversations held up by the user: running ones in the Conversations view whose plan has a
-     question that holds them up (src/conversations.js asksYou), and those in any window waiting for the user to approve
-     something or answer, each counted once; a stopped one with an unread reply is not, as its notification covers it.
-     It counts conversations, not questions: the plan bar a feature extension draws counts the questions of one. With
-     the Conversations view turned off it shows only the waiting ones, and a click opens their list rather than the
-     hidden view. The Conversations view's badge shows the same number in the same words: a question put before the
-     user's last message, which may be one they answered, counts in neither. */
+  /* The session list (src/session-list.js), once made below. */
+  let listed = null;
+  const keyOfPair = (c) => `${c.sourceId}\n${c.sessionId}`;
+  /*
+   * The conversations that need the user, each once: those the session list's Needs you filter keeps as of its last
+   * build (src/session-rules.js needsYou), which also takes in the waits other windows report. A source that keeps no
+   * session list adds its conversations in the Conversations view that need the user, and those any window reports
+   * waiting for it. The status bar entry, the Conversations view's badge, the list's Needs you count and its badge
+   * therefore show one number. [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog, questions, listKey }], `listKey`
+   * being the session list's key of a row it has.
+   */
+  const needing = () => {
+    const out = new Map();
+    for (const r of listed ? listed.needing() : []) out.set(keyOfPair(r), Object.assign({}, r, { key: keyOfPair(r), listKey: r.key }));
+    const outside = (id) => { const s = registry.get(id); return !s || !sources.supports(s, 'sessions'); };
+    const tree = conversationsOn() ? conversationsTree.data : NO_CONVERSATIONS;
+    for (const c of tree.running.concat(tree.stopped)) {
+      if (!c.needs || !outside(c.sourceId) || out.has(keyOfPair(c))) continue;
+      const waitingFor = c.activity === 'waiting' ? c.waitingFor || null : null;
+      out.set(keyOfPair(c), { key: keyOfPair(c), sourceId: c.sourceId, sessionId: c.sessionId, title: c.title, cwd: c.cwd || '', waitingFor,
+        dialog: sessionRules.dialogOf({ activity: c.activity, waitingFor }), questions: c.asksYou ? c.questions.length : 0 });
+    }
+    /* A window reports no questions with a wait, so those of the plan are read here. */
+    const asked = (it) => { const got = planOf(it.sourceId, it.sessionId); return got.plan && !got.plan.error ? folders.planQuestions(got.plan.nodes).length : 0; };
+    for (const it of needs.waiting()) {
+      if (!outside(it.sourceId) || out.has(keyOfPair(it))) continue;
+      out.set(keyOfPair(it), { key: keyOfPair(it), sourceId: it.sourceId, sessionId: it.sessionId, title: it.title, cwd: it.cwd || '',
+        waitingFor: it.waitingFor || null, dialog: sessionRules.dialogOf(it), questions: asked(it) });
+    }
+    return [...out.values()];
+  };
+  /* One entry counts the conversations that need the user (needing() above), with the Conversations view's badge
+     showing the same number in the same words. It counts conversations, not questions: the plan bar a feature extension
+     draws counts the questions of one. With the Conversations view turned off it shows only while some conversation
+     needs the user, and a click opens their list rather than the hidden view. */
   const paintConversations = () => {
     const t = conversationsText.textFor(conversationsTree.lang);
     conversationsView.title = t.view;
-    const listed = conversationsOn();
-    const running = conversationsTree.data.running, asking = listed ? running.filter((c) => c.asksYou) : [];
-    const seen = attentionItems.filter((it) => it.kind === 'waiting');
-    const keyOf = (c) => `${c.sourceId}\n${c.sessionId}`;
-    const count = new Set([...asking, ...seen].map(keyOf)).size;
+    const listedView = conversationsOn();
+    const running = conversationsTree.data.running;
+    const all = needing();
+    const count = all.length;
     conversationsView.badge = count ? { value: count, tooltip: t.status(count) } : undefined;
-    if (!active || (!listed && !count)) { statusEntry.hide(); return; }
-    statusEntry.command = listed ? 'agentPlus.showConversations' : 'agentPlus.showAttention';
+    if (!active || (!listedView && !count)) { statusEntry.hide(); return; }
+    statusEntry.command = listedView ? 'agentPlus.showConversations' : 'agentPlus.showAttention';
     statusEntry.text = '$(comment-discussion) ' + (count ? t.status(count) : t.statusIdle(running.length));
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
     const why = (it) => { const b = waitReason.brief(it.waitingFor); return b ? ` (${b})` : ''; };
-    /* The hover names each conversation once, as the count does. One that waits on its plan's question, or on nothing it
-       names, is listed with its questions; one that waits for something else is listed with the waiting ones, its
-       questions after what it waits for. */
-    const questionsOf = new Map(asking.map((c) => [keyOf(c), c.questions.length]));
-    const other = (it) => !!it.waitingFor && it.waitingFor.kind !== 'planQuestion';
-    const movedOut = new Set(seen.filter((it) => questionsOf.has(keyOf(it)) && other(it)).map(keyOf));
-    const plain = asking.filter((c) => !movedOut.has(keyOf(c)));
-    const waiting = seen.filter((it) => !questionsOf.has(keyOf(it)) || movedOut.has(keyOf(it)));
-    const asked = (it) => (questionsOf.has(keyOf(it)) ? ` · ${t.questions(questionsOf.get(keyOf(it)))}` : '');
+    /* The hover names each conversation once, as the count does. One that waits on its plan's questions is listed with
+       them; one that waits for something else is listed with the waiting ones, its questions after what it waits for. */
+    const asked = (it) => (it.questions ? ` · ${t.questions(it.questions)}` : '');
+    const plain = all.filter((it) => !it.dialog && it.questions > 0);
+    const waiting = all.filter((it) => it.dialog || !(it.questions > 0));
     statusEntry.tooltip = count
       ? [t.statusWho(count),
-        ...group(t.statusAsking, plain, (c) => `${c.title} · ${t.questions(c.questions.length)}`),
+        ...group(t.statusAsking, plain, (it) => `${it.title} · ${t.questions(it.questions)}`),
         ...group(t.statusWaits, waiting, (it) => `${it.title}${why(it)}${asked(it)}`)].join('\n')
       : t.statusTip;
     /* The entry keeps the status bar's own colours; its text says when conversations need the user. A warning
@@ -232,7 +253,14 @@ function create(host, opts = {}) {
   const shared = (name) => path.join(opts.home || sharedHome(), name);
   const notifySettings = () => ({ enabled: cfg().get('notifications.enabled', true) !== false,
     finished: cfg().get('notifications.finished', true) !== false, waiting: cfg().get('notifications.waiting', true) !== false });
-  const paintAttention = (items) => { attentionItems = items || []; paintConversations(); };
+  /* A change in which conversations wait, or for what, is taken into the session list at once, and the count follows
+     it from there. */
+  let waitsSaid = '[]';
+  const paintAttention = () => {
+    const said = JSON.stringify(needs.waiting().map((it) => [it.key, it.waitingFor]).sort());
+    if (said !== waitsSaid) { waitsSaid = said; if (listed) listed.schedule(0); }
+    paintConversations();
+  };
   /* A plain message, since a progress notification can have only one button. Its time is when this window first saw
      the change: for a notice held back while no window had the focus, earlier than the notification itself. */
   const notify = (text, it) => {
@@ -304,8 +332,15 @@ function create(host, opts = {}) {
       return await opener.open(Object.assign({}, target, row), { elsewhere: true });
     } catch (e) { say('open: ' + ((e && e.message) || e)); return 'nowhere'; }
   };
-  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, openElsewhere }, opts.sessionList || {});
+  /* What any window reports a conversation waiting for, for its row in the session list. */
+  const waitOf = (sourceId, sessionId) => {
+    const it = needs.waiting().find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
+    return it ? { waitingFor: it.waitingFor || null } : null;
+  };
+  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waitOf, openElsewhere }, opts.sessionList || {});
   keep(sessionList);
+  listed = sessionList.list;
+  keep(listed.onDidChange(() => paintConversations()));
 
   let attentionLists = [];
   const listAll = async (entry, fallback) => {
@@ -580,6 +615,8 @@ function create(host, opts = {}) {
     if (workplan.refresh() || moved) paintBadge();
     recheckSummaries();
     refreshConversations(false);
+    /* A question added to or answered in a plan changes the list's dots, and the count with them. */
+    if (listed) listed.schedule(0);
   };
 
   /*
@@ -1025,15 +1062,23 @@ function create(host, opts = {}) {
       }
       await commands.answerQuestion(questionOf(c, q));
     },
+    /* The conversations the status bar counts, then those that stopped with a reply not read yet. */
     showAttention: async () => {
-      const items = needs.items();
-      if (!items.length) { noticeTime.info(vscode, 'No conversation needs you now.'); return; }
+      const t = conversationsText.textFor(conversationsLang());
+      const counted = needing();
+      const seen = new Set(counted.map((it) => it.key));
+      const finished = needs.items().filter((it) => it.kind === 'finished' && !seen.has(keyOfPair(it)));
+      if (!counted.length && !finished.length) { noticeTime.info(vscode, 'No conversation needs you now.'); return; }
       const several = registry.size > 1;
-      const pick = await vscode.window.showQuickPick(items.map((it) => ({ label: it.title,
-        description: `${it.kind === 'waiting' ? waitReason.description(it.waitingFor) : 'finished'}${several ? ' · ' + it.source : ''}`,
-        detail: it.cwd || undefined, it })),
-      { placeHolder: conversationsText.textFor(conversationsLang()).attentionPick });
-      if (pick) await commands.openAttention(pick.it.sourceId, pick.it.sessionId);
+      const labelOf = (id) => { const s = registry.get(id); return s ? sources.labelOf(s) : id; };
+      const what = (it) => (it.dialog || !(it.questions > 0) ? waitReason.description(it.waitingFor) : t.questions(it.questions));
+      const pick = await vscode.window.showQuickPick(counted.map((it) => ({ label: it.title, description: `${what(it)}${several ? ' · ' + labelOf(it.sourceId) : ''}`,
+        detail: it.cwd || undefined, it })).concat(finished.map((it) => ({ label: it.title, description: `finished${several ? ' · ' + it.source : ''}`,
+        detail: it.cwd || undefined, it }))),
+      { placeHolder: t.attentionPick });
+      if (!pick) return;
+      if (pick.it.listKey) await listed.open(pick.it.listKey);
+      else await commands.openAttention(pick.it.sourceId, pick.it.sessionId);
     },
     statusLines: () => [
       `Answers folder: ${answersDir()} (${courier ? 'in use' : 'not made yet'})`,

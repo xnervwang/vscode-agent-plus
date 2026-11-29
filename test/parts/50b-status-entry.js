@@ -5,11 +5,11 @@
 'use strict';
 /*
  * The Conversations entry in the status bar (src/views.js): the number of conversations that need the user, the list of
- * them in its tooltip, or the number running when none does. It counts, each once, the
- * running conversations with a question in their plan that holds them up (src/conversations.js asksYou; the first
- * sources here give no lastUserAt, so any question does) and those the attention watcher (src/attention.js) finds
- * waiting for the user; one that stopped with an unread reply is left out. The Conversations view's badge shows the
- * same number in the same words.
+ * them in its tooltip, or the number running when none does. The sources here keep no session list, so it counts, each
+ * once, their conversations in the Conversations view with a question in their plan asked after the user's last message
+ * (src/conversations.js needs) and those the attention watcher (src/attention.js) finds waiting for the user; one that
+ * stopped with an unread reply is left out. The Conversations view's badge shows the same number in the same words.
+ * With a session list, test/parts/50c-needs-one-count.js.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,11 +22,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(ws) }];
   const changed = new vscode.EventEmitter();
   let list = [];
+  /* Every question is asked now, after the user's last message an hour ago. */
   const plan = (id, questions) => fs.writeFileSync(path.join(plans, id + '.json'), JSON.stringify({ nodes: [{ title: 'build', state: 'doing' }]
-    .concat(Array.from({ length: questions }, (_, i) => ({ title: `ask ${i + 1}`, state: 'waiting', waitingOn: 'user', question: `Q${i + 1}?` }))) }));
+    .concat(Array.from({ length: questions }, (_, i) => ({ title: `ask ${i + 1}`, state: 'waiting', waitingOn: 'user', question: `Q${i + 1}?`,
+      asked: new Date().toISOString() }))) }));
   /* The list puts the most recently active first, so this keeps them in the order they are given in. */
   let age = 0;
-  const conv = (id, title, running = true) => ({ sessionId: id, title, cwd: ws, state: 'idle', running, lastActiveAt: Date.now() - 1000 * ++age });
+  const conv = (id, title, running = true) => ({ sessionId: id, title, cwd: ws, state: 'idle', running, lastActiveAt: Date.now() - 1000 * ++age,
+    lastUserAt: Date.now() - 3600e3 });
   b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans, id + '.json'), planDir: () => plans,
     listConversations: async () => list, onDidChangeConversations: changed.event });
   const entry = () => control.state.status.find((i) => i.id === 'agentPlus.conversations');
@@ -50,11 +53,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   plan('a', 2);
   plan('b', 1);
   plan('c', 3);
-  eq(await look([conv('a', 'Alpha'), conv('b', 'Beta'), conv('c', 'Gamma', false)], '2 conversations need you'),
-    [true, '$(comment-discussion) 2 conversations need you', '2 conversations need you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions\nBeta · 1 question', null],
-    'it counts conversations, not questions: 2 here for three questions');
-  eq(badge(), { value: 2, tooltip: '2 conversations need you' },
-    'the Conversations view\'s badge counts the same conversations and says so in the same words, not the three questions');
+  eq(await look([conv('a', 'Alpha'), conv('b', 'Beta'), conv('c', 'Gamma', false)], '3 conversations need you'),
+    [true, '$(comment-discussion) 3 conversations need you', '3 conversations need you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions\nBeta · 1 question\nGamma · 3 questions', null],
+    'it counts conversations, not questions: 3 here for six questions, Gamma among them though it no longer runs');
+  eq(badge(), { value: 3, tooltip: '3 conversations need you' },
+    'the Conversations view\'s badge counts the same conversations and says so in the same words, not the six questions');
 
   plan('b', 0);
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], '1 conversation needs you'),
@@ -83,17 +86,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       attentionWarmupMs: 0, attentionBatchMs: 10, debounceMs: 10 }, views: (h, o) => (views = require(path.join(root, 'src', 'views.js')).create(h, o)) });
     q.vscode.workspace.workspaceFolders = [{ uri: q.vscode.Uri.file(ws2) }];
     const ask = (id) => fs.writeFileSync(path.join(plans2, id + '.json'), JSON.stringify({ nodes: [{ title: 'build', state: 'doing' },
-      { title: 'ask', state: 'waiting', waitingOn: 'user', question: 'Which one?' }] }));
+      { title: 'ask', state: 'waiting', waitingOn: 'user', question: 'Which one?', asked: new Date().toISOString() }] }));
     ask('a');
     ask('b');
     ask('e');
-    const at = Date.now() - 60e3;
+    const at = Date.now() - 60e3, user = Date.now() - 3600e3;
     const listed = [
-      { sessionId: 'a', title: 'Alpha', cwd: ws2, state: 'prompt', activity: 'waiting', running: true, lastActiveAt: at, waitingFor: { kind: 'permission', tool: 'Bash' } },
-      { sessionId: 'b', title: 'Beta', cwd: ws2, state: 'idle', running: true, lastActiveAt: at - 1000 },
-      { sessionId: 'c', title: 'Gamma', cwd: ws2, state: 'prompt', activity: 'waiting', running: true, lastActiveAt: at - 2000 },
-      { sessionId: 'd', title: 'Delta', cwd: ws2, state: 'unread', activity: 'stopped', unseen: true, running: true, lastActiveAt: at - 3000 },
-      { sessionId: 'e', title: 'Epsilon', cwd: ws2, state: 'needs', activity: 'waiting', running: true, lastActiveAt: at - 4000, waitingFor: { kind: 'planQuestion' } },
+      { sessionId: 'a', title: 'Alpha', cwd: ws2, state: 'prompt', activity: 'waiting', running: true, lastActiveAt: at, lastUserAt: user, waitingFor: { kind: 'permission', tool: 'Bash' } },
+      { sessionId: 'b', title: 'Beta', cwd: ws2, state: 'idle', running: true, lastActiveAt: at - 1000, lastUserAt: user },
+      { sessionId: 'c', title: 'Gamma', cwd: ws2, state: 'prompt', activity: 'waiting', running: true, lastActiveAt: at - 2000, lastUserAt: user },
+      { sessionId: 'd', title: 'Delta', cwd: ws2, state: 'unread', activity: 'stopped', unseen: true, running: true, lastActiveAt: at - 3000, lastUserAt: user },
+      { sessionId: 'e', title: 'Epsilon', cwd: ws2, state: 'needs', activity: 'waiting', running: true, lastActiveAt: at - 4000, lastUserAt: user, waitingFor: { kind: 'planQuestion' } },
     ];
     const moved = new q.vscode.EventEmitter();
     q.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans2, id + '.json'), planDir: () => plans2,
@@ -114,10 +117,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'Delta, stopped with an unread reply, is among those needing the user but is left to its notification, not counted');
     q.control.state.config['agentPlus.conversationsView'] = false;
     q.control.changeConfig(['agentPlus.conversationsView']);
-    const off = await settle('3 conversations need you');
-    eq([off.text, off.tooltip.split('\n')[1], off.command],
-      ['$(comment-discussion) 3 conversations need you', 'Waiting for you to approve something or answer:', 'agentPlus.showAttention'],
-      'with the Conversations view turned off, it counts only the waiting ones and opens their list');
+    const off = await settle('4 conversations need you');
+    eq([off.text, off.tooltip, off.command],
+      ['$(comment-discussion) 4 conversations need you', '4 conversations need you:\nWaiting for your answer to a question in their plan:\nBeta · 1 question\nEpsilon · 1 question'
+        + '\nWaiting for you to approve something or answer:\nAlpha (approve Bash) · 1 question\nGamma', 'agentPlus.showAttention'],
+      'with the Conversations view turned off, it counts the same four from what the windows report, and opens their list');
     q.close();
   }
 

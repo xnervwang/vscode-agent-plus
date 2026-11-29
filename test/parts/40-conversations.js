@@ -28,7 +28,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     fs.utimesSync(f, t, t);
     return f;
   };
-  const ask = [{ title: 'q', state: 'waiting', waitingOn: 'user', question: 'Which?' }];
+  /* Asked after the user last wrote to 'codex/same' (its lastUserAt below), so it needs the user. */
+  const ask = [{ title: 'q', state: 'waiting', waitingOn: 'user', question: 'Which?', asked: new Date().toISOString() }];
   const files = {
     'claude-code/same': write('cc-same', [{ title: 'cc row', state: 'doing' }, { title: 'odd', state: 'snoozed' }]),
     'codex/same': write('cx-same', ask),
@@ -47,7 +48,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     lists: [
       { sourceId: 'claude-code', conversations: [C({ sessionId: 'same', title: 'Claude one', state: 'working', lastActiveAt: now - 5000 }),
         C({ sessionId: 'away', cwd: out }), C({ sessionId: 'linked', cwd: link, title: 'through a link' })] },
-      { sourceId: 'codex', conversations: [C({ sessionId: 'same', title: 'Codex one', state: 'mystery' }),
+      { sourceId: 'codex', conversations: [C({ sessionId: 'same', title: 'Codex one', state: 'mystery', lastUserAt: now - 3600e3 }),
         C({ sessionId: 'same', title: 'twice' }), C({ sessionId: 'old', running: false }), C({ sessionId: 'stopped', running: false }),
         C({ sessionId: 'closed', running: false }), C({ sessionId: 'noplan', state: 'unread', lastActiveAt: now - 9000 })] },
     ],
