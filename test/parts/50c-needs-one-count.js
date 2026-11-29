@@ -140,7 +140,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   control.state.watchers.forEach((w) => w.fire('change'));
   eq(await settle(2), [2, 2, 2, 2], 'answered and approved, they leave all four together');
 
-  /* What this window's list counts and hides goes into its attention file, with its project. */
   const own = () => {
     const n = fs.readdirSync(dir).find((x) => /\.json$/.test(x) && path.join(dir, x) !== other);
     try { return n ? JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')) : {}; } catch (_) { return {}; }

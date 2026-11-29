@@ -96,7 +96,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await wait(150);
   eq(view.suggested.has(view.current.key), false, 'sending makes the suggestion the user\'s own answer');
 
-  /* The status line says how the last answer went; a new suggestion is not that answer. */
   const keyS = view.current.key;
   const sentLine = shown().status;
   const r5 = await draft('1', 'Ship it after the release.', 'T');
