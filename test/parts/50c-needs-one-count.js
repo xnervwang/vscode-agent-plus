@@ -68,7 +68,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       waitingFor: { kind: 'permission', tool: 'Bash' } },
     { sessionId: 'front', title: 'In front, waiting', state: 'prompt', activity: 'waiting', running: true, lastActiveAt: now - 7000, waitingFor: { kind: 'choice' } },
   ].map((c) => Object.assign({}, base, c));
-  /* Conversations that the source's listConversations() reports waiting while its session list has them stopped. */
   const lagging = new Set();
   const changed = new vscode.EventEmitter();
   const frontTab = { label: 'In front, waiting', input: { source: 'codex', sid: 'front' } };

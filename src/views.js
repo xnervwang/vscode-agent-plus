@@ -762,8 +762,7 @@ function create(host, opts = {}) {
       sendAnswer(q, text);
     },
   });
-  /* Sends the answer through the answers folder, which the window that shows the conversation reads. With `ticket`, the
-     answer view has already marked it as on its way. */
+  /* With `ticket`, the answer view has already marked the answer as on its way. */
   const sendAnswer = (q, text, ticket) => {
     try {
       const c = courierNow();
@@ -787,10 +786,6 @@ function create(host, opts = {}) {
     }
     return 'no VS Code window on this machine has its project open; open the folder it was started in, then send the answer again';
   };
-  /*
-   * Opens the conversation first, in the window opensForAnswer() picks, and sends the answer once the conversation can
-   * take it; when it cannot, the draft stays and the view says why.
-   */
   const answerStopped = async (q, text) => {
     const ticket = answerView.begin(q.key, 'opening');
     const row = { title: String((q.open && q.open.title) || q.conversation || ''), cwd: String((q.open && q.open.cwd) || '') };
@@ -802,7 +797,6 @@ function create(host, opts = {}) {
         r = got.taken ? got : { ready: false, reason: nobodyOpens(q) };
       }
     } catch (e) { r = { ready: false, reason: String((e && e.message) || e).slice(0, 200) }; }
-    /* Once the row asks something else, or the window is closing, this answer is neither sent nor reported. */
     if (closing || !answerView.holds(q.key, ticket)) return;
     if (r.ready) {
       const now = questionNow(conversationsTree.data, q.key);

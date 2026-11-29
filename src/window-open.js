@@ -110,8 +110,8 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
       : `the window that took it did not answer within ${Math.round((readyMs + READY_SLACK_MS) / 1000)} seconds` };
   }
 
-  /* A taken answer request: opened in the background, so that the requests after it are not held up while the
-     conversation loads. */
+  /* For an answer request this window has taken: the conversation is opened in the background, so that the requests
+     after it are not held up while it loads. */
   function prepareTaken(id, r) {
     const done = (ready, reason) => {
       try { writeAtomic(path.join(dir, id + '.done'), JSON.stringify({ format: ANSWER_FORMAT, at: now(), by: windowId, ready, reason }) + '\n', 0o600); }
