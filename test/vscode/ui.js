@@ -1358,7 +1358,11 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const rows = await pickRows();
     check(!!rows && sameList(rows.map((r) => r.label), ['Interface features', 'Essential features', 'All features', 'Custom'])
       && /no tokens/.test(rows[0].text) && /current/.test(rows[2].text), 'a click on it lists the four modes, Interface saying it costs no tokens and All marked current', rows);
-    await look('token-mode-list', { toasts: true, expect: 'A list at the top of the window titled Token mode with Interface features (no tokens), Essential features, All features (default, with a tick and current) and Custom, each with a line under it saying what it adds.' },
+    const cut = await page.evaluate(() => [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')]
+      .filter((r) => [...r.querySelectorAll('*')].some((e) => getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1))
+      .map((r) => r.innerText.replace(/\s+/g, ' ').trim()));
+    check(!cut.length, 'each mode\'s line saying what it adds fits in the list, none cut short', cut);
+    await look('token-mode-list', { toasts: true, expect: 'A list at the top of the window titled Token mode with Interface features (no tokens), Essential features, All features (default, with a tick and current) and Custom, each with a line under it saying what it adds. No line ends in an ellipsis.' },
       page.locator('.quick-input-widget'));
     await pick('Interface features');
     check(!!await until(async () => (await userValue('agentPlus.tokenMode')) === 'interface', 5000, 200), 'picking Interface features sets the mode');

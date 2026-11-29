@@ -298,11 +298,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const picked = await a.control.state.handlers['agentPlus.chooseTokenMode']();
     eq(shown && shown.items, [
       { label: 'Interface features', description: 'no tokens', detail: 'Adds nothing to the agent\'s context, and unloads the work plan plugin.' },
-      { label: 'Essential features', description: '$(check) current', detail: 'Adds the work plan and time-zone note, plus notes for reply images or a supervisor.' },
-      { label: 'All features', description: 'default', detail: 'Adds every feature, including the brief, wake-ups and detached-command notices.' },
+      { label: 'Essential features', description: '$(check) current', detail: 'Adds the work plan, time-zone note, and image and supervisor notes.' },
+      { label: 'All features', description: 'default', detail: 'Essential, plus the brief, wake-ups and detached-command notices.' },
       { label: 'Custom', description: '', detail: 'Each feature follows its own setting; all are on until you turn one off.' },
     ], 'the list has the four modes, the one in effect ticked in its description, each with a short mark and a line saying what it adds');
-    eq([shown.items.some((i) => i.label.includes('$(')), Math.max(...shown.items.map((i) => i.detail.length)) <= 85], [false, true],
+    eq([shown.items.some((i) => i.label.includes('$(')), Math.max(...shown.items.map((i) => i.detail.length)) <= 72], [false, true],
       'no name has an icon before it, which would push it out of line with the line under it, and each of those lines fits on one');
     eq(choice.pickItems('all').map((i) => i.description), ['no tokens', '', 'default · $(check) current', ''], 'the tick sits beside a short mark');
     eq(tm.MODES.map((m) => m.detail), pkg.contributes.configuration.properties['agentPlus.tokenMode'].enumDescriptions,
