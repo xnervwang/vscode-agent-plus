@@ -22,10 +22,9 @@
  * whose list is not complete is archived or deleted on its own.
  *
  * Temporary conversations (docs/protocol.md, Temporary conversations) are kept in the same store and left out of every
- * section. When one is no longer shown in any window and nothing runs in it, its closing time goes into the store at
- * once (right after a start, one this window did not close waits TEMP_SETTLE_MS first), and it is due for deletion
- * agentPlus.temporaryConversations.deleteAfterMinutes later; every refresh asks the sources to delete those past due.
- * The window that closed it tells the user and offers Keep and Delete Now.
+ * section. When one is no longer shown in any window and nothing runs in it, its closing time goes into the store,
+ * and it is due for deletion agentPlus.temporaryConversations.deleteAfterMinutes later; every refresh asks the
+ * sources to delete those past due. The window that closed it tells the user and offers Keep and Delete Now.
  */
 const fs = require('fs');
 const path = require('path');

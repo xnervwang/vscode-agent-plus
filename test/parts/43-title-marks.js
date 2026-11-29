@@ -29,7 +29,7 @@ module.exports = async ({ eq, root }) => {
   eq(tm.ENVELOPE, E, 'the envelope it draws by default is the colour form src/envelope.js gives a dark theme');
   const H = '\u23F3';
   eq([H + ' Title', 'Title ' + H, H + '\uFE0F Ti ' + H + ' tle', H + ' ' + C + ' Title ' + E].map(tm.withoutMarks), ['Title', 'Title', 'Ti tle', 'Title'],
-    'an hourglass is taken off wherever it stands, with or without the variation selector');
+    'an hourglass is taken off anywhere in the title, with or without the variation selector');
   eq([tm.withTemporary('Title'), tm.withTemporary(H + ' Title ' + H), tm.withTemporary(tm.withMarks(H + ' Title', { steward: true, unseen: true })), tm.withTemporary(''),
     tm.withMarks(H + ' Title', {})],
   [H + ' Title', H + ' Title', `${H} Title ${C} ${E}`, H, 'Title'],

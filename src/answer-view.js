@@ -173,8 +173,8 @@ class AnswerView {
   }
 
   /**
-   * Makes `text` the draft of question `q` (as the Conversations tree gives it), suggested by the supervisor titled
-   * `from`. Returns { outcome, reason }: 'drafted'; 'kept' when the reader has typed or cleared the draft since, so it
+   * Makes `text` the draft of question `q` (as the Conversations tree gives it), suggested by the supervisor whose
+   * title is `from`. Returns { outcome, reason }: 'drafted'; 'kept' when the reader has typed or cleared the draft since, so it
    * stays theirs; 'notReceived' in Restricted Mode or while an answer to it is on its way.
    */
   suggest(q, text, from = '') {
