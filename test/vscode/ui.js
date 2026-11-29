@@ -1704,6 +1704,24 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const slItem = (label, sub = false) => sl.locator(sub ? '.sl-ctx-sub .sl-ctx-item' : '.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: label }).first();
   const slAct = async (title, act, section) => { const r = slRowLoc(title, section); await r.hover(); await r.locator(`.sl-act[data-act="${act}"]`).click(); await page.mouse.move(5, 5); };
   const slHover = () => sl.evaluate(() => { const h = document.querySelector('.sl-hover'); return h && !h.classList.contains('sl-hidden') ? h.textContent : ''; });
+  /* For each row with a solid dot, the colours of the ring that parts the dot from its logo, top layer first, against
+     what lies under the dot: the row's own background, its section's and the list page's. Gives the rows where the two
+     differ, and how many of the rows looked at are lit by their own background or their section's. */
+  const slRings = () => sl.evaluate(() => {
+    const colours = (css) => String(css || '').match(/(?:rgba?|color)\([^)]*\)/g) || [];
+    const clear = (c) => c === 'rgba(0, 0, 0, 0)';
+    let lit = 0;
+    const off = [];
+    for (const r of document.querySelectorAll('.sl-row')) {
+      const dot = r.querySelector('.sl-dot.d-red, .sl-dot.d-green');
+      if (!dot) continue;
+      const ring = colours(getComputedStyle(dot).boxShadow);
+      const under = [r, r.closest('.sl-section'), document.body].map((e) => getComputedStyle(e).backgroundColor);
+      if (!clear(under[0]) || !clear(under[1])) lit++;
+      if (JSON.stringify(ring) !== JSON.stringify(under)) off.push({ title: r.querySelector('.sl-title').textContent, ring, under });
+    }
+    return { lit, off };
+  });
   const calls = (which) => src(which === 'codex' ? 'return src.state.calls;' : 'return src.otherState(arg).calls;', which);
   const sidebarBox = () => page.locator('#workbench\\.parts\\.sidebar');
   /* Parses a colour from getComputedStyle into [r, g, b, a], with r, g, b in 0-255. It reads rgb(), rgba() and
@@ -2274,6 +2292,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const purplePin = (p) => !!p && p.pinned === p.purple && !!p.filled && p.filled !== 'none' && p.unpin === p.purple && !!p.pin && p.pin !== p.purple;
     const paintDark = await pinPaint();
     check(purplePin(paintDark), 'a pinned row\'s pin is filled in the theme\'s purple and so is its Unpin button, while another row\'s Pin button keeps the plain colour', paintDark);
+    await slRowLoc(SLT.perm).hover();
+    await sleep(300);
+    const ringsDark = await slRings();
+    check(ringsDark.lit >= 1 && !ringsDark.off.length, 'a dot\'s ring is drawn in what lies under it, on a row under the pointer or in front as on any other', ringsDark);
     await slAway();
     await toView([SLT.quiet, SLT.ccStop]);
     await sleep(300);
@@ -2288,6 +2310,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await sleep(800);
     const paintLight = await pinPaint();
     check(purplePin(paintLight), 'and in a light theme the same, in that theme\'s purple', paintLight);
+    await slRowLoc(SLT.perm).hover();
+    await sleep(300);
+    const ringsLight = await slRings();
+    check(ringsLight.lit >= 1 && !ringsLight.off.length, 'and so is a dot\'s ring in a light theme', ringsLight);
     await slAway();
     await toView([SLT.quiet, SLT.ccStop]);
     await sleep(300);
@@ -2489,6 +2515,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }, [from, onto]);
     const dragEnd = () => sl.evaluate(() => { const d = window.__slDrag; if (d) d.a.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: d.dt })); window.__slDrag = null; });
     const litOver = await dragOver(SLT.askrun, SLT.cc);
+    const ringsLit = await slRings();
+    check(ringsLit.lit >= 1 && !ringsLit.off.length, 'the dots of the rows in a lit group keep a ring in the lit colour', ringsLit);
     await look('sessions-drag-group', { expect: 'A drag is in progress over the row A Claude Code conversation in the PLUGINS group. The PLUGINS header and both of its rows are lit in the drop colour inside a thin outline. No other section is lit.' }, sidebarBox());
     await dragEnd();
     await slRowLoc(SLT.askrun, 'ungrouped').dragTo(slRowLoc(SLT.cc, slGroup));
