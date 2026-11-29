@@ -66,7 +66,7 @@ const KINDS = ['user', 'background', 'subagent', 'empty'];
 const THEME_COLOR = { red: 'charts.red', blue: 'charts.blue', green: 'charts.green', yellow: 'charts.yellow', purple: 'charts.purple',
   orange: 'charts.orange', pink: 'terminal.ansiBrightMagenta', cyan: 'terminal.ansiCyan' };
 const ELSEWHERE_KINDS = ['vscode', 'terminal', 'desktop', 'exec', 'other'];
-/* After the list starts, how long a temporary conversation that looks closed waits before its grace period starts:
+/* After the list starts, how long a temporary conversation that looks closed waits before its grace period begins:
    restored tabs can take that long to tell which conversation they show. One already past due goes to its source for
    deletion at once. */
 const TEMP_SETTLE_MS = 60000;
