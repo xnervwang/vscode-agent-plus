@@ -1850,6 +1850,12 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const chips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
     check(chips.needs === 3 && chips.running === 5 && chips.open === 1 && chips.pinned === 0,
       'the chips count both red dots for Needs you, the five running for Running, the one open here for Open, and none for Pinned', chips);
+    /* The Conversations tab's badge is read from the panel's tab bar, where the tab shows only while the panel is open and
+       can be pushed into the bar's overflow by the others unless it is the one shown; a run that starts with these steps
+       has not shown it yet. */
+    await exec('agentPlus.conversations.focus');
+    await sleep(500);
+    await showSessions('agentPlus.sessions');
     const four = await until(async () => { const c = await needCounts(); return sameCount(c) && c.chip === 3 && c; }, 15000, 300) || await needCounts();
     check(sameCount(four) && four.chip === 3, 'the status bar\'s N conversations need you, the Conversations tab\'s badge and the session list\'s badge in the activity bar say 3, the same as the Needs you chip', four);
     /* The attention file of a window of another project: a conversation its session list counts, and a wait that no
