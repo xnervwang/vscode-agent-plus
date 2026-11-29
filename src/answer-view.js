@@ -290,11 +290,12 @@ class AnswerView {
     color: var(--vscode-input-foreground); background: var(--vscode-input-background);
     border: 1px solid var(--vscode-input-border, transparent); }
   textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
-  /* In a narrow view the status takes a line of its own above the buttons rather than being squeezed into a column
-     beside them, and the buttons wrap to the right instead of running out of the view. */
+  /* The status keeps at least 60% of the bar's width: in a narrow view it takes a line of its own above the buttons
+     rather than being squeezed into a column beside them, whatever the font, and the buttons wrap to the right instead
+     of running out of the view. */
   #bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
   #bar button { flex: none; max-width: 100%; }
-  #status { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; color: var(--vscode-descriptionForeground); }
+  #status { flex: 1 1 60%; min-width: 0; overflow-wrap: anywhere; color: var(--vscode-descriptionForeground); }
   #status:empty { display: none; }
   #status.failed { color: var(--vscode-errorForeground); }
   /* Dark Modern gives a secondary button no background, only the border VS Code draws round its own buttons. */
