@@ -74,11 +74,11 @@ function entry(c, plan, located) {
   return {
     sessionId: c.sessionId, cwd: c.cwd, running: c.running, state, questions,
     activity, unseen: c.unseen === true,
-    /* What it waits for, as withPlan() gives it. */
+    /* As withPlan() gives it. */
     waitingFor: activity !== 'waiting' ? null : own === 'waiting' ? c.waitingFor || null : { kind: 'planQuestion' },
     dot,
-    /* Whether a question in its plan, asked after the user's last message, waits on the user; and whether anything
-       does, as the session list's Needs you counts it (src/session-rules.js needsYou). */
+    /* `needs` is by the session list's rule for Needs you, so that this view and the list agree on which conversations
+       need the user. */
     asksYou: asks, needs: needsYou({ activity: own, asks }),
     doing: doingRows(nodes), open: openCount(nodes), unknown: countUnknown(nodes),
     hasPlan: located || plan ? !!(plan && !plan.error) : c.hasPlan === true,

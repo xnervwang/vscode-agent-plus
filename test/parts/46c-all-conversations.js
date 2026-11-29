@@ -96,8 +96,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([before, items(q.home), q.control.state.said.filter((m) => String(m.message).includes('Waits for approval')).length,
       q.control.state.status.find((x) => x.id === 'agentPlus.conversations').text],
     [[['opencode-plus', W, 'waiting']], [['opencode-plus', W, 'waiting']], 0, '$(comment-discussion) 1 conversation needs you'],
-    'with the notifications off, the attention file lists the running conversations before and after something listens, '
-      + 'and this window shows no notification and counts the waiting one');
+    'with the notifications off, the attention file lists the running conversations whether or not a listener is attached; '
+      + 'this window shows no notification and counts the waiting one');
     listening.dispose();
     q.close();
   }

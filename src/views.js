@@ -207,8 +207,8 @@ function create(host, opts = {}) {
    * report; the list's Needs you count and its badge show that number. The status bar entry and the Conversations view's
    * badge add the conversations of the other projects open on this machine: what the session list of each other window
    * keeps, by that project's own rules (src/attention.js), and the waits any window reports for a conversation that no
-   * session list here has and none elsewhere hides. A source that keeps no session list adds its conversations in the
-   * Conversations view that need the user, and those any window reports waiting for it.
+   * session list here has and none elsewhere hides. A source that keeps no session list adds, while the Conversations
+   * view is on, its conversations there that need the user, and any of its conversations a window reports waiting.
    * [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog, questions, listKey, elsewhere, project }], `listKey` being
    * the session list's key of a row it has, `elsewhere` true for a conversation of another project and `project` that
    * project's name, '' when it is not known.
@@ -267,9 +267,9 @@ function create(host, opts = {}) {
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
     const why = (it) => { const b = waitReason.brief(it.waitingFor); return b ? ` (${b})` : ''; };
-    /* The hover names each conversation once, as the count does, and last the project of one in another project. One
-       that waits on its plan's questions is listed with them; one that waits for something else is listed with the
-       waiting ones, its questions after what it waits for. */
+    /* The hover names each conversation once, as the count does, and ends the line of a conversation from another
+       project with that project's name. One that waits on its plan's questions is listed with them; one that waits for
+       something else is listed with the waiting ones, its questions after what it waits for. */
     const asked = (it) => (it.questions ? ` · ${t.questions(it.questions)}` : '');
     const where = (it) => (it.elsewhere ? ` · ${t.inProject(it.project)}` : '');
     const plain = all.filter((it) => !it.dialog && it.questions > 0);
@@ -289,8 +289,8 @@ function create(host, opts = {}) {
   const shared = (name) => path.join(opts.home || sharedHome(), name);
   const notifySettings = () => ({ enabled: cfg().get('notifications.enabled', true) !== false,
     finished: cfg().get('notifications.finished', true) !== false, waiting: cfg().get('notifications.waiting', true) !== false });
-  /* A change in which conversations wait, or for what, is taken into the session list at once, and the count follows
-     it from there. */
+  /* A change in which conversations wait, or for what, goes into the session list at once, and the count is taken from
+     the list, so that a row's dot and the count change together. */
   let waitsSaid = '[]';
   const paintAttention = () => {
     const said = JSON.stringify(needs.waiting().map((it) => [it.key, it.waitingFor]).sort());
@@ -405,7 +405,7 @@ function create(host, opts = {}) {
       return await opener.open(Object.assign({}, target, row), { elsewhere: true });
     } catch (e) { say('open: ' + ((e && e.message) || e)); return 'nowhere'; }
   };
-  /* What any window reports a conversation waiting for, for its row in the session list. */
+  /* For a row of the session list: the wait any window reports for its conversation. */
   const waitOf = (sourceId, sessionId) => {
     const it = needs.waiting().find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
     return it ? { waitingFor: it.waitingFor || null } : null;
@@ -413,7 +413,7 @@ function create(host, opts = {}) {
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waitOf, openElsewhere }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
-  /* After each build the list's count goes into this window's attention file, for the status bars of the other windows. */
+  /* After each build, what the list counts and hides goes into this window's attention file (setNeeds). */
   keep(listed.onDidChange(() => {
     needs.setNeeds({ project: listed.project().label, rows: listed.needing(), quiet: listed.quiet() });
     paintConversations();
@@ -454,11 +454,11 @@ function create(host, opts = {}) {
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
   };
-  /* After each list pass: what every source lists, through listAllConversations() where a source has it and something
-     here uses it (the notifications, or a dependent extension listening for every conversation), else this window's own
-     lists. Once gathered it goes into this window's attention file whether or not the notifications are on here: the
-     status bars of the other windows count what it reports, and showing a notification is decided separately
-     (src/attention.js). */
+  /* After each list pass: what every source lists. A source's listAllConversations() is asked only while the
+     notifications or a dependent extension listening for every conversation want the whole machine; otherwise this
+     window's own lists serve. Either way the result goes into this window's attention file, notifications on or off:
+     the status bars of the other windows count what it reports, and whether to show a notification is decided in
+     src/attention.js. */
   const publishAttention = async (pairs) => {
     const wide = notifySettings().enabled || everyone.wanted(), linking = everyone.wanted();
     const gathered = await Promise.all(pairs.map(async ({ entry, list }) => {
@@ -687,7 +687,7 @@ function create(host, opts = {}) {
     if (workplan.refresh() || moved) paintBadge();
     recheckSummaries();
     refreshConversations(false);
-    /* A question added to or answered in a plan changes the list's dots, and the count with them. */
+    /* A question added to or answered in a plan can change the list's dots, and the count follows them. */
     if (listed) listed.schedule(0);
   };
 
