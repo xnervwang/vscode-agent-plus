@@ -781,6 +781,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const hintOf = (f) => f.evaluate(() => document.getElementById('suggested').textContent);
   await step('answer-suggested', async () => {
     needs('answer-sent');
+    /* The user's own draft, as the steps before leave it, typed again so that this step also runs on its own. */
+    await answer.locator('#text').fill('From the hotfix branch.');
+    await sleep(300);
     const kept = await suggest(SUGGESTION);
     check(!!kept && kept.outcome === 'kept' && (await answerSays(answer)).text === 'From the hotfix branch.',
       'a supervisor\'s suggestion does not replace an answer the user has typed', kept);
@@ -792,6 +795,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!r && r.outcome === 'drafted' && !!shown && shown.send
       && hint === 'Suggested by supervisor "Release supervisor".',
     'into an empty box it goes as the draft, with a line naming the supervisor above the box, and Send ready', { r, shown, hint });
+    /* The step before ends with notes.txt in front, which leaves a short window's panel too low for the question and Send. */
+    await showConversations();
     await look('answer-suggested', { expect: 'The Answer view with the release branch question; above the box, in grey italics, Suggested by supervisor "Release supervisor".; the box holds From main, after the two fixes are merged.; Send is enabled.' },
       pane('agentPlus.answer'));
     await answer.locator('#text').fill(`${SUGGESTION} Tag it 2.4.`);
@@ -895,7 +900,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(tip.startsWith('1 conversation needs you:') && tip.includes('Asked about the release branch · 1 question') && !tip.includes('Asked days ago')
       && tip.split('Asked about the release branch').length === 2,
     'hovering it lists that conversation once, with how many questions it has, and not Asked days ago', tip);
-    await look('status-hover', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 1 conversation needs you, reading 1 conversation needs you:, then Asked about the release branch · 1 question on a line of its own. That conversation is named only once, and Asked days ago is not in it.' },
+    await look('status-hover', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 1 conversation needs you, reading 1 conversation needs you:, then the group\'s heading Waiting for your answer to a question in their plan:, then Asked about the release branch · 1 question on a line of its own. That conversation is named only once, and Asked days ago is not in it.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
     await exec('workbench.action.closePanel');
