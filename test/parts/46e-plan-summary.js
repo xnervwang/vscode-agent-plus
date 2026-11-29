@@ -128,6 +128,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'a Codex conversation, asked with one object argument');
   eq([b.api.planSummary('codex', D), b.api.planSummary('nobody', C), b.api.planSummary('', ''), b.api.planSummary(null)], [null, null, null, null],
     'a conversation with no plan, an agent not registered and unusable ids give null');
+  {
+    const looks = new Map();
+    const statSync = fs.statSync;
+    fs.statSync = function (p, ...rest) { looks.set(p, (looks.get(p) || 0) + 1); return statSync.call(this, p, ...rest); };
+    let none;
+    try { none = b.api.planSummary('codex', D); } finally { fs.statSync = statSync; }
+    eq([none, looks.get(path.join(codexDir, D + '.json')) || 0, looks.get(path.join(codexDir, 'closed', D + '.json')) || 0], [null, 1, 0],
+      'a conversation with no plan file is looked at once: neither its archive nor the reader looks again');
+    const { readBounded } = require(path.join(root, 'src', 'bounded.js'));
+    const big = path.join(codexDir, 'big.txt');
+    fs.writeFileSync(big, 'x'.repeat(100));
+    eq([readBounded(path.join(codexDir, 'missing.json'), 1000), readBounded(codexDir, 1000), readBounded(big, 99), readBounded(big, 100).length],
+      [null, null, null, 100], 'a bounded read gives null for a missing file, a folder and a file over the limit');
+  }
 
   const told = [];
   const sub = b.api.onDidChangePlanSummary((e) => told.push([e.sourceId, e.sessionId]));
