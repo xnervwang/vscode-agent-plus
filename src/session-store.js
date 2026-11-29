@@ -57,7 +57,8 @@ function readFile(file) {
   return empty();
 }
 
-/* A temporary record as kept, or null. */
+/* Who made a conversation temporary: the user from the New bar, its source, a supervisor, or the user with Make
+   Temporary on an open conversation. */
 const TEMP_BY = ['user', 'source', 'supervisor', 'convert'];
 function tempOf(v) {
   if (!v || typeof v !== 'object') return null;
@@ -178,7 +179,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
       return { group: v('g'), archived: !!v('a'), archivedAt: v('a') ? v('a', 1, 0) : 0, pinned: !!v('p'), pinnedAt: v('p') ? v('p', 1, 0) : 0, color: v('c'),
         seenAt: +r.r || 0, unreadMark: !!v('u'), temp: tempOf(v('t')) };
     },
-    /* The temporary conversations the store has, as [sourceId, sessionId, temp]. */
+    /* Every temporary record, as [sourceId, sessionId, temp]. */
     temps() {
       const s = read().s;
       const out = [];
@@ -212,7 +213,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     color: (list, color) => change({ type: 'color', keys: keysOf(list), color: color || null }),
     seen: (sourceId, sessionId, replyAt) => change({ type: 'seen', key: keyOf(sourceId, sessionId), replyAt: +replyAt || 0 }),
     markUnread: (list, on) => change({ type: 'unread', keys: keysOf(list), on: !!on }),
-    /* `value` is a temporary record ({ by, addedAt, closedAt, deleteAt }), or null to make the conversations ordinary. */
+    /* `value` is a temporary record, or null to make the conversations ordinary. */
     setTemp: (list, value) => change({ type: 'temp', keys: keysOf(list), value: tempOf(value) }),
     /* A new group, last; resolves to its id, or '' with no room left. */
     newGroup(name) {

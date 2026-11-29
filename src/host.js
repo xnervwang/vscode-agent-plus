@@ -193,7 +193,7 @@ function start(context, log, opts = {}) {
     if (Array.isArray(disposables)) disposables.push(sub);
     return sub;
   };
-  /* onDidChangeTemporary: the session list's, once the views are built (src/session-list.js). */
+  /* onDidChangeTemporary passes on the session list's event once the views are built (src/session-list.js). */
   const tempChanges = sources.emitter();
   const listenTemporary = (listener, thisArgs, disposables) => {
     if (typeof listener !== 'function') throw new TypeError('a listener is a function');
@@ -477,7 +477,7 @@ function start(context, log, opts = {}) {
     },
     /* With 'sessionList': vscode.Event<{ sourceId }>. */
     onDidChangeSessionDeletionDue: listenDeletionDue,
-    /* With 'temporary' (docs/protocol.md, Temporary conversations): whether that conversation is temporary. */
+    /* With 'temporary' (docs/protocol.md, Temporary conversations). */
     isTemporary(sourceId, sessionId) {
       try { return !closing && !!views && !!views.sessionList && views.sessionList.isTemporary(String(sourceId), String(sessionId)) === true; } catch (_) { return false; }
     },
@@ -487,7 +487,7 @@ function start(context, log, opts = {}) {
     },
     /* With 'temporary': vscode.Event<{ sourceId }>. */
     onDidChangeTemporary: listenTemporary,
-    /* With 'temporary': registers a conversation the source has just started as temporary itself. Never rejects. */
+    /* With 'temporary': registers as temporary a conversation the source has just started. Never rejects. */
     async addTemporary(sourceId, sessionId, opts) {
       const by = opts && opts.by === 'supervisor' ? 'supervisor' : 'source';
       if (closing || !views || !views.sessionList) return Object.freeze({ ok: false, reason: 'this window has no session list' });

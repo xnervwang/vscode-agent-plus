@@ -22,9 +22,8 @@
  * When a conversation's row is clicked and its source supports briefs, it shows that conversation instead (showBrief),
  * on a page src/brief.js builds. reviseBrief() updates it on each pass of the tree, as revise() does for a question.
  *
- * A supervisor can suggest an answer (suggest()): it becomes the question's draft, which the reader reads, may change and
- * sends as their own; nothing is sent for them. A suggestion never replaces what the reader typed or cleared, and it
- * goes once the row stops asking that question, unless the reader has changed it (prune()).
+ * A supervisor can suggest an answer (suggest()): it becomes the question's draft unless the reader has typed or cleared
+ * one, and the reader may change it and send it as their own.
  */
 const crypto = require('crypto');
 const { textFor } = require('./conversations-text');
@@ -63,7 +62,7 @@ class AnswerView {
        can still be on its way when it asks something new and that is answered too; its outcome is not this one's. */
     this.tickets = new Map();
     this.ticketSeq = 0;
-    /* Each question's suggested answer: { text, question, from }, the supervisor named by `from`. */
+    /* Each question's suggested answer: { text, question, from }. */
     this.suggested = new Map();
   }
 
@@ -174,9 +173,9 @@ class AnswerView {
   }
 
   /**
-   * Makes `text` the draft of question `q` (as the Conversations tree gives it), suggested by the supervisor titled
-   * `from`. Returns { outcome, reason }: 'drafted'; 'kept' when the reader has typed or cleared the draft since, so it
-   * stays theirs; 'notReceived' in Restricted Mode or while an answer to it is on its way.
+   * Makes `text` the draft of question `q` (as the Conversations tree gives it), suggested by the supervisor whose
+   * title is `from`. Returns { outcome, reason }: 'drafted'; 'kept' when the reader has typed or cleared the draft
+   * since, so it stays theirs; 'notReceived' in Restricted Mode or while an answer to it is on its way.
    */
   suggest(q, text, from = '') {
     const key = questionKey(q.sourceId, q.sessionId, q.row);
@@ -198,7 +197,7 @@ class AnswerView {
 
   /*
    * Drops each suggestion whose row no longer asks the question it was made for; `find(key)` is as in revise(). Its
-   * draft goes with it while it is still the suggestion as made.
+   * draft goes too, unless the reader has changed it.
    */
   prune(find) {
     for (const [key, s] of [...this.suggested]) {
@@ -341,9 +340,8 @@ class AnswerView {
     color: var(--vscode-input-foreground); background: var(--vscode-input-background);
     border: 1px solid var(--vscode-input-border, transparent); }
   textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
-  /* The status keeps at least 60% of the bar's width: in a narrow view it takes a line of its own above the buttons
-     rather than being squeezed into a column beside them, whatever the font, and the buttons wrap to the right instead
-     of running out of the view. */
+  /* The status keeps at least 60% of the bar's width, so in a narrow view it moves to a line of its own above the
+     buttons, and the buttons wrap to the right instead of running out of the view. */
   #bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
   #bar button { flex: none; max-width: 100%; }
   #status { flex: 1 1 60%; min-width: 0; overflow-wrap: anywhere; color: var(--vscode-descriptionForeground); }
@@ -358,7 +356,7 @@ class AnswerView {
   button.secondary:hover { background: var(--vscode-button-secondaryHoverBackground); }
   button:disabled { opacity: 0.5; cursor: default; }
   #brief { display: none; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow: auto; }
-  /* Likewise the brief's title keeps some width, and the button moves under it when both do not fit. */
+  /* The brief's title likewise keeps some width; the button moves under it when both do not fit. */
   #bhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
   #bhead button { flex: none; max-width: 100%; }
   #btitle { flex: 1 1 8em; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -395,7 +393,7 @@ class AnswerView {
   const $ = (id) => document.getElementById(id);
   let key = '', running = false, busy = false, suggested = '', suggestedBy = '';
   const placeholder = $('text').placeholder;
-  /* The line naming who suggested the answer stays only while the box holds the suggestion as it came. */
+  /* The line naming who suggested the answer is wrong once the reader edits the text. */
   const hint = () => { $('suggested').textContent = suggested && $('text').value === suggested ? suggestedBy : ''; };
   const ready = () => { $('send').disabled = !running || busy || !$('text').value.trim(); hint(); };
   const send = () => { if (!$('send').disabled) vscode.postMessage({ type: 'send', key, text: $('text').value }); };
@@ -433,7 +431,6 @@ class AnswerView {
     const m = e.data || {};
     /* Cleared only while the box still holds what was sent: anything typed since belongs to the reader. */
     if (m.type === 'clear') { if (m.key === key && $('text').value === m.text) { $('text').value = ''; ready(); } return; }
-    /* A suggestion replaces the box only while it still holds what the host last knew of it. */
     if (m.type === 'suggest') { if (m.key === key && $('text').value === m.old) { $('text').value = m.text; ready(); } return; }
     if (m.type === 'empty') {
       $('main').style.display = 'none'; $('brief').style.display = 'none'; $('empty').style.display = ''; $('empty').textContent = m.text;

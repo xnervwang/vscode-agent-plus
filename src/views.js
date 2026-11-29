@@ -208,9 +208,6 @@ function create(host, opts = {}) {
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
     const why = (it) => { const b = waitReason.brief(it.waitingFor); return b ? ` (${b})` : ''; };
-    /* The hover names each conversation once, as the count does. One that waits on its plan's question, or on nothing it
-       names, is listed with its questions; one that waits for something else is listed with the waiting ones, its
-       questions after what it waits for. */
     const questionsOf = new Map(asking.map((c) => [keyOf(c), c.questions.length]));
     const other = (it) => !!it.waitingFor && it.waitingFor.kind !== 'planQuestion';
     const movedOut = new Set(seen.filter((it) => questionsOf.has(keyOf(it)) && other(it)).map(keyOf));
@@ -752,7 +749,7 @@ function create(host, opts = {}) {
    */
   /*
    * answerDraft({ sourceId, sessionId, row, text, from }) (docs/protocol.md): a supervisor's suggested answer to the
-   * question on that row becomes its draft in this window's Answer view, which then shows it. Nothing is sent.
+   * question on that row becomes its draft in this window's Answer view, which opens on that question. Nothing is sent.
    */
   const answerDraft = async (target) => {
     const end = (outcome, reason) => Object.freeze({ outcome, reason: reason || '' });
@@ -760,7 +757,7 @@ function create(host, opts = {}) {
       const sourceId = sources.get(target, 'sourceId'), sessionId = sources.get(target, 'sessionId');
       const row = sources.get(target, 'row'), text = sources.get(target, 'text'), from = sources.get(target, 'from');
       if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return end('notReceived', 'the target has no usable sourceId and sessionId');
-      if (typeof row !== 'string' || !/^\d+(\.\d+)*$/.test(row)) return end('notReceived', 'the row is not a row number such as 3 or 2.1');
+      if (typeof row !== 'string' || !/^\d+(\.\d+)*$/.test(row)) return end('notReceived', 'the row must be a number such as 3 or 2.1');
       if (typeof text !== 'string' || !text.trim() || text.length > answers.MAX_MESSAGE) {
         return end('notReceived', `there is no text, or it is longer than ${answers.MAX_MESSAGE} characters`);
       }

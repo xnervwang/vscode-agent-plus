@@ -63,8 +63,8 @@ opened again from the session list. A conversation that is working, waiting for 
 closed only with --confirmed. --open starts a new conversation in the VS Code window whose first folder is <folder>,
 sends it the message and prints its session id, or says that no window has the folder open. This steward leads the
 conversation it opens. With --temp the new conversation is temporary: the session list does not show it, and once it is
-closed Agent Plus deletes its files after a grace period. Use it for work done once; a conversation that exists already
-cannot be made temporary from here.
+closed Agent Plus deletes it from disk after a grace period. Use it for one-off work; an existing conversation cannot be
+made temporary from here.
 --windows prints the open windows and their folders.
 
 --resume opens a conversation that no window shows, in an editor tab of the VS Code window whose first folder is the one
@@ -97,27 +97,27 @@ list. The script prints one line per conversation: "Archived: ..." or "Not archi
 all were archived.
 
 --transfer <target session id> <session id or key> [<session id or key> ...] [--said-at <time>] asks the window showing
-this steward to move up to 100 conversations to the target Claude Code conversation. A here-document can supply one
-session id or key per line. The window moves conversations on this steward's list that it leads or that have no lead. It
-skips the target itself, supervisors and conversations off the list. If another steward leads a conversation, the script
-prints which one. The window unticks the moved conversations for this steward and ticks them for the target in the
-Supervisor panel. The target becomes their lead, the only steward that acts on them; other stewards on their lists
-observe them. If the target becomes a steward, it leaves all lists it was on. With "All, including new ones" on, the
-moved conversations stay off this steward's list until the user turns the switch off and on again or this steward takes
-one back with --take. "New conversations" does not add them back either. The window requires a request the user typed in
-this steward's conversation no more than 30 minutes before the command. By default it uses the latest message typed
-there by the user; --said-at selects the request by the time steward-peek.py --said <session id> prints for it.
-Intervening Claude Code Plus notices and messages from other sessions do not affect the request. Neither can authorize a
-move, nor can a handoff, an answer from Agent Plus's Answer view or a subagent's call. The script prints the user's
-message, one "Moved: ..." or "Not moved: ...: <reason>" line per conversation, then a line saying the target leads the
-moved conversations. It exits 0 only if all were moved. Claude Code Plus sends the target one notice listing the moved
-conversations. The target's first message to each starts with a line saying this steward handed it over at the user's
-request.
+this steward to move up to 100 conversations, the most a steward's list holds, to the target Claude Code conversation. A
+here-document can supply one session id or key per line. The window moves the conversations on this steward's list that
+this steward leads or that have no lead. It skips the target itself and other stewards. If another steward leads a
+conversation, the script prints which one. The window unticks the moved conversations for this steward and ticks them
+for the target in the Supervisor panel. The target becomes the lead for the moved conversations and is the only steward
+that acts on them. Any other steward with a moved conversation on its list only observes that conversation. If the
+target becomes a steward, it leaves all lists it was on. With "All, including new ones" on, the moved conversations stay
+off this steward's list until the user turns the switch off and on again or this steward takes one back with --take.
+"New conversations" does not add them back either. The window requires a request the user typed in this steward's
+conversation no more than 30 minutes before the command. By default it uses the latest message typed there by the user;
+--said-at selects the request by the time steward-peek.py --said <this steward's session id> prints for it. The window
+skips Claude Code Plus notices and messages from other sessions that arrive after the user's request. Only that request
+can authorize the move. The script prints the user's message, one "Moved: ..." or "Not moved: ...: <reason>" line per
+conversation, then a line saying the target leads the moved conversations. It exits 0 only if all were moved. Claude
+Code Plus sends the target one notice listing the moved conversations. The target's first message to each starts with a
+line saying this steward handed it over at the user's request.
 
 --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
-VS Code window that shows this steward to put it in Agent Plus's Answer view as a draft for the question on that row.
-It prints the window's reply and exits 0 only if the window drafted the answer. If no window showing this steward takes
-the request, it says so.
+VS Code window that shows this steward to put it in Agent Plus's Answer view as a draft for the question on that row,
+given by its number in the conversation's work plan, such as 3 or 2.1. It prints the window's reply and exits 0 only if
+the window drafted the answer. If no window showing this steward takes the request, the script prints that none did.
 
 A key "<source id>:<session id>" (steward_table.py) names another agent's conversation, which takes only a plain
 message from its lead, and --take-lead and --hand-over. The request goes to Agent Plus through the window that shows
@@ -186,17 +186,17 @@ GONE = {
 REQUEST_SUFFIX = ".v4.json"
 RESULT_SUFFIX = ".result.json"
 TICKED = " It is now ticked for you in the Supervisor panel."
-TEMPORARY = " It is a temporary conversation: the session list does not show it, and its files are deleted a while after it is closed."
-NOT_TEMPORARY = " It could not be made temporary (%s), so it is an ordinary conversation."
+TEMPORARY = " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
+NOT_TEMPORARY = " It could not be made temporary (%s)."
 LEADS = " You are its lead supervisor."
 DONE = {
     "--rename": "Renamed.",
     "--close": "Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.",
     "--open": "Opened: a new conversation was started and its first message sent.",
 }
-DRAFTED_HERE = ("Drafted: it is the draft of that question in Agent Plus's Answer view, in the VS Code window that shows you, "
-                "and the view shows it. Nothing was sent; the user reads it, may change it and sends it as their own answer. "
-                "Tell the user in one line that it is there.")
+DRAFTED_HERE = ("Drafted: it is now the draft of that question in Agent Plus's Answer view, in the VS Code window that "
+                "shows you. Nothing was sent; the user may change it and send it as their own answer. Tell the user in one "
+                "line that it is there.")
 DRAFT_NOT = {
     "kept": "Not drafted: the user has written their own answer to it there, and that stays.",
     "notAsked": "Not drafted: %s.",
@@ -541,8 +541,8 @@ def archive(args):
 
 
 def said_at(text):
-    """Milliseconds since the epoch of a time as steward-peek.py --said prints it ("2026-01-15 09:30:00 UTC") or in ISO
-    form, taken as UTC without a zone; None when it does not parse."""
+    """Parses a time as steward-peek.py --said prints it ("2026-01-15 09:30:00 UTC"), or an ISO time read as UTC when it
+    has no zone, into milliseconds since the epoch; None when it does not parse."""
     t = str(text or "").strip()
     seconds = epoch(t[:-4] if t.endswith(" UTC") else t)
     return None if seconds is None else int(seconds * 1000)

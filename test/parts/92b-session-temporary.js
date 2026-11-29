@@ -31,7 +31,8 @@ module.exports = async ({ eq, tmp, root }) => {
       shared: (name) => path.join(shared, name), asksOf: () => false, open: async () => 'sent', settings: () => ({ tempMinutes: 10 }) };
     return { vscode, control, entries, host, shared, folder };
   }
-  /* A made-up source that can start and delete temporary conversations; `refuse` makes its deletes refused. */
+  /* A made-up source that can start and delete temporary conversations; with `refuse` set to a reason, it refuses
+     deletes with that reason. */
   function source(id, list, { features = ['sessions', 'temporary'], made = '' } = {}) {
     const ev = new fake.EventEmitter();
     const s = {
@@ -72,13 +73,13 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.refresh({ relist: true });
     eq([list.isTemporary('codex', 'tmp1'), list.temporaryIds('codex'), told.includes('codex'), allRows(list), list.model().counts.all],
       [true, ['tmp1'], true, ['keep'], 1],
-      'it is temporary, onDidChangeTemporary told its source, and no section of the list shows it or counts it');
+      'it is temporary, its source got onDidChangeTemporary, and no section of the list shows or counts it');
     t.control.answer('Temporary conversation "Scratch question" was closed', undefined);
     t.control.setTabs([], 0);
     clock = now0 + MIN;
     await list.refresh();
     const rec = list.store().record('codex', 'tmp1').temp;
-    const said = t.control.state.said.find((x) => /Temporary conversation "Scratch question" was closed\. It is deleted in 10 minutes\./.test(x.message));
+    const said = t.control.state.said.find((x) => /Temporary conversation "Scratch question" was closed\. It will be deleted in 10 minutes\./.test(x.message));
     eq([rec.closedAt, rec.deleteAt, !!said, said && said.buttons, deletes(codex)], [now0 + MIN, now0 + 11 * MIN, true, ['Keep', 'Delete Now'], []],
       'closing it writes the closing and due times to the store at once, and this window tells the user, with Keep and Delete Now');
     eq((list.model().sections.find((x) => x.key === 'closed') || { rows: [] }).rows.map((r) => r.id), [], 'it is not listed under Recently closed');
@@ -90,7 +91,7 @@ module.exports = async ({ eq, tmp, root }) => {
     list.dispose();
   }
 
-  /* ── The due time lives on disk: a window started after it deletes at its first look ── */
+  /* ── The due time is kept on disk: a window started after it has passed deletes at its first refresh ── */
   {
     const shared = tmp('shared');
     const folder = tmp('ws');
@@ -157,7 +158,7 @@ module.exports = async ({ eq, tmp, root }) => {
     clock = now0 + 20 * MIN;
     await list.refresh();
     await list.deleteDueTemps();
-    eq([list.isTemporary('codex', 'c'), deletes(codex).length], [true, 2], 'a delete its source refuses keeps the record, for the next try');
+    eq([list.isTemporary('codex', 'c'), deletes(codex).length], [true, 2], 'when its source refuses the delete, the record stays for the next try');
     list.dispose();
   }
 
@@ -187,7 +188,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([list.addTemporary('codex', 'old', { by: 'supervisor' }).ok, list.isTemporary('codex', 'old')], [false, false],
       'a source cannot make temporary a conversation the user wrote to over two minutes ago');
     eq([list.addTemporary('opencode-plus', 'o1').ok, await list.create('opencode-plus', 'tab', '', { temporary: true })], [false, 'nowhere'],
-      'nor can a source without the feature, and the New bar starts no temporary conversation in it');
+      'a source without the feature cannot make one temporary, and the New bar starts no temporary conversation in it');
     t.control.setTabs([tab('mine')], 0);
     await list.refresh();
     const row = list.model().sections.flatMap((x) => x.rows).find((r) => r.id === 'mine');
@@ -211,7 +212,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([list.addTemporary('codex', 'aged', { by: 'supervisor' }).ok, list.isTemporary('codex', 'aged')], [false, false],
       'without lastUserAt, a conversation started over two minutes ago is refused');
     eq([list.addTemporary('codex', 'bare', { by: 'source' }).ok, list.isTemporary('codex', 'bare')], [false, false],
-      'and one the list gives neither time for does not count as new');
+      'and one listed with neither a start time nor a last user message does not count as new');
     eq(list.addTemporary('codex', 'later', { by: 'source' }), { ok: true, reason: '' }, 'one the list has not shown yet is taken');
     codex.sessions.push(conv('later', { title: 'Old after all', createdAt: now0 - 3 * DAY, lastUserAt: 0 }));
     await list.refresh({ relist: true });
@@ -219,10 +220,10 @@ module.exports = async ({ eq, tmp, root }) => {
       'and once it is listed and turns out older than that, its record goes before it can be closed and deleted');
     await list.refresh();
     eq(allRows(list).includes('later'), true, 'and it shows in the list again');
-    eq(list.addTemporary('codex', 'later2', { by: 'source' }).ok, true, 'a new one the list has not shown yet');
+    eq(list.addTemporary('codex', 'later2', { by: 'source' }).ok, true, 'a new conversation the list has not shown yet is taken');
     codex.sessions.push(conv('later2', { title: 'New indeed', createdAt: now0, lastUserAt: now0 }));
     await list.refresh({ relist: true });
-    eq(list.isTemporary('codex', 'later2'), true, 'stays temporary once listed');
+    eq(list.isTemporary('codex', 'later2'), true, 'and it stays temporary once listed');
     list.dispose();
   }
 
@@ -246,7 +247,7 @@ module.exports = async ({ eq, tmp, root }) => {
     claude.sessions = [conv('slow', { title: 'Slow to exit', createdAt: now0, lastUserAt: now0 })];
     clock = now0 + MIN + 5000;
     await list.refresh({ relist: true });
-    eq([list.store().record('claude-code', 'slow').temp.closedAt, notice()], [now0 + MIN + 5000, 1], 'once the process ends, this window, which closed the tab, tells the user');
+    eq([list.store().record('claude-code', 'slow').temp.closedAt, notice()], [now0 + MIN + 5000, 1], 'once the process ends, this window tells the user');
     list.dispose();
   }
 
@@ -274,7 +275,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.refresh({ relist: true });
     const said = t.control.state.said.filter((x) => /Temporary conversation "Late list" was closed/.test(x.message)).length;
     eq([list.store().record('claude-code', 'late').temp.closedAt > 0, said], [true, 1],
-      "a source whose list did not come in time when the tab closed: once it does, this window, which showed it, tells the user");
+      'once the late list comes, this window, which showed the conversation, tells the user');
     list.dispose();
   }
 
@@ -297,7 +298,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.refresh({ relist: true });
     const said = t.control.state.said.filter((x) => /Temporary conversation "Listed late" was closed/.test(x.message)).length;
     eq([list.store().record('claude-code', 'unlisted').temp.closedAt, said], [now0 + 8000, 1],
-      'once its source lists it, closed, the window that registered it tells the user');
+      'once its source lists it as closed, the window that registered it tells the user');
     list.dispose();
   }
 };

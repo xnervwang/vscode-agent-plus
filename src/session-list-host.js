@@ -113,14 +113,15 @@ function startSessionList(host, opts = {}) {
       qp.onDidHide(() => qp.dispose());
       qp.show();
     },
-    /* New Temporary Conversation: as the New bar would start one, in the agent and place it starts with, temporary. */
+    /* New Temporary Conversation: in the agent and place the New bar would use, or, when that agent has no temporary
+       conversations, in the first agent that has them. */
     newTemporaryConversation: async () => {
       await list.refresh();
       const m = list.model();
       const src = (m.sources || []).find((x) => x.id === m.newSource);
       if (!src || !src.temporary) {
         const can = (m.sources || []).filter((x) => x.temporary && (x.create || []).length);
-        if (!can.length) { vscode.window.showInformationMessage('No agent that can start temporary conversations is installed in this window.'); return 'nowhere'; }
+        if (!can.length) { vscode.window.showInformationMessage('None of the agents in this window can start temporary conversations.'); return 'nowhere'; }
         return list.create(can[0].id, m.newWhere, '', { temporary: true });
       }
       return list.create(src.id, m.newWhere, '', { temporary: true });

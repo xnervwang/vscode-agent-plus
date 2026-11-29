@@ -54,7 +54,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [true, '$(comment-discussion) 2 conversations need you', '2 conversations need you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions\nBeta · 1 question', null],
     'it counts conversations, not questions: 2 here for three questions');
   eq(badge(), { value: 2, tooltip: '2 conversations need you' },
-    'the Conversations view\'s badge counts the same conversations and says so in the same words, not the three questions');
+    'the Conversations view\'s badge counts the two conversations, not the three questions, and its tooltip matches the entry');
 
   plan('b', 0);
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], '1 conversation needs you'),
@@ -107,7 +107,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         + '\nWaiting for you to approve something or answer:\nAlpha (approve Bash) · 1 question\nGamma',
         'agentPlus.showConversations', undefined, undefined],
       'one entry counts both the conversations with a question in their plan and those waiting for the user, and its hover names each once: '
-      + 'Epsilon, waiting on its plan\'s question, with the plan\'s questions, and Alpha, waiting to approve Bash, with the waiting ones');
+      + 'Epsilon, waiting on a plan question, under the plan questions, and Alpha, waiting to approve Bash, under the waiting ones');
     eq(q.control.state.views['agentPlus.conversations'].badge, { value: 4, tooltip: '4 conversations need you' },
       'the Conversations view\'s badge counts those same four, Gamma at a permission prompt with no question among them');
     eq(views._parts.needs.items().filter((it) => it.sessionId === 'd').map((it) => it.kind), ['finished'],
@@ -143,7 +143,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const settle = async (want) => { for (let t = 0; t < 5000 && !(it().shown && it().text === '$(comment-discussion) ' + want); t += 50) await wait(50); return it(); };
     const two = await settle('2 conversations need you');
     eq([two.text, tab()], ['$(comment-discussion) 2 conversations need you', { value: 2, tooltip: '2 conversations need you' }],
-      'a question put after the user\'s last message counts its conversation once in the entry and the badge, two questions or one; '
+      'a question put after the user\'s last message counts its conversation once in the entry and the badge, however many questions it has; '
       + 'one put before that message does not count');
     users.answered = now - 30e3;
     moved.fire();

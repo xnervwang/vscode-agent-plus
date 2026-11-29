@@ -22,9 +22,9 @@
  * whose list is not complete is archived or deleted on its own.
  *
  * Temporary conversations (docs/protocol.md, Temporary conversations) are kept in the same store and left out of every
- * section. When one is no longer shown in any window and nothing runs in it, the time is written to the store at once
- * and its delete falls due the setting's minutes later; every refresh, the first one after a start included, asks its
- * source to delete the ones past due. The window that closed it tells the user and offers Keep and Delete Now.
+ * section. When one is no longer shown in any window and nothing runs in it, its closing time goes into the store,
+ * and it is due for deletion agentPlus.temporaryConversations.deleteAfterMinutes later; every refresh asks the
+ * sources to delete those past due. The window that closed it tells the user and offers Keep and Delete Now.
  */
 const fs = require('fs');
 const path = require('path');
@@ -66,12 +66,12 @@ const KINDS = ['user', 'background', 'subagent', 'empty'];
 const THEME_COLOR = { red: 'charts.red', blue: 'charts.blue', green: 'charts.green', yellow: 'charts.yellow', purple: 'charts.purple',
   orange: 'charts.orange', pink: 'terminal.ansiBrightMagenta', cyan: 'terminal.ansiCyan' };
 const ELSEWHERE_KINDS = ['vscode', 'terminal', 'desktop', 'exec', 'other'];
-/* After the list starts, how long a temporary conversation that looks closed waits before its grace period starts:
-   restored tabs can take that long to tell which conversation they show. One already past due is deleted at once. */
+/* After the list starts, how long a temporary conversation that looks closed waits before its grace period begins:
+   restored tabs can take that long to tell which conversation they show. One already past due goes to its source for
+   deletion at once. */
 const TEMP_SETTLE_MS = 60000;
-/* addTemporary() takes only a conversation started, and last written to by the user, no longer ago than this. */
 const TEMP_NEW_MS = 120000;
-/* A temporary record whose conversation its source no longer lists is dropped after this long. */
+/* A temporary record whose conversation is missing from its source's complete list is dropped after this long. */
 const TEMP_GONE_MS = 3600e3;
 
 /* A member the protocol gates on a feature of another name ('sessionImport' gives importSessions), bound to its source;
@@ -534,9 +534,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const startedAt = now();
   const tempListeners = new Set();
   const tempSig = new Map();
-  /* Temporary conversations this window has shown, or registered, since it last saw them closed: the window whose tab
-     closed one tells the user, however many refreshes later its process ends, its source's list is complete again or
-     its source lists it at all. */
+  /* Temporary conversations this window has shown, or registered, since it last saw them closed. The window whose tab
+     closed one tells the user even when that shows only refreshes later: once its process ends, its source's list is
+     complete again, or its source first lists it. */
   const tempSeenHere = new Set();
   let tempTimer = null, tempDeleting = null;
   const graceMs = () => Math.max(1, Math.min(1440, Math.round(+settings().tempMinutes) || 10)) * 60e3;
@@ -566,11 +566,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   const setTemp = (pairs, value) => { store.setTemp(pairs, value); store.flush(); tellTemp(); };
   /* Whether a listed conversation is too old for addTemporary() at `at`: started, or last written to by the user,
-     before TEMP_NEW_MS ago. A source may leave lastUserAt out, so a row with neither time does not count as new. */
+     more than TEMP_NEW_MS before `at`. A source may leave lastUserAt out, so a row with neither time does not count
+     as new. */
   const tooOldToAdd = (r, at) => (!(r.createdAt > 0) && !(r.lastUserAt > 0))
     || (r.createdAt > 0 && r.createdAt < at - TEMP_NEW_MS) || (r.lastUserAt > 0 && r.lastUserAt < at - TEMP_NEW_MS);
-  /* For a conversation the source started as temporary itself. Only a new one: one the list shows as too old is
-     refused; one the list has not shown yet is taken, and checked once it is listed (checkTemps). */
+  /* For a conversation the source started as temporary itself, and only a new one: the list refuses one it shows as
+     too old, and takes one it has not shown yet, checking it once it is listed (checkTemps). */
   function addTemporary(sourceId, sessionId, { by = 'source' } = {}) {
     if (host.trusted && !host.trusted()) return { ok: false, reason: 'this window is in Restricted Mode' };
     if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return { ok: false, reason: 'that is not a conversation id' };
@@ -604,16 +605,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function tellTempClosed(r, ms) {
     const mins = Math.round(ms / 60e3);
     const title = withoutMarks(r.title) || r.sessionId;
-    Promise.resolve(noticeTime.info(vscode, `Temporary conversation "${title}" was closed. It is deleted in ${mins} minute${mins === 1 ? '' : 's'}.`, 'Keep', 'Delete Now'))
+    Promise.resolve(noticeTime.info(vscode, `Temporary conversation "${title}" was closed. It will be deleted in ${mins} minute${mins === 1 ? '' : 's'}.`, 'Keep', 'Delete Now'))
       .then((pick) => { if (pick === 'Keep') keepTemp(r.key); else if (pick === 'Delete Now') deleteTempNow(r.key); }, () => {});
   }
   const openNow = (r) => r.here || r.elsewhere.length > 0 || rules.busy(r);
   /*
-   * After each build: a temporary row shown again has its grace period cleared; one closed gets its closing time and
-   * due time written to the store at once, and the window that closed it tells the user. `was` is the look before this
-   * refresh. A record a source or a supervisor added before the list showed its conversation is dropped if the
-   * conversation turns out too old for addTemporary(). Records whose conversation the source no longer lists, when
-   * its list is complete, are dropped after TEMP_GONE_MS.
+   * After each build, brings the closing and due times of temporary rows in the store up to date. `was` is the previous
+   * `look`. A record a source or a supervisor added before the list showed its conversation is dropped if the
+   * conversation turns out too old for addTemporary().
+   * Records whose conversation the source no longer lists, when its list is complete, are dropped after TEMP_GONE_MS.
    */
   function checkTemps(was) {
     if (closed || (host.trusted && !host.trusted())) return;
@@ -751,8 +751,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return res.outcome;
   }
 
-  /* `temporary` starts a temporary conversation. A source that cannot tell the new id yet answers '' and registers the
-     conversation itself once it knows it (addTemporary), so the list does not guess which new conversation it was. */
+  /* With `temporary`, a source that cannot tell the new id yet answers '' and registers the conversation itself once
+     it knows it (addTemporary), so the list does not guess which new conversation it was. */
   async function create(sourceId, where, groupId, { temporary = false } = {}) {
     const e = entryOf(sourceId);
     if (!e) return 'gone';
@@ -842,7 +842,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return failed.length ? 'partly' : 'done';
   }
 
-  /* The user turns open, ordinary conversations temporary, after saying yes; they leave the list at once. */
+  /* Make Temporary on open, ordinary conversations: once the user confirms, they leave the list. */
   async function makeTemp(keys) {
     const go = keys.map((k) => rows.get(k)).filter((r) => r && r.here && !r.temp && !r.archived && canTemp(r.sourceId));
     if (!go.length) return 'nothing';
@@ -850,7 +850,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     let pick;
     try {
       pick = await vscode.window.showWarningMessage(go.length === 1 ? `Make "${withoutMarks(go[0].title) || go[0].sessionId}" temporary?` : `Make ${go.length} conversations temporary?`,
-        { modal: true, detail: `${go.length === 1 ? 'It leaves' : 'They leave'} the session list, and ${go.length === 1 ? 'is' : 'are'} deleted from disk ${mins} minute${mins === 1 ? '' : 's'} after ${go.length === 1 ? 'it is' : 'they are'} closed, unless you choose Keep then.` },
+        { modal: true, detail: `${go.length === 1 ? 'It leaves' : 'They leave'} the Conversations list and ${go.length === 1 ? 'is' : 'are'} deleted from disk ${mins} minute${mins === 1 ? '' : 's'} after ${go.length === 1 ? 'it is' : 'they are'} closed, unless you choose Keep in the notification.` },
         'Make Temporary');
     } catch (_) { pick = undefined; }
     if (pick !== 'Make Temporary') return 'cancelled';

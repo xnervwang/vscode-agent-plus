@@ -313,8 +313,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await vscode.commands.executeCommand('agentPlus.showAttention');
     const chinese = heading;
     vscode.env.language = 'en';
-    eq([english, chinese], ['Conversations waiting for you or with an unread reply', '在等你的对话，和有未读回复的对话'],
-      'the list says it holds both the conversations waiting for the user and those with a reply not read, in VS Code\'s display language');
+    eq([english, chinese], ['Conversations waiting for you or with an unread reply', '在等你或有未读回复的对话'],
+      'the list\'s heading names both kinds, waiting for the user and with an unread reply, in VS Code\'s display language');
     control.state.said.length = 0;
     shownHere.add('m');
     listed = listed.concat([waiting('m', 'In a tab behind', { kind: 'question' })]);
