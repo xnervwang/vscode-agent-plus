@@ -535,9 +535,13 @@ function create(host, opts = {}) {
       if (!conversationsOn()) {
         conversationsTree.set(NO_CONVERSATIONS, '', conversationsLang());
         paintConversations();
+        /* The notifications and the session list still read plans, so this counts as a pass and lets go of those not
+           read in it or the one before. */
+        pass++;
         const asked = registry.list();
         const got = await Promise.all(asked.map((entry) => listFor(entry, cachedOnly)));
         if (!closing) await publishAttention(asked.map((entry, i) => ({ entry, list: got[i].list })).filter((x) => registry.has(x.entry)));
+        letGo();
         return;
       }
       const asked = registry.list();
