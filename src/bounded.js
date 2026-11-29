@@ -14,8 +14,8 @@ const fs = require('fs');
 
 function readBounded(file, max) {
   let st;
-  try { st = fs.statSync(file); } catch (_) { return null; }
-  if (!st.isFile() || st.size > max) return null;
+  try { st = fs.statSync(file, { throwIfNoEntry: false }); } catch (_) { return null; }
+  if (!st || !st.isFile() || st.size > max) return null;
   let body;
   try { body = fs.readFileSync(file, 'utf8'); } catch (_) { return null; }
   return Buffer.byteLength(body) > max ? null : body;

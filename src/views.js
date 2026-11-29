@@ -105,12 +105,15 @@ function create(host, opts = {}) {
   /* Each pass of the Conversations tree is numbered and every plan read stamped with it; one not read for two passes
      is let go, so a window open for weeks does not keep every plan it was ever shown. */
   let pass = 0;
-  const statOf = (file) => { try { return fs.statSync(file); } catch (_) { return null; } };
+  /* Most conversations have no plan file and a session list build asks about every row, so a missing file is answered
+     without an exception, and neither its archive nor the reader looks at it again. */
+  const statOf = (file) => { try { return fs.statSync(file, { throwIfNoEntry: false }) || null; } catch (_) { return null; } };
   const planOf = (sourceId, session) => {
     const source = registry.get(sourceId);
     const file = source ? sources.planFileOf(source, session) : '';
     if (!file) return { file: '', plan: null };
     const st = statOf(file);
+    if (!st) { plans.delete(file); return { file, plan: null }; }
     /* The rows moved to the archive beside the plan are part of it (src/workplan.js), so a change to that file is one. */
     const ast = statOf(closedFileOf(file));
     const also = ast ? `${ast.mtimeMs}:${ast.size}` : '';
