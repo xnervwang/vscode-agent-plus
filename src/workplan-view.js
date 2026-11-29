@@ -39,23 +39,24 @@ const asksUser = (node) => !!node && node.state === 'waiting' && node.waitingOn 
 const LOOK = {
   discussing: { icon: 'comment-discussion', color: 'charts.yellow', word: 'discussing' },
   /* Purple, which is the slot left once every other meaning is taken. Blue is the row being worked on, green is finished,
-     yellow is a row still being talked over, orange is a row held up by somebody, and grey is the two that are not going
-     to happen - and an agreed row that has simply not started belongs to none of those. Orange would be wrong here: it
-     is a warning in this palette and most others, a queue is not a problem, and `todo` is usually the state with the
-     most rows in it, so the tree would light up in the colour meant for trouble and drown the rows that want attention. */
+     amber is what the user decides (a row being talked over, a question), grey is a row held up by somebody else, and a
+     fainter grey is the two that are not going to happen - and an agreed row that has simply not started belongs to
+     none of those. Orange would be wrong here: it is a warning in this palette and most others, a queue is not a
+     problem, and `todo` is usually the state with the most rows in it, so the tree would light up in the colour meant
+     for trouble and drown the rows that want attention. */
   todo: { icon: 'circle-large-outline', color: 'charts.purple', word: 'to do' },
   /* A filled triangle in blue. Nothing else here is a triangle, so it reads as its own thing at sixteen pixels, and it
      is the shape everything else uses for running. */
   doing: { icon: 'debug-start', color: 'charts.blue', word: 'doing' },
-  /* Started, and now held up by someone outside the conversation - the user, another team, a job running elsewhere.
-     A clock face in orange. The shape says time is passing, which is the whole of what this state means. Orange because
-     there are few of these rows and each one wants a look, and because yellow is already `discussing`. It is its own
-     state because without it a row that is waiting gets marked `doing`, and a tree that shows those as being worked on
-     gets wrong the one thing it is watched for. */
-  waiting: { icon: waitingIcon(vscode.version), color: 'charts.orange', word: 'waiting' },
-  parked: { icon: 'debug-pause', color: 'descriptionForeground', word: 'parked' },
+  /* Started, and now held up by someone outside the conversation - another team, a job running elsewhere, or the user,
+     whose question then has the amber question mark instead. A clock face in neutral grey. The shape says time is
+     passing, which is the whole of what this state means; grey because nothing on the row is for the user to do, and
+     the amber of the user's decisions stays theirs. It is its own state because without it a row that is waiting gets
+     marked `doing`, and a tree that shows those as being worked on gets wrong the one thing it is watched for. */
+  waiting: { icon: waitingIcon(vscode.version), color: 'descriptionForeground', word: 'waiting' },
+  parked: { icon: 'debug-pause', color: 'disabledForeground', word: 'parked' },
   done: { icon: 'pass-filled', color: 'charts.green', word: 'done' },
-  dropped: { icon: 'circle-slash', color: 'descriptionForeground', word: 'dropped' },
+  dropped: { icon: 'circle-slash', color: 'disabledForeground', word: 'dropped' },
 };
 /* A state written by a newer writer. Its row says so rather than passing for something this build understands: it is
    left out of every count, and a reader who saw no mark on it would take those counts as the whole of the work. */
@@ -367,7 +368,7 @@ class WorkPlanProvider {
     /* A row that asks the user a question gets the question mark the Conversations view uses, and a click opens the
        question in the Answer view. */
     const asks = asksUser(node) && !!this.focus;
-    item.iconPath = asks ? new vscode.ThemeIcon('question', new vscode.ThemeColor('charts.orange'))
+    item.iconPath = asks ? new vscode.ThemeIcon('question', new vscode.ThemeColor('charts.yellow'))
       : new vscode.ThemeIcon(look.icon, new vscode.ThemeColor(look.color));
     item.contextValue = 'agentPlusNode';
     const head = `**${node.title}**\n\n${word}${node.note ? ' — ' + node.note : ''}`

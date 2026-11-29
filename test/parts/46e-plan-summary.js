@@ -183,7 +183,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const LOOK = require(path.join(root, 'src', 'workplan-view.js')).LOOK;
     const item = view.provider.getTreeItem(view.provider.getChildren()[0]);
     eq([item.iconPath.id, item.iconPath.color.id, item.command.command, item.command.arguments[0]],
-      ['question', 'charts.orange', 'agentPlus.answerQuestionOf', { sourceId: 'codex', sessionId: X, row: '1' }],
+      ['question', 'charts.yellow', 'agentPlus.answerQuestionOf', { sourceId: 'codex', sessionId: X, row: '1' }],
       'in the work plan view, a row that asks the user a question gets a question mark');
     write(codexDir, X, { nodes: [row('Refunds', 'waiting', { waitingOn: 'user', question: 'Skip negative amounts?' }),
       row('CI', 'waiting', { waitingOn: 'build' }), row('Later', 'waiting', { waitingOn: 'user' })] });
