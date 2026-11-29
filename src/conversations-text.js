@@ -46,6 +46,7 @@ const TEXT = {
     answerMore: 'Row details',
     answerPlaceholder: 'Your answer. Ctrl+Enter sends it to the conversation.',
     answerOpen: 'Go to the conversation',
+    answerSuggested: (from) => `Suggested by ${from ? `supervisor "${from}"` : 'a supervisor'}.`,
     answerSend: 'Send',
     answerNotRunning: 'Not running. Open the conversation to answer it.',
     answerGone: 'This row is no longer asking this. Look at the conversation to see what it needs now.',

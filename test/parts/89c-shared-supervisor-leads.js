@@ -464,4 +464,28 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'steward_table reads stewards.json at once when there is no lock; while a window holds the lock it waits up to 0.2 s for the '
         + 'file the window writes; a broken file with no lock reads as no table');
   }
+
+  /* --draft: the lead's suggested answer to one row goes to the window that shows the lead, which puts it in its Answer view;
+     the script says what the window answered, and refuses an observer, a malformed row and a missing text. */
+  {
+    const d = world();
+    const ok = await relay(d, LEAD, ['--draft', M, '2.1'], { input: 'Yes, merge it.\n', answer: () => ({ outcome: 'drafted' }) });
+    const kept = await relay(d, LEAD, ['--draft', M, '2.1'], { input: 'No.', answer: () => ({ outcome: 'kept', reason: 'the user has written their own answer to it' }) });
+    const gone = await relay(d, LEAD, ['--draft', M, '3'], { input: 'No.',
+      answer: () => ({ outcome: 'notAsked', reason: "row 3 of that conversation's plan is not waiting for the user's answer" }) });
+    const observer = await relay(d, OBS, ['--draft', M, '2.1'], { input: 'No.' });
+    const badRow = await relay(d, LEAD, ['--draft', M, 'two'], { input: 'No.' });
+    const noRow = await relay(d, LEAD, ['--draft', M], { input: 'No.' });
+    const noText = await relay(d, LEAD, ['--draft', M, '1'], { input: '' });
+    const req = ok.asked[0] || {};
+    eq([ok.code, /^Drafted: /.test(ok.out), /Nothing was sent/.test(ok.out), req.action, req.to, req.row, req.text, req.steward, req.term,
+      kept.code, kept.out.trim(), gone.code, gone.out.trim(), observer.code, observer.asked.length, /led by/.test(observer.out),
+      badRow.code, noRow.code, noText.code, noText.asked.length],
+    [0, true, true, 'draft', M, '2.1', 'Yes, merge it.', LEAD, 3,
+      1, 'Not drafted: the user has written their own answer to it there, and that stays.',
+      1, "Not drafted: row 3 of that conversation's plan is not waiting for the user's answer.", 1, 0, true,
+      2, 2, 1, 0],
+    'a draft request carries the row, the text, the lead and its term; the script reports drafted, kept and not asked, and an '
+      + 'observer, a malformed or missing row and an empty text write no request');
+  }
 };

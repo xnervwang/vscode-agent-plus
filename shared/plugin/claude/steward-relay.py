@@ -34,6 +34,9 @@
     python3 steward-relay.py --new on|off [<plugin data directory>]
     python3 steward-relay.py --archive <session id> [<session id> ...] [<plugin data directory>]
     python3 steward-relay.py --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]
+    python3 steward-relay.py --draft <session id or key> <row> [<plugin data directory>] <<'EOF'
+    <the answer you suggest, worded as the user would send it>
+    EOF
 
 Run from the steward conversation: its session id comes from CLAUDE_CODE_SESSION_ID. Claude Code Plus types the
 message into that conversation's input in the VS Code window that has it open and sends it, so it arrives as the
@@ -111,6 +114,11 @@ moved conversations. It exits 0 only if all were moved. Claude Code Plus sends t
 conversations. The target's first message to each starts with a line saying this steward handed it over at the user's
 request.
 
+--draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
+VS Code window that shows this steward to put it in Agent Plus's Answer view as a draft for the question on that row.
+It prints the window's reply and exits 0 only if the window drafted the answer. If no window showing this steward takes
+the request, it says so.
+
 A key "<source id>:<session id>" (steward_table.py) names another agent's conversation, which takes only a plain
 message from its lead, and --take-lead and --hand-over. The request goes to Agent Plus through the window that shows
 the steward, and Agent Plus sends the message as the user's in the window where the conversation is open. Agent Plus
@@ -159,7 +167,8 @@ NO_ACTIONS = ("Not done: a supervisor can only send plain messages to %(label)s 
 
 WINDOWS_DIR = steward_table.WINDOWS_DIR
 FLAGS = ("--rename", "--close", "--open", "--resume", "--handoff", "--take", "--drop", "--all", "--new", "--archive",
-         "--take-lead", "--hand-over", "--transfer")
+         "--take-lead", "--hand-over", "--transfer", "--draft")
+ROW = re.compile(r"^[0-9]+(\.[0-9]+)*$")
 # Agent Plus archives at most this many in one call.
 ARCHIVE_MAX = 50
 TRANSFER_MAX = steward_table.MAX_MANAGED
@@ -184,6 +193,13 @@ DONE = {
     "--rename": "Renamed.",
     "--close": "Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.",
     "--open": "Opened: a new conversation was started and its first message sent.",
+}
+DRAFTED_HERE = ("Drafted: it is the draft of that question in Agent Plus's Answer view, in the VS Code window that shows you, "
+                "and the view shows it. Nothing was sent; the user reads it, may change it and sends it as their own answer. "
+                "Tell the user in one line that it is there.")
+DRAFT_NOT = {
+    "kept": "Not drafted: the user has written their own answer to it there, and that stays.",
+    "notAsked": "Not drafted: %s.",
 }
 HANDED = ("Handed off to your lead supervisor %s, marked as not from the user. Tell the user so in one sentence and leave "
           "the rest to the supervisor.")
@@ -714,6 +730,8 @@ def main(argv):
     naming = action in ("--take", "--drop")
     taking = action == "--take-lead"
     giving = action == "--hand-over"
+    drafting = action == "--draft"
+    row = rest.pop(1) if drafting and len(rest) > 1 else ""
     named = " ".join(read_input().split()) if naming and not sys.stdin.isatty() else ""
     # With --handoff, --all, --new, or a conversation named in a here-document, the first argument, if any, is the
     # plugin data directory.
@@ -725,14 +743,14 @@ def main(argv):
             or (not opening and not handing and not switching and not naming and not steward_table.managed_id(target)) \
             or (confirmed and action != "--close") or (asking and not taking) or (temporary and not opening) \
             or len([a for a in args if a in FLAGS]) > 1 \
-            or len(rest) > 2 or (switching and valued.get(action) not in ("on", "off")):
+            or len(rest) > 2 or (switching and valued.get(action) not in ("on", "off")) or (drafting and not ROW.match(row)):
         print(USAGE)
         return 2
     other = not opening and not handing and not switching and not naming and steward_table.is_other(steward_table.managed_id(target))
     if other and not steward_table.allowed(target):
         print("Not done: a supervisor cannot send to conversations of %s." % steward_table.label_of(target))
         return 1
-    if other and action and not taking and not giving:
+    if other and action and not taking and not giving and not drafting:
         print(NO_ACTIONS % {"label": steward_table.label_of(target)})
         return 1
     steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
@@ -793,6 +811,8 @@ def main(argv):
         request["term"] = steward_table.term_of(table, me if handing else target)
     if taking:
         request["ask"] = asking
+    if drafting:
+        request["row"] = row
     if confirmed:
         request["confirmed"] = True
     if temporary:
@@ -832,6 +852,13 @@ def main(argv):
                     return 0
                 print("Not done: %s%s" % (end(reason or outcome), NOT_HANDED))
                 return 1
+            if drafting:
+                if outcome == "drafted":
+                    print(DRAFTED_HERE)
+                    return 0
+                said = DRAFT_NOT.get(outcome, "Not drafted: %s.")
+                print(said % end(reason or outcome).rstrip(".") if "%s" in said else said)
+                return 1
             if action in LIST:
                 print("%s: %s" % ("Done" if outcome == "submitted" else "Not done", end(reason or outcome)))
                 return 0 if outcome == "submitted" else 1
@@ -863,7 +890,7 @@ def main(argv):
         elif handing:
             print("Not done: no VS Code window showing its lead supervisor took the request." + old_build(data, target)
                   + NOT_HANDED)
-        elif action in LIST or other or taking or giving:
+        elif action in LIST or other or taking or giving or drafting:
             print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(data, me))
         else:
             older = old_build(data, target)

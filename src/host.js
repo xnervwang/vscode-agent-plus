@@ -142,6 +142,17 @@ function start(context, log, opts = {}) {
       return Promise.resolve(views.deliver(target)).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
     } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
   };
+  /* answerDraft({ sourceId, sessionId, row, text, from }) resolves to a frozen { outcome, reason } and never rejects
+     (docs/protocol.md). */
+  const answerDraftTo = (target) => {
+    const no = (reason) => Promise.resolve(Object.freeze({ outcome: 'notReceived', reason }));
+    if (closing) return no('this window is closing');
+    if (!host.trusted()) return no('Agent Plus takes no answers in Restricted Mode');
+    try {
+      if (!views || typeof views.answerDraft !== 'function') return no('nothing in this window uses Agent Plus');
+      return Promise.resolve(views.answerDraft(target)).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
+    } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
+  };
   /* Asks only a source registered in this window; anything but an absolute path comes back as ''. */
   const planPathOf = (a, b) => {
     const one = a && typeof a === 'object';
@@ -423,7 +434,7 @@ function start(context, log, opts = {}) {
     version: core.version,
     protocol: core.protocol,
     accepts: core.accepts.slice(),
-    features: sources.FEATURES.concat('sessionList', 'archive', 'temporary'),
+    features: sources.FEATURES.concat('sessionList', 'archive', 'temporary', 'answerDraft'),
     registerSource(source) {
       let r;
       try { r = register(source); } catch (e) { r = { accepted: false, code: sources.REFUSED.failed, reason: String((e && e.message) || e), registration: null }; }
@@ -439,6 +450,8 @@ function start(context, log, opts = {}) {
     onDidChangePlanSummary: listenSummaries,
     /* With 'deliver'. */
     deliver: deliverTo,
+    /* With 'answerDraft'. */
+    answerDraft: answerDraftTo,
     /* With 'planPathOf'. */
     planPathOf,
     /* With 'stewards': the steward of that conversation, its lead when a source marks one, as a frozen

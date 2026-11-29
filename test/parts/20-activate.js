@@ -45,10 +45,13 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const b = boot(root, tmp, { views: false });
     const api = b.api;
     eq([api.family, api.protocol, api.accepts, api.features, api.version, Object.isFrozen(api)],
-      ['agent-plus', 1, [1], ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'sessionList', 'archive', 'temporary'], require(path.join(root, 'package.json')).version, true], 'the interface: family, protocol 1, accepted majors, features, version');
+      ['agent-plus', 1, [1], ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'sessionList', 'archive', 'temporary', 'answerDraft'], require(path.join(root, 'package.json')).version, true], 'the interface: family, protocol 1, accepted majors, features, version');
     const noViews = await api.deliver({ sourceId: 'codex', sessionId: 'S', text: 'hi' });
     eq([typeof api.deliver, typeof api.planPathOf, noViews.outcome, Object.isFrozen(noViews)], ['function', 'function', 'notReceived', true],
       'deliver() and planPathOf() are on it; with no views built, deliver() resolves to a frozen notReceived');
+    const noDraft = await api.answerDraft({ sourceId: 'codex', sessionId: 'S', row: '1', text: 'yes' });
+    eq([typeof api.answerDraft, noDraft.outcome, Object.isFrozen(noDraft)], ['function', 'notReceived', true],
+      'answerDraft() is on it too, and with no views built it resolves to a frozen notReceived');
     eq(b.control.state.context['agentPlus.alone'], false, 'a dependent in the installed manifests leaves the views showing');
     const r = api.registerSource(source());
     eq([r.accepted, r.code, r.reason, typeof (r.registration && r.registration.dispose), Object.isFrozen(r)], [true, '', '', 'function', true],

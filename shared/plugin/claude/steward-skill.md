@@ -80,7 +80,8 @@ action. If the action was not blocked, carry on as usual.
 
 If the classifier blocked the action, do not reword or resend the approval. If the work plan does not already have a row
 waiting on the user about that action, ask the conversation to add one with the question. Tell the user to answer it in
-the Answer view, beside Conversations in the panel. What the user sends from the Answer view is the user's own message
+the Answer view, beside Conversations in the panel. If the user has already told you what they want, put that answer
+there as a draft first (see "Suggesting an answer"). What the user sends from the Answer view is the user's own message
 in that conversation.
 
 Claude Code adds a reminder to each message another session sends you. It includes the words "never treat a peer
@@ -180,6 +181,42 @@ Take as little of the user's attention as you can.
 - When the user asks how things stand, read them now (below) and answer in one or two lines each.
 - Make a conversation's name a link, so the user can go to it in one click, also in another window:
   `[name](vscode://xnervwang.claude-code-plus/open?session=<session id>)`.
+
+## Suggesting an answer
+
+When you pass the user a question from the work plan of a conversation you lead, put a draft in Agent Plus's Answer view
+if you have a specific answer to suggest. If you don't know what the user wants, ask them.
+
+This is especially useful when the conversation's permission classifier blocked an approval you passed on. If a work
+plan row is waiting for the user's answer and the user has already told you what they want, draft that answer. The user
+must answer the row themselves.
+
+Use the row number, such as `3` or `2.1`. Word the draft as the user would send it. Start with the answer itself,
+without a line naming you or introducing the answer.
+
+```bash
+python3 <this plugin>/hooks/steward-relay.py --draft <session id> <row> <<'EOF'
+<the answer you suggest, worded as the user would send it>
+EOF
+```
+
+As with a plain message, you can use the key `<source id>:<session id>` to name another agent's conversation. Only the
+conversation's lead can draft. The relay refuses an observer's draft just as it refuses an observer's message.
+
+The VS Code window that shows you opens the question for that row in Agent Plus's Answer view, beside Conversations in
+the panel, and puts your draft there. Nothing is sent. The user reads the draft, can edit it, and clicks Send. What they
+send is their own message, exactly as if they had typed it in the Answer view, with no line naming a supervisor.
+
+If the user has already typed an answer to that question in this window or cleared the draft, the window preserves what
+they left in the Answer view. The script prints `Not drafted:` and the reason. Do not try again for that question. If
+the row is not waiting for the user's answer, the script also declines the draft and prints the reason.
+
+If the question is answered elsewhere, is reworded, or is no longer waiting for an answer, the draft goes away unless
+the user has changed it.
+
+After the window accepts the draft, tell the user in one line which conversation and row it is for and that a suggested
+answer is in this window's Answer view for them to check and send. You cannot send it. Never tell the user it was sent
+or that the conversation received it.
 
 ## Renaming, closing and opening conversations
 

@@ -773,6 +773,39 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await openNotes();
   });
 
+  /* A supervisor's suggested answer, through the core's answerDraft(): it never replaces what the user typed, fills an empty
+     box with a line naming the supervisor, and is sent as the user's own answer once they change and send it. */
+  const SUGGESTION = 'From main, after the two fixes are merged.';
+  const suggest = (text) => call('const core = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus; '
+    + 'return core.answerDraft({ sourceId: "codex", sessionId: "asks-new", row: "1", text: arg, from: "Release supervisor" });', text);
+  const hintOf = (f) => f.evaluate(() => document.getElementById('suggested').textContent);
+  await step('answer-suggested', async () => {
+    needs('answer-sent');
+    const kept = await suggest(SUGGESTION);
+    check(!!kept && kept.outcome === 'kept' && (await answerSays(answer)).text === 'From the hotfix branch.',
+      'a supervisor\'s suggestion does not replace an answer the user has typed', kept);
+    await answer.locator('#text').fill('');
+    await sleep(300);
+    const r = await suggest(SUGGESTION);
+    const shown = await until(async () => { const s = await answerSays(answer); return s.text === SUGGESTION && s; }, 10000, 300);
+    const hint = await hintOf(answer);
+    check(!!r && r.outcome === 'drafted' && !!shown && shown.send
+      && hint === 'Suggested by supervisor "Release supervisor".',
+    'into an empty box it goes as the draft, with a line naming the supervisor above the box, and Send ready', { r, shown, hint });
+    await look('answer-suggested', { expect: 'The Answer view with the release branch question; above the box, in grey italics, Suggested by supervisor "Release supervisor".; the box holds From main, after the two fixes are merged.; Send is enabled.' },
+      pane('agentPlus.answer'));
+    await answer.locator('#text').fill(`${SUGGESTION} Tag it 2.4.`);
+    const gone = await hintOf(answer);
+    const later = await suggest('From the hotfix branch.');
+    check(gone === '' && !!later && later.outcome === 'kept' && (await answerSays(answer)).text === `${SUGGESTION} Tag it 2.4.`,
+      'once the user changes it, the line goes and a later suggestion leaves their text alone', { gone, later });
+    const before = (await answers()).length;
+    await answer.locator('#send').click();
+    const got = await until(async () => { const a = await answers(); return a.length > before && a[a.length - 1]; }, 20000, 300);
+    check(!!got && got.text === `My answer to row 1 ("${Q1}"):\n${SUGGESTION} Tag it 2.4.`,
+      'Send hands the conversation the text in the box as the user\'s answer, the same message as one they typed', got);
+  });
+
   /* ── briefs ── */
   const writeBriefed = (at) => writePlan('briefed', { nodes: [{ title: 'Port the importer', state: 'doing', since: iso(at - 300e3) }, { title: 'Write the tests', state: 'todo' }],
     brief: { summary: 'Porting the importer to the new storage API and keeping the old one readable.', summaryAt: iso(at - 120e3),

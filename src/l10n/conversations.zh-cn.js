@@ -40,6 +40,7 @@ module.exports = {
   answerMore: '这一行的详情',
   answerPlaceholder: '你的回答。Ctrl+Enter 发给那个对话。',
   answerOpen: '去对话',
+  answerSuggested: (from) => `${from ? `主管「${from}」` : '主管'}建议的回答。`,
   answerSend: '发送',
   answerNotRunning: '没在运行。去那个对话里回答。',
   answerGone: '这一行已经不问这个了。去那个对话看它现在要什么。',

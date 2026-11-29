@@ -21,6 +21,10 @@
  *
  * When a conversation's row is clicked and its source supports briefs, it shows that conversation instead (showBrief),
  * on a page src/brief.js builds. reviseBrief() updates it on each pass of the tree, as revise() does for a question.
+ *
+ * A supervisor can suggest an answer (suggest()): it becomes the question's draft, which the reader reads, may change and
+ * sends as their own; nothing is sent for them. A suggestion never replaces what the reader typed or cleared, and it
+ * goes once the row stops asking that question, unless the reader has changed it (prune()).
  */
 const crypto = require('crypto');
 const { textFor } = require('./conversations-text');
@@ -59,11 +63,13 @@ class AnswerView {
        can still be on its way when it asks something new and that is answered too; its outcome is not this one's. */
     this.tickets = new Map();
     this.ticketSeq = 0;
+    /* Each question's suggested answer: { text, question, from }, the supervisor named by `from`. */
+    this.suggested = new Map();
   }
 
   /* Remembers the keys whose drafts and states may be kept, oldest first. */
   trim() {
-    for (const map of [this.drafts, this.states, this.sent, this.asked, this.tickets]) {
+    for (const map of [this.drafts, this.states, this.sent, this.asked, this.tickets, this.suggested]) {
       while (map.size > KEEP_DRAFTS) {
         const oldest = map.keys().next();
         if (oldest.done) break;
@@ -111,6 +117,7 @@ class AnswerView {
       && !this.sending(m.key)) {
       this.drafts.set(m.key, m.text);
       this.sent.set(m.key, m.text);
+      this.suggested.delete(m.key);
       this.trim();
       this.send(this.current, m.text);
     } else if (m.type === 'open' && this.current.open) {
@@ -164,6 +171,45 @@ class AnswerView {
       this.asked.set(next.key, next.question || '');
     }
     if (!same) this.paint();
+  }
+
+  /**
+   * Makes `text` the draft of question `q` (as the Conversations tree gives it), suggested by the supervisor titled
+   * `from`. Returns { outcome, reason }: 'drafted'; 'kept' when the reader has typed or cleared the draft since, so it
+   * stays theirs; 'notReceived' in Restricted Mode or while an answer to it is on its way.
+   */
+  suggest(q, text, from = '') {
+    const key = questionKey(q.sourceId, q.sessionId, q.row);
+    if (this.restricted) return { outcome: 'notReceived', reason: 'this window is in Restricted Mode' };
+    if (this.sending(key)) return { outcome: 'notReceived', reason: 'an answer to it is on its way' };
+    const now = this.drafts.get(key) || '';
+    const before = this.suggested.get(key);
+    if (before ? now !== before.text : now.trim() !== '') return { outcome: 'kept', reason: 'the user has written their own answer to it' };
+    this.drafts.set(key, text);
+    this.suggested.set(key, { text, question: q.question || '', from: String(from || '') });
+    if (!this.asked.has(key)) this.asked.set(key, q.question || '');
+    this.trim();
+    if (this.view && this.current && this.current.key === key && this.current.mode !== 'brief') {
+      this.view.webview.postMessage({ type: 'suggest', key, text, old: now });
+      this.paint();
+    }
+    return { outcome: 'drafted', reason: '' };
+  }
+
+  /*
+   * Drops each suggestion whose row no longer asks the question it was made for; `find(key)` is as in revise(). Its
+   * draft goes with it while it is still the suggestion as made.
+   */
+  prune(find) {
+    for (const [key, s] of [...this.suggested]) {
+      let fresh = null;
+      try { fresh = find(key); } catch (_) { fresh = null; }
+      if (fresh && (fresh.question || '') === s.question) continue;
+      this.suggested.delete(key);
+      if (this.drafts.get(key) !== s.text) continue;
+      this.drafts.set(key, '');
+      if (this.view && this.current && this.current.key === key) this.view.webview.postMessage({ type: 'clear', key, text: s.text });
+    }
   }
 
   /** Shows `b`, a conversation from the Conversations tree (briefOf in src/conversations-view.js). */
@@ -249,6 +295,7 @@ class AnswerView {
     this.shownBrief = '';
     const state = this.states.get(q.key);
     const ago = this.age(q.since);
+    const hint = this.suggested.get(q.key);
     this.view.webview.postMessage({
       type: 'show',
       key: q.key,
@@ -259,6 +306,8 @@ class AnswerView {
       note: q.note || '',
       detail: q.detail || '',
       draft: this.drafts.get(q.key) || '',
+      suggested: hint ? hint.text : '',
+      suggestedBy: hint ? t.answerSuggested(hint.from) : '',
       running: !!q.running && !this.restricted,
       busy: !!(state && state.kind === 'waiting'),
       notRunning: this.restricted ? t.answerRestricted : q.gone ? t.answerGone : t.answerNotRunning,
@@ -283,6 +332,8 @@ class AnswerView {
   #conversation { font-weight: 600; }
   #row { color: var(--vscode-descriptionForeground); }
   #question { white-space: pre-wrap; }
+  #suggested { color: var(--vscode-descriptionForeground); font-style: italic; }
+  #suggested:empty { display: none; }
   details { color: var(--vscode-descriptionForeground); }
   details div { white-space: pre-wrap; max-height: 8em; overflow: auto; }
   textarea { flex: 1; min-height: 4em; resize: none; box-sizing: border-box; width: 100%; padding: 4px 6px;
@@ -327,6 +378,7 @@ class AnswerView {
   <div id="row"></div>
   <div id="question"></div>
   <details id="more"><summary>${attr(t.answerMore)}</summary><div id="detail"></div></details>
+  <div id="suggested"></div>
   <textarea id="text" placeholder="${attr(t.answerPlaceholder)}"></textarea>
   <div id="bar"><span id="status"></span>
     <button id="open" class="secondary">${attr(t.answerOpen)}</button>
@@ -341,9 +393,11 @@ class AnswerView {
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   const $ = (id) => document.getElementById(id);
-  let key = '', running = false, busy = false;
+  let key = '', running = false, busy = false, suggested = '', suggestedBy = '';
   const placeholder = $('text').placeholder;
-  const ready = () => { $('send').disabled = !running || busy || !$('text').value.trim(); };
+  /* The line naming who suggested the answer stays only while the box holds the suggestion as it came. */
+  const hint = () => { $('suggested').textContent = suggested && $('text').value === suggested ? suggestedBy : ''; };
+  const ready = () => { $('send').disabled = !running || busy || !$('text').value.trim(); hint(); };
   const send = () => { if (!$('send').disabled) vscode.postMessage({ type: 'send', key, text: $('text').value }); };
   $('text').addEventListener('input', () => { ready(); vscode.postMessage({ type: 'draft', key, text: $('text').value }); });
   $('text').addEventListener('keydown', (e) => {
@@ -379,6 +433,8 @@ class AnswerView {
     const m = e.data || {};
     /* Cleared only while the box still holds what was sent: anything typed since belongs to the reader. */
     if (m.type === 'clear') { if (m.key === key && $('text').value === m.text) { $('text').value = ''; ready(); } return; }
+    /* A suggestion replaces the box only while it still holds what the host last knew of it. */
+    if (m.type === 'suggest') { if (m.key === key && $('text').value === m.old) { $('text').value = m.text; ready(); } return; }
     if (m.type === 'empty') {
       $('main').style.display = 'none'; $('brief').style.display = 'none'; $('empty').style.display = ''; $('empty').textContent = m.text;
       return;
@@ -404,6 +460,8 @@ class AnswerView {
     $('more').style.display = more ? '' : 'none';
     $('detail').textContent = more;
     if (fresh) { $('text').value = m.draft; $('more').open = false; }
+    suggested = m.suggested || '';
+    suggestedBy = m.suggestedBy || '';
     $('text').disabled = !running;
     $('text').placeholder = running ? placeholder : '';
     $('status').textContent = running ? m.status : m.notRunning;

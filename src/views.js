@@ -504,6 +504,7 @@ function create(host, opts = {}) {
       /* The question on screen is only as good as the last pass: the row it is on may have been reworded, finished, or
          its conversation stopped. */
       answerView.revise((key) => questionNow(data, key));
+      answerView.prune((key) => questionNow(data, key));
       answerView.reviseBrief((key) => briefNow(data, key));
       if (courier) courier.recall((sent) => stillAsked(data, sent.target));
       paintConversations();
@@ -749,6 +750,42 @@ function create(host, opts = {}) {
   /*
    * A message from a dependent extension into a conversation (deliver in docs/protocol.md). Never rejects.
    */
+  /*
+   * answerDraft({ sourceId, sessionId, row, text, from }) (docs/protocol.md): a supervisor's suggested answer to the
+   * question on that row becomes its draft in this window's Answer view, which then shows it. Nothing is sent.
+   */
+  const answerDraft = async (target) => {
+    const end = (outcome, reason) => Object.freeze({ outcome, reason: reason || '' });
+    try {
+      const sourceId = sources.get(target, 'sourceId'), sessionId = sources.get(target, 'sessionId');
+      const row = sources.get(target, 'row'), text = sources.get(target, 'text'), from = sources.get(target, 'from');
+      if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return end('notReceived', 'the target has no usable sourceId and sessionId');
+      if (typeof row !== 'string' || !/^\d+(\.\d+)*$/.test(row)) return end('notReceived', 'the row is not a row number such as 3 or 2.1');
+      if (typeof text !== 'string' || !text.trim() || text.length > answers.MAX_MESSAGE) {
+        return end('notReceived', `there is no text, or it is longer than ${answers.MAX_MESSAGE} characters`);
+      }
+      if (closing) return end('notReceived', 'this window is closing');
+      if (!trusted()) return end('notReceived', 'Agent Plus takes no answers in Restricted Mode');
+      const entry = registry.entry(sourceId);
+      if (!entry) return end('notAsked', 'no extension in this window lists that conversation');
+      if (!listedBy(entry, sessionId)) await Promise.race([ask(entry), new Promise((r) => after(r, listWait))]).catch(() => {});
+      const c = conversationOf(sourceId, sessionId);
+      const q = c && c.questions.find((x) => x.row === row);
+      if (!q) return end('notAsked', `row ${row} of that conversation's plan is not waiting for the user's answer`);
+      if (!listedNow(sourceId, sessionId)) {
+        asideQuestions.set(questionKey(sourceId, sessionId, q.row), { sourceId, sessionId, row: q.row });
+        while (asideQuestions.size > 50) asideQuestions.delete(asideQuestions.keys().next().value);
+      }
+      const question = questionOf(c, q);
+      const r = answerView.suggest(question, text, typeof from === 'string' ? from.slice(0, 200) : '');
+      if (r.outcome === 'drafted') answerView.show(question);
+      say(`suggested answer for row ${row} of ${sourceId}/${sessionId}: ${r.outcome}${r.reason ? ' (' + r.reason + ')' : ''}`);
+      return end(r.outcome, r.reason);
+    } catch (e) {
+      return end('notReceived', String((e && e.message) || e).slice(0, 200));
+    }
+  };
+
   const deliver = (target) => new Promise((resolve) => {
     const end = (outcome, reason) => resolve(Object.freeze({ outcome, reason: reason || '' }));
     try {
@@ -1043,6 +1080,7 @@ function create(host, opts = {}) {
     listSoon() { askAll(); convSoon(); },
     planSummary: (sourceId, sessionId) => summaryFor(sourceId, sessionId),
     deliver,
+    answerDraft,
     /* Whether this window tells the user when a conversation starts to wait. While it does, a source can leave out its
        agent's own notice of the wait. */
     announcesWaits() { const s = notifySettings(); return !closing && !!active && trusted() && s.enabled && s.waiting; },
