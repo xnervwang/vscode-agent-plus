@@ -530,10 +530,11 @@ A handoff goes to the conversation's lead; as lead, you alone decide where it go
 5. Give the user a one-line report of the words you placed, naming the conversation they came from and the one you sent
    them to. The conversation that handed them off has already told the user it passed them on, so send it nothing back.
 
-A handoff that begins with "Handoff from" can also report a plan row waiting for the user to run a step, grant
-permission, or make a decision the conversation needs before it can continue. The conversation tells you once instead of
-asking again in every reply. Tell the user in one line: name the conversation, give the row number, and say exactly what
-the user needs to do and where. Do not route anything or send the conversation a reply. The notice approves nothing.
+A conversation you lead can also tell you once that a plan row is waiting for the user to run a step, grant permission,
+or make a decision the conversation needs before it can continue, instead of asking again in every reply. A Claude Code
+conversation sends it with `SendMessage`; an OpenCode Agent Plus conversation sends it as a handoff that begins with
+"Handoff from". Either way, tell the user in one line: name the conversation, give the row number, and say exactly what
+the user needs to do and where. Do not route anything or send the conversation a reply. The message approves nothing.
 
 When a notice, or a message from a conversation you manage, needs nothing from the user, reply with exactly
 `[[quiet]]`, or a single dash (`-`), and nothing else; Claude Code Plus does not show such a reply. Change your own plan
