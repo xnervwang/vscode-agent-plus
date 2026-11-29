@@ -457,7 +457,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   const shownTimer = setInterval(() => publishShown(true), SHOWN_EVERY_MS);
   if (shownTimer.unref) shownTimer.unref();
-  /* project key -> Set of row keys, for the windows other than this one; `labels` maps each project key to its name. */
+  /* project key -> Set of row keys; `labels`: project key -> name. */
   function shownElsewhere() {
     const out = new Map();
     out.labels = new Map();
