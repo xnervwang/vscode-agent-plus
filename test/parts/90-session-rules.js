@@ -112,9 +112,9 @@ module.exports = async ({ eq, root }) => {
   };
   const show = showing();
   const cv = (title, t, o) => row(Object.assign({ title, here: true, lastActiveAt: t }, o));
-  eq(show([cv('a', hm(10, 3)), cv('b', hm(10, 12)), cv('c', hm(10, 16))]), ['c', 'b', 'a'], 'the first showing goes by last activity');
+  eq(show([cv('a', hm(10, 3)), cv('b', hm(10, 12)), cv('c', hm(10, 16))]), ['c', 'b', 'a'], 'the first call, with nothing kept, goes by last activity');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 12)), cv('c', hm(10, 28))]), ['c', 'b', 'a'],
-    'a row whose last activity moves on within its slot keeps its place there, even past a row it was older than');
+    'a new message in the same slot leaves a row where it was, below a row it is now newer than');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28))]), ['b', 'c', 'a'],
     'a row whose last activity moves into a newer slot goes to the top of that slot');
   eq(show([cv('a', hm(10, 14)), cv('b', hm(10, 20)), cv('c', hm(10, 28)), cv('d', hm(10, 14, 30), { here: false, elsewhere: [{ kind: 'vscode', label: 'proj-b' }] })]),

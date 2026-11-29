@@ -1704,9 +1704,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const slItem = (label, sub = false) => sl.locator(sub ? '.sl-ctx-sub .sl-ctx-item' : '.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: label }).first();
   const slAct = async (title, act, section) => { const r = slRowLoc(title, section); await r.hover(); await r.locator(`.sl-act[data-act="${act}"]`).click(); await page.mouse.move(5, 5); };
   const slHover = () => sl.evaluate(() => { const h = document.querySelector('.sl-hover'); return h && !h.classList.contains('sl-hidden') ? h.textContent : ''; });
-  /* For each row with a solid dot, the colours of the ring that parts the dot from its logo, top layer first, against
-     what lies under the dot: the row's own background, its section's and the list page's. Gives the rows where the two
-     differ, and how many of the rows looked at are lit by their own background or their section's. */
+  /* Compares each solid dot's ring, the one that parts it from its logo, with what lies under the dot, top layer
+     first: the row's own background, its section's and the list page's. Gives the rows where they differ (`off`),
+     and in `lit` how many of the rows with a solid dot have a background of their own or from their section. */
   const slRings = () => sl.evaluate(() => {
     const colours = (css) => String(css || '').match(/(?:rgba?|color)\([^)]*\)/g) || [];
     const clear = (c) => c === 'rgba(0, 0, 0, 0)';
@@ -1962,7 +1962,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }), 6000, 200)) || '';
     check(/^Agent Plus - Conversations/.test(said), 'and the hover of its activity bar entry says Agent Plus - Conversations', said);
     const barBox = await page.locator('#workbench\\.parts\\.activitybar').boundingBox().catch(() => null);
-    await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left, with the pointer on the entry of Agent Plus - Conversations (a box over two boxes). To the right of that entry, over the side bar, a hover says Agent Plus - Conversations, possibly followed by a number of conversations needing you.' },
+    await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left, with the pointer on the entry of Agent Plus - Conversations. To the right of that entry, over the side bar, a hover says Agent Plus - Conversations, possibly followed by a number of conversations needing you.' },
       barBox ? { x: barBox.x, y: barBox.y, width: barBox.width + 360, height: barBox.height } : null);
     await page.mouse.move(5, 5);
     await look('sessions-title-dark', { expect: 'The top line of the side bar in a dark theme: the title Agent Plus - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it, then the search, filter and more buttons at the right.' },
@@ -2110,7 +2110,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!back && sameList(await mine(), [SLT.run, SLT.other]),
       'opened again, Open in another window goes last in its slot, under Fix the sessions page filter, though its message is the newer one', await order());
     await slAway();
-    await look('sessions-order-slots', { expect: 'The first three rows of UNGROUPED have a stripe at their start, in this order: OpenCode in a terminal, Fix the sessions page filter, Open in another window. The last two say between about 20 and 45 minutes, Open in another window a few minutes less than Fix the sessions page filter (such as 26m and 30m). Fix the sessions page filter has the solid blue stripe of the conversation open in this window and is tinted blue as the one in front; the other two have an outlined stripe and are dimmed. The rows without a stripe follow, from A Claude Code conversation down.' },
+    await look('sessions-order-slots', { expect: 'The first three rows of UNGROUPED have a stripe at their start, in this order: OpenCode in a terminal, Fix the sessions page filter, Open in another window. The last two say between about 20 and 45 minutes, Open in another window a few minutes less than Fix the sessions page filter (such as 26m and 30m). Fix the sessions page filter has a solid blue stripe and a blue tint; the other two have an outlined stripe and are dimmed. The rows without a stripe follow, from A Claude Code conversation down.' },
       sidebarBox());
     otherWindow(['sl-other']);
     await setTime('sl-other', SLT.other, slAt - 420e3);
@@ -2514,7 +2514,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const dragEnd = () => sl.evaluate(() => { const d = window.__slDrag; if (d) d.a.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: d.dt })); window.__slDrag = null; });
     const litOver = await dragOver(SLT.askrun, SLT.cc);
     const ringsLit = await slRings();
-    check(ringsLit.lit >= 1 && !ringsLit.off.length, 'the dots of the rows in a lit group keep a ring in the lit colour', ringsLit);
+    check(ringsLit.lit >= 1 && !ringsLit.off.length, 'in a group lit by a drag, each dot\'s ring takes the lit colour', ringsLit);
     await look('sessions-drag-group', { expect: 'A drag is in progress over the row A Claude Code conversation in the PLUGINS group. The PLUGINS header and both of its rows are lit in the drop colour inside a thin outline. No other section is lit.' }, sidebarBox());
     await dragEnd();
     await slRowLoc(SLT.askrun, 'ungrouped').dragTo(slRowLoc(SLT.cc, slGroup));
