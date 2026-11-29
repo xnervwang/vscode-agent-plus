@@ -208,9 +208,7 @@ function create(host, opts = {}) {
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
     const why = (it) => { const b = waitReason.brief(it.waitingFor); return b ? ` (${b})` : ''; };
-    /* The hover names each conversation once, as the count does: under the plan questions when it waits on its plan's
-       question or names nothing it waits for, otherwise under the waiting ones, with its questions after what it waits
-       for. */
+    /* The hover names each conversation once, as the count does. */
     const questionsOf = new Map(asking.map((c) => [keyOf(c), c.questions.length]));
     const other = (it) => !!it.waitingFor && it.waitingFor.kind !== 'planQuestion';
     const movedOut = new Set(seen.filter((it) => questionsOf.has(keyOf(it)) && other(it)).map(keyOf));
@@ -752,7 +750,7 @@ function create(host, opts = {}) {
    */
   /*
    * answerDraft({ sourceId, sessionId, row, text, from }) (docs/protocol.md): a supervisor's suggested answer to the
-   * question on that row becomes its draft in this window's Answer view, which then shows it. Nothing is sent.
+   * question on that row becomes its draft in this window's Answer view, which opens on that question. Nothing is sent.
    */
   const answerDraft = async (target) => {
     const end = (outcome, reason) => Object.freeze({ outcome, reason: reason || '' });

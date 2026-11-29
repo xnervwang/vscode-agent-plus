@@ -79,7 +79,7 @@ module.exports = async ({ eq, tmp, root }) => {
     clock = now0 + MIN;
     await list.refresh();
     const rec = list.store().record('codex', 'tmp1').temp;
-    const said = t.control.state.said.find((x) => /Temporary conversation "Scratch question" was closed\. It is deleted in 10 minutes\./.test(x.message));
+    const said = t.control.state.said.find((x) => /Temporary conversation "Scratch question" was closed\. It will be deleted in 10 minutes\./.test(x.message));
     eq([rec.closedAt, rec.deleteAt, !!said, said && said.buttons, deletes(codex)], [now0 + MIN, now0 + 11 * MIN, true, ['Keep', 'Delete Now'], []],
       'closing it writes the closing and due times to the store at once, and this window tells the user, with Keep and Delete Now');
     eq((list.model().sections.find((x) => x.key === 'closed') || { rows: [] }).rows.map((r) => r.id), [], 'it is not listed under Recently closed');
@@ -158,7 +158,7 @@ module.exports = async ({ eq, tmp, root }) => {
     clock = now0 + 20 * MIN;
     await list.refresh();
     await list.deleteDueTemps();
-    eq([list.isTemporary('codex', 'c'), deletes(codex).length], [true, 2], 'a delete its source refuses keeps the record, for the next try');
+    eq([list.isTemporary('codex', 'c'), deletes(codex).length], [true, 2], 'when its source refuses the delete, the record stays for the next try');
     list.dispose();
   }
 
@@ -298,7 +298,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.refresh({ relist: true });
     const said = t.control.state.said.filter((x) => /Temporary conversation "Listed late" was closed/.test(x.message)).length;
     eq([list.store().record('claude-code', 'unlisted').temp.closedAt, said], [now0 + 8000, 1],
-      'once its source lists it, closed, the window that registered it tells the user');
+      'once its source lists it as closed, the window that registered it tells the user');
     list.dispose();
   }
 };

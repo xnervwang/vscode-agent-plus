@@ -71,8 +71,6 @@ const ELSEWHERE_KINDS = ['vscode', 'terminal', 'desktop', 'exec', 'other'];
    restored tabs can take that long to tell which conversation they show. One already past due goes to its source for
    deletion at once. */
 const TEMP_SETTLE_MS = 60000;
-/* addTemporary() refuses, or later drops, a conversation started or last written to by the user more than this long
-   ago. */
 const TEMP_NEW_MS = 120000;
 /* A temporary record whose conversation is missing from its source's complete list is dropped after this long. */
 const TEMP_GONE_MS = 3600e3;
@@ -607,13 +605,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function tellTempClosed(r, ms) {
     const mins = Math.round(ms / 60e3);
     const title = withoutMarks(r.title) || r.sessionId;
-    Promise.resolve(noticeTime.info(vscode, `Temporary conversation "${title}" was closed. It is deleted in ${mins} minute${mins === 1 ? '' : 's'}.`, 'Keep', 'Delete Now'))
+    Promise.resolve(noticeTime.info(vscode, `Temporary conversation "${title}" was closed. It will be deleted in ${mins} minute${mins === 1 ? '' : 's'}.`, 'Keep', 'Delete Now'))
       .then((pick) => { if (pick === 'Keep') keepTemp(r.key); else if (pick === 'Delete Now') deleteTempNow(r.key); }, () => {});
   }
   const openNow = (r) => r.here || r.elsewhere.length > 0 || rules.busy(r);
   /*
    * After each build: a temporary row shown again has its grace period cleared; one closed gets its closing time and
-   * due time written to the store at once. `was` is the look before this refresh. A record a source or a supervisor
+   * due time written to the store at once. `was` is the previous `look`. A record a source or a supervisor
    * added before the list showed its conversation is dropped if the conversation turns out too old for addTemporary().
    * Records whose conversation the source no longer lists, when its list is complete, are dropped after TEMP_GONE_MS.
    */
@@ -753,8 +751,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return res.outcome;
   }
 
-  /* `temporary` starts a temporary conversation. A source that cannot tell the new id yet answers '' and registers the
-     conversation itself once it knows it (addTemporary), so the list does not guess which new conversation it was. */
+  /* With `temporary`, a source that cannot tell the new id yet answers '' and registers the conversation itself once
+     it knows it (addTemporary), so the list does not guess which new conversation it was. */
   async function create(sourceId, where, groupId, { temporary = false } = {}) {
     const e = entryOf(sourceId);
     if (!e) return 'gone';

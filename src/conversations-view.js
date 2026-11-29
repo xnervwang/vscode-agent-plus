@@ -170,7 +170,7 @@ class ConversationsProvider {
       item.iconPath = (from && c.icon) || new vscode.ThemeIcon(icon, color ? new vscode.ThemeColor(color) : undefined);
       if (c.unseen === true) item.resourceUri = vscode.Uri.from({ scheme: UNSEEN_SCHEME, path: '/' + where });
       /* VS Code cuts a description from its end when the row is too narrow, so the counts come first: nothing else on
-         the row says them, while the icon and the envelope already show most of what the state says. */
+         the row shows them, and the icon and the envelope already show most of the state. */
       item.description = [c.questions.length ? t.questions(c.questions.length) : '', c.hasPlan ? t.open(c.open) : '',
         c.unknown ? t.unknown(c.unknown) : '', t.state[c.state], c.hasPlan ? '' : t.noPlan].filter(Boolean).join(' · ');
       item.tooltip = [c.title, from ? from.label : '', t.state[c.state], t.activity[activity], c.unseen === true ? t.unseen : '',

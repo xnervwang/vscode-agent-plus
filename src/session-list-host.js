@@ -121,7 +121,7 @@ function startSessionList(host, opts = {}) {
       const src = (m.sources || []).find((x) => x.id === m.newSource);
       if (!src || !src.temporary) {
         const can = (m.sources || []).filter((x) => x.temporary && (x.create || []).length);
-        if (!can.length) { vscode.window.showInformationMessage('No agent that can start temporary conversations is installed in this window.'); return 'nowhere'; }
+        if (!can.length) { vscode.window.showInformationMessage('None of the agents in this window can start temporary conversations.'); return 'nowhere'; }
         return list.create(can[0].id, m.newWhere, '', { temporary: true });
       }
       return list.create(src.id, m.newWhere, '', { temporary: true });

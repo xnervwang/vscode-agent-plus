@@ -378,7 +378,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const misused = await relay(d, LEAD, ['--rename', M, '--temp'], { input: 'A title' });
     eq([made.code, made.asked.map((r) => r.temp), made.out.split('\n')[0].endsWith('You are its lead supervisor. It is a temporary conversation: the session list '
       + 'does not show it, and it is deleted from disk a while after it is closed.'),
-    notMade.out.split('\n')[0].endsWith(' It could not be made temporary (Agent Plus has no temporary conversations), so it is an ordinary conversation.'),
+    notMade.out.split('\n')[0].endsWith(' It could not be made temporary (Agent Plus has no temporary conversations).'),
     plain.asked.map((r) => 'temp' in r), /temporary/.test(plain.out), misused.code, misused.asked.length],
     [0, [true], true, true, [false], false, 2, 0],
     '--open --temp asks the window for a temporary conversation and says whether it is one; without --temp the request has no temp, '

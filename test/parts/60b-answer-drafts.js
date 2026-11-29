@@ -59,7 +59,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const key = view.current.key;
   eq([r1.outcome, Object.isFrozen(r1), view.drafts.get(key), shown().draft, shown().suggested, /Lead/.test(shown().suggestedBy), shown().question],
     ['drafted', true, 'Yes, merge.', 'Yes, merge.', 'Yes, merge.', true, 'Merge it?'],
-    'a suggestion becomes the question\'s draft, and the Answer view shows that question with it and who suggested it');
+    'a suggestion becomes the question\'s draft, and the Answer view shows the question, the draft and who suggested it');
   const r2 = await draft('1', 'Yes, merge it now.');
   eq([r2.outcome, view.drafts.get(key), posted.filter((m) => m.type === 'suggest').pop()],
     ['drafted', 'Yes, merge it now.', { type: 'suggest', key, text: 'Yes, merge it now.', old: 'Yes, merge.' }],
@@ -89,7 +89,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([view.drafts.get(keyT), view.suggested.has(keyT)], ['Ship it on Monday.', false],
     'a reworded question drops the suggestion, but the text the user changed stays theirs');
 
-  /* Sent as it came, it is the user's answer: nothing marks it as the supervisor's any more. */
   view.drafts.set(keyT, '');
   write('T', [ask('Ship it later?')]);
   await draft('1', 'Ship it later.', 'T');
@@ -110,7 +109,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   page.els.text.value = 'Yes.';
   page.post({ type: 'suggest', key: 'k', text: 'Yes, now.', old: 'Yes.' });
   eq([hintShown, hintAfterEdit, kept, page.els.text.value], ['Suggested by supervisor "Lead".', '', 'Yes, after the tests.', 'Yes, now.'],
-    'the page names who suggested it only while the box holds the suggestion, and replaces the box only while it still holds the old text');
+    'the page shows who suggested it while the box holds the suggestion unchanged, and replaces the box\'s text only if it still holds the old text');
   page.post({ type: 'show', key: 'k', running: true, busy: false, conversation: 'Task', row: 'Row 1', question: 'Merge it?', note: '', detail: '',
     draft: 'Yes, now.', suggested: 'Yes, now.', suggestedBy: 'Suggested by supervisor "Lead".', notRunning: '', status: '', failed: false });
   page.fire(page.els.send, 'click');

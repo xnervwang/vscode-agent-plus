@@ -165,7 +165,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     if (!pane || !pane.offsetParent) return null;
     const view = pane.getBoundingClientRect();
     /* The label and description as far as they can be read: each character that ends inside the label's box, short of
-       the ellipsis VS Code draws over the end of a cut one. */
+       the ellipsis VS Code draws over the end of a label it cuts. */
     const readable = (box) => {
       if (!box) return '';
       const cut = box.scrollWidth > box.clientWidth;
@@ -803,7 +803,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await answer.locator('#send').click();
     const got = await until(async () => { const a = await answers(); return a.length > before && a[a.length - 1]; }, 20000, 300);
     check(!!got && got.text === `My answer to row 1 ("${Q1}"):\n${SUGGESTION} Tag it 2.4.`,
-      'Send hands the conversation the text in the box as the user\'s answer, the same message as one they typed', got);
+      'Send gives the conversation the text in the box as the user\'s answer, exactly like an answer they typed', got);
   });
 
   /* ── briefs ── */
@@ -2622,9 +2622,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await look('sessions-temp-open', { expect: `The window with a tab titled with an hourglass and "${title1}" in front, and the Conversations list beside it with no row for that conversation.` });
     await src('return src.close(arg);', first.conv.sessionId);
     const t1 = await toastWith('was closed', 20000);
-    check(!!t1 && new RegExp(`Temporary conversation "${escapeRe(title1)}" was closed\\. It is deleted in 10 minutes\\.`).test(t1.text) && sameList(t1.buttons, ['Keep', 'Delete Now']),
+    check(!!t1 && new RegExp(`Temporary conversation "${escapeRe(title1)}" was closed\\. It will be deleted in 10 minutes\\.`).test(t1.text) && sameList(t1.buttons, ['Keep', 'Delete Now']),
       'closing it shows a notification that it is deleted in 10 minutes, with Keep and Delete Now', t1);
-    await look('sessions-temp-closed', { toasts: true, expect: `A notification at the bottom right: Temporary conversation "${title1}" was closed. It is deleted in 10 minutes., with the buttons Keep and Delete Now.` }, toastLoc('was closed'));
+    await look('sessions-temp-closed', { toasts: true, expect: `A notification at the bottom right: Temporary conversation "${title1}" was closed. It will be deleted in 10 minutes., with the buttons Keep and Delete Now.` }, toastLoc('was closed'));
     await press('was closed', 'Delete Now');
     const gone = await until(async () => (await calls('codex')).some((c) => c[0] === 'delete' && sameList(c[1], [first.conv.sessionId]) && c[2] && c[2].temporary === true), 15000, 300);
     check(!!gone, 'Delete Now has its agent delete it, with temporary set');
@@ -2638,7 +2638,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const title2 = second.conv ? second.conv.title : '';
     await src('return src.close(arg);', second.conv.sessionId);
     const t2 = await toastWith(`"${title2}" was closed`, 20000);
-    check(!!t2 && /It is deleted in 2 minutes\./.test(t2.text), 'the notification follows the deleteAfterMinutes setting', t2);
+    check(!!t2 && /It will be deleted in 2 minutes\./.test(t2.text), 'the notification follows the deleteAfterMinutes setting', t2);
     await press(`"${title2}" was closed`, 'Keep');
     check(!!await slWait((r) => slFind(r, title2)), 'Keep makes it an ordinary conversation, back in the list', title2);
     check(!(await calls('codex')).some((c) => c[0] === 'delete' && sameList(c[1], [second.conv.sessionId])), 'and nothing deletes it');

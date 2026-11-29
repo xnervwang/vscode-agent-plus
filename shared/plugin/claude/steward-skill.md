@@ -67,10 +67,10 @@ the kind of action. If you are unsure whether the user meant to approve it, ask 
 their answer. Do not send the user to that conversation to repeat it: the user follows many conversations from this one.
 
 After you pass on an approval, check whether the receiving conversation's permission classifier blocked the action.
-Claude Code's classifier sees the first line of the relayed message, which names the supervisor. For some actions, such
-as widening access or permissions, adding sign-in credentials or tokens, or deleting something, the classifier may
-reject the relayed approval and block the action as unauthorized access. This check prevents one session from passing
-itself off as the user; do not try to get around it.
+Claude Code's classifier sees the line Claude Code Plus puts first in the relayed message, naming the supervisor. For
+some actions, such as widening access or permissions, adding sign-in credentials or tokens, or deleting something, the
+classifier may reject the relayed approval and block the action as unauthorized access. The classifier's check prevents
+one session from passing itself off as the user; do not try to get around it.
 
 When a notice tells you that the conversation's turn has ended, read the conversation with
 `steward-peek.py <session id>` (see "Reading a conversation"). Check its latest reply for a statement that the
@@ -183,8 +183,8 @@ Take as little of the user's attention as you can.
 
 ## Suggesting an answer
 
-When you pass the user a question from the work plan of a conversation you lead, put a draft in Agent Plus's Answer view
-if you have a specific answer to suggest. If you don't know what the user wants, ask them.
+When you pass on a question from the work plan of a conversation you lead and have a specific answer to suggest, put a
+draft in Agent Plus's Answer view. If you don't know what the user wants, ask them.
 
 This is especially useful when the conversation's permission classifier blocked an approval you passed on. If a work
 plan row is waiting for the user's answer and the user has already told you what they want, draft that answer. The user
@@ -204,11 +204,11 @@ conversation's lead can draft. The relay refuses both drafts and plain messages 
 
 In the VS Code window displaying your conversation, Agent Plus opens the row's question in the Answer view beside
 Conversations in the panel and fills in your draft. Nothing is sent. The user reads the draft, can edit it, and clicks
-Send. The receiving conversation gets the answer as a message from the user, with no line naming a supervisor.
+Send. The receiving conversation gets the answer as a message from the user.
 
 If the user has already typed an answer to that question in this window or cleared the draft, the window preserves what
-they left in the Answer view. The script prints `Not drafted:` and the reason. Do not try again for that question. If
-the row is not waiting for the user's answer, the script also declines the draft and prints the reason.
+they left in the Answer view. The script prints `Not drafted:` and the reason. Do not try again for that question. The
+script also prints `Not drafted:` when the row is not waiting for the user's answer.
 
 Unless the user has edited the draft, it goes away when the row no longer asks that question, for example because
 someone answered it elsewhere or reworded it.
@@ -309,28 +309,25 @@ conversations only in its first folder. In any other window, Claude Code would s
 Claude Code Plus never opens it in a window for another folder. It also never opens a conversation that another
 process is running, because the conversation would then run twice. The script prints one of these:
 
-- `Opened: ...`: the conversation is open, and the message, if you gave one, was sent.
-- `Opened in an editor tab ..., but the message was not sent` or `... unclear whether the message was sent`: the
-  conversation is open. Tell the user the reason in one line. If it is unclear, read the conversation with
-  steward-peek.py before you send it anything else.
-- `Still opening: ... Check later with --windows that a window shows it.` or `Unclear whether it was done: ...`: wait a
-  few minutes, then check `steward-peek.py <session id>`. The first means a window accepted the request and is still
-  loading the conversation; the second, that a window took the request but gave no answer in time. If the conversation
-  still shows as not running and its transcript has not grown since the script printed this, close its tab with
-  `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking the user first. Closing the
-  editor tab leaves the conversation available to reopen. If it still does not load, tell the user which VS Code window
-  is stuck. Use the window name the script printed.
-- `already open in the VS Code window ...`: send the message the plain way. The script says when the user has to tick
-  the conversation for you first.
-- `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
-- `process ... runs it` or `the claude --bg job ... holds it`: another process is running the conversation, such as a
-  detached session, a `claude -p --resume` worker or a terminal. Tell the user which one. Do not stop it, and do not try
-  another way to open the conversation.
-- `no open VS Code window has its folder ...`: tell the user the folder and the windows that are open. Do not try to
-  open a window.
+- `Opened: ...`: the conversation is open, and the message, if you gave one, was sent. -
+`Opened in an editor tab ..., but the message was not sent` or `... unclear whether the message was sent`: the
+conversation is open. Tell the user the reason in one line. If it is unclear, read the conversation with steward-peek.py
+before you send it anything else. - `Still opening: ... Check later with --windows that a window shows it.` or `Unclear
+whether it was done: ...`: wait a few minutes, then check `steward-peek.py <session id>`. The first means a window
+accepted the request and is still loading the conversation; the second, that a window took the request but gave no
+answer in time. If the conversation still shows as not running and its transcript has nothing newer than the time the
+script printed this, close its tab with `steward-relay.py --close <session id>` and reopen it once with `--resume`
+without asking the user first. Closing the editor tab leaves the conversation available to reopen. If it still does not
+load, tell the user which VS Code window is stuck. Use the window name the script printed. -
+`already open in the VS Code window ...`: send the message the plain way. The script says when the user has to tick the
+conversation for you first. - `... is led by ...; you observe it`: another supervisor leads it; see
+"Leading and observing" below. - `process ... runs it` or `the claude --bg job ... holds it`: another process is running
+the conversation, such as a detached session, a `claude -p --resume` worker or a terminal. Tell the user which one. Do
+not stop it, and do not try another way to open the conversation. - `no open VS Code window has its folder ...`: tell
+the user the folder and the windows that are open. Do not try to open a window.
 
-Follow the steps of the `Still opening` item if a plain send reports that it is unclear whether the message was sent and
-the conversation's tab is open but the conversation does not load.
+Follow the steps of the `Still opening` item when the script cannot tell whether a plain send went through and the
+conversation's tab is open but does not load.
 
 For each rename, close, or open request, say in your reply in one line what you did, or why the script did not do it.
 
@@ -392,7 +389,7 @@ user can tick or untick conversations in the Supervisor panel.
 
 When the user asks you here to move conversations, handle the move yourself, whether they ask you to create a supervisor or name an existing Claude Code conversation as the target. The user does not need to type in the target conversation or tick anything in the Supervisor panel.
 
-1. Find the rows in your work plan for the conversations being moved. Collect each row's title, state and note.
+1. Find any rows in your work plan for the conversations being moved. Collect each row's title, state and note.
 
 2. If the user wants a new supervisor, open a conversation in the project folder they named. Give it the conversation titles and session IDs, the work plan rows and the user's instructions in its first message:
 
@@ -431,7 +428,7 @@ When the user asks you here to move conversations, handle the move yourself, whe
 
    The window showing your conversation carries out the request. Without `--said-at`, it uses the latest message the user typed in this conversation. The user must have typed the request here no more than 30 minutes before the command. The window skips Claude Code Plus notices and messages from other sessions that arrive after the user's request. It also excludes handoffs, answers from Agent Plus's Answer view and subagent calls when looking for the request.
 
-   The window moves conversations on your list that you lead or that have no lead. It skips the target itself, supervisors and conversations off your list. If another supervisor leads a conversation, the script names that supervisor. Check the output: the script prints the user's message, then `Moved: ...` or `Not moved: ...: <reason>` for each conversation, then a line saying the target leads the moved conversations. It exits 0 only if all were moved.
+   The window moves conversations on your list that you lead or that have no lead. It skips the target itself and other supervisors. If another supervisor leads a conversation, the script names that supervisor. Check the output: the script prints the user's message, then `Moved: ...` or `Not moved: ...: <reason>` for each conversation, then a line saying the target leads the moved conversations. It exits 0 only if all were moved.
 
    Moved conversations leave your list. The window ticks them for the target in the Supervisor panel and makes the target their lead. Only the lead acts on a conversation; its other supervisors observe it. If the target becomes a supervisor, it leaves every list it was on. With "All, including new ones" on, the moved conversations stay off your list until the user turns the switch off and on again or you take one back with `--take`. "New conversations" does not add them back either.
 

@@ -93,8 +93,8 @@
   newTab.dataset.where = 'tab';
   const newSide = button('sl-new-half', 'Start a conversation in the sidebar', icon('plus'), el('span', '', 'New in sidebar'), icon('side', 'sl-icon sl-place'));
   newSide.dataset.where = 'sidebar';
-  /* While pressed, the next conversation either half starts is temporary; then it lets go. */
-  const newTemp = button('sl-new-temp', 'Make the next new conversation temporary', icon('hourglass'));
+  /* While it is pressed, the next conversation started from either half of the bar is temporary; then it turns off. */
+  const newTemp = button('sl-new-temp', 'Make the next conversation you start temporary', icon('hourglass'));
   newTemp.dataset.tool = 'temp';
   newTemp.setAttribute('aria-pressed', 'false');
   let tempOn = false;
@@ -377,8 +377,8 @@
         if (tempOn && b.disabled && cur.create.includes(w)) b.title = `${cur.label} starts temporary conversations only in ${w === 'tab' ? 'the sidebar' : 'a tab'}`;
         else b.title = w === 'tab' ? 'Start a conversation in a new editor tab' : 'Start a conversation in the sidebar';
       }
-      newTemp.title = cur.temporary ? (tempOn ? 'The next new conversation is temporary. Click to turn off'
-        : 'Make the next new conversation temporary: it stays out of this list and is deleted after it is closed')
+      newTemp.title = cur.temporary ? (tempOn ? 'The next conversation you start is temporary. Click to turn off'
+        : 'Make the next conversation you start temporary: it stays out of this list and is deleted after it is closed')
         : `${cur.label} cannot start temporary conversations`;
       fitNew();
     }

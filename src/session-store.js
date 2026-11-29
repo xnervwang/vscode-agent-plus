@@ -60,7 +60,6 @@ function readFile(file) {
 /* Who made a conversation temporary: the user from the New bar, its source, a supervisor, or the user with Make
    Temporary on an open conversation. */
 const TEMP_BY = ['user', 'source', 'supervisor', 'convert'];
-/* `v` as the temporary record the store keeps, or null. */
 function tempOf(v) {
   if (!v || typeof v !== 'object') return null;
   const ms = (x) => (Number.isFinite(+x) && +x > 0 ? +x : 0);

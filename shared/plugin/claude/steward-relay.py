@@ -99,21 +99,20 @@ all were archived.
 --transfer <target session id> <session id or key> [<session id or key> ...] [--said-at <time>] asks the window showing
 this steward to move up to 100 conversations, the most a steward's list holds, to the target Claude Code conversation. A
 here-document can supply one session id or key per line. The window moves the conversations on this steward's list that
-this steward leads or that have no lead. The window skips the target itself, other stewards and conversations off this
-steward's list. If another steward leads a conversation, the script prints which one. The window unticks the moved
-conversations for this steward and ticks them for the target in the Supervisor panel. The target becomes the lead for
-the moved conversations and is the only steward that acts on them. Any other steward with a moved conversation on its
-list only observes that conversation. If the target becomes a steward, it leaves all lists it was on. With
-"All, including new ones" on, the moved conversations stay off this steward's list until the user turns the switch off
-and on again or this steward takes one back with --take. "New conversations" does not add them back either. The window
-requires a request the user typed in this steward's conversation no more than 30 minutes before the command. By default
-it uses the latest message typed there by the user; --said-at selects the request by the time steward-peek.py --said
-<this steward's session id> prints for it. The window skips Claude Code Plus notices and messages from other sessions
-that arrive after the user's request. Only the request the user typed in this steward's conversation can authorize the
-move. The script prints the user's message, one "Moved: ..." or "Not moved: ...: <reason>" line per conversation, then a
-line saying the target leads the moved conversations. It exits 0 only if all were moved. Claude Code Plus sends the
-target one notice listing the moved conversations. The target's first message to each starts with a line saying this
-steward handed it over at the user's request.
+this steward leads or that have no lead. It skips the target itself and other stewards. If another steward leads a
+conversation, the script prints which one. The window unticks the moved conversations for this steward and ticks them
+for the target in the Supervisor panel. The target becomes the lead for the moved conversations and is the only steward
+that acts on them. Any other steward with a moved conversation on its list only observes that conversation. If the
+target becomes a steward, it leaves all lists it was on. With "All, including new ones" on, the moved conversations stay
+off this steward's list until the user turns the switch off and on again or this steward takes one back with --take.
+"New conversations" does not add them back either. The window requires a request the user typed in this steward's
+conversation no more than 30 minutes before the command. By default it uses the latest message typed there by the user;
+--said-at selects the request by the time steward-peek.py --said <this steward's session id> prints for it. The window
+skips Claude Code Plus notices and messages from other sessions that arrive after the user's request. Only that request
+can authorize the move. The script prints the user's message, one "Moved: ..." or "Not moved: ...: <reason>" line per
+conversation, then a line saying the target leads the moved conversations. It exits 0 only if all were moved. Claude
+Code Plus sends the target one notice listing the moved conversations. The target's first message to each starts with a
+line saying this steward handed it over at the user's request.
 
 --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
 VS Code window that shows this steward to put it in Agent Plus's Answer view as a draft for the question on that row,
@@ -188,7 +187,7 @@ REQUEST_SUFFIX = ".v4.json"
 RESULT_SUFFIX = ".result.json"
 TICKED = " It is now ticked for you in the Supervisor panel."
 TEMPORARY = " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
-NOT_TEMPORARY = " It could not be made temporary (%s), so it is an ordinary conversation."
+NOT_TEMPORARY = " It could not be made temporary (%s)."
 LEADS = " You are its lead supervisor."
 DONE = {
     "--rename": "Renamed.",
