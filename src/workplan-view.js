@@ -359,8 +359,11 @@ class WorkPlanProvider {
      *
      * A row with no time therefore shows only its title. That is deliberate rather than a gap - making the note appear
      * just for those rows would give two rows that look alike different behaviour, with nothing on either saying why.
+     *
+     * How long comes before when it was opened: VS Code cuts a description from its end in a narrow view, and the date
+     * can wait for the hover where the length cannot.
      */
-    item.description = [times, lasted ? 'for ' + lasted : '', look.unknown ? `"${node.state}": ${UNKNOWN_NOTE}` : ''].filter(Boolean).join(' · ');
+    item.description = [lasted ? 'for ' + lasted : '', times, look.unknown ? `"${node.state}": ${UNKNOWN_NOTE}` : ''].filter(Boolean).join(' · ');
     /* A row that asks the user a question gets the question mark the Conversations view uses, and a click opens the
        question in the Answer view. */
     const asks = asksUser(node) && !!this.focus;

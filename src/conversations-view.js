@@ -169,8 +169,11 @@ class ConversationsProvider {
       const [icon, color] = LOOK[LOOK[c.dot] ? c.dot : ''];
       item.iconPath = (from && c.icon) || new vscode.ThemeIcon(icon, color ? new vscode.ThemeColor(color) : undefined);
       if (c.unseen === true) item.resourceUri = vscode.Uri.from({ scheme: UNSEEN_SCHEME, path: '/' + where });
-      item.description = [t.state[c.state], c.questions.length ? t.questions(c.questions.length) : '',
-        c.hasPlan ? t.open(c.open) : t.noPlan, c.unknown ? t.unknown(c.unknown) : ''].filter(Boolean).join(' · ');
+      /* VS Code cuts a description from its end when the row is too narrow, so the counts come first: nothing else on
+         the row says them, while the icon and the envelope already show most of what the state says. That there is no
+         work plan comes last. */
+      item.description = [c.questions.length ? t.questions(c.questions.length) : '', c.hasPlan ? t.open(c.open) : '',
+        c.unknown ? t.unknown(c.unknown) : '', t.state[c.state], c.hasPlan ? '' : t.noPlan].filter(Boolean).join(' · ');
       item.tooltip = [c.title, from ? from.label : '', t.state[c.state], t.activity[activity], c.unseen === true ? t.unseen : '',
         c.cwd ? t.folder(c.cwd) : '', c.unknown ? t.unknownTip(c.unknown) : ''].filter(Boolean).join('\n');
       item.contextValue = 'agentPlusConversation';

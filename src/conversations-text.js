@@ -22,7 +22,8 @@ const TEXT = {
     doing: (age) => (age ? `doing for ${age}` : 'doing'),
     lastWorked: (age) => (age ? `doing (conversation idle ${age})` : 'doing (conversation idle)'),
     asked: (age) => (age ? `asked ${age} ago` : 'asked'),
-    stopped: (n) => `Not running, with open rows (${n})`,
+    /* The count comes first, where a narrow view does not cut it. */
+    stopped: (n) => `${n} not running, with open rows`,
     folder: (cwd) => `Folder: ${cwd}`,
     status: (n) => (n === 1 ? '1 conversation needs you' : `${n} conversations need you`),
     statusIdle: (n) => `Conversations ${n}`,

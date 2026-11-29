@@ -164,6 +164,28 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       && !p.closest('[id="workbench.view.extension.agentPlusSessions"]'); });
     if (!pane || !pane.offsetParent) return null;
     const view = pane.getBoundingClientRect();
+    /* The label and description as far as they can be read: each character that ends inside the label's box, short of
+       the ellipsis VS Code draws over the end of a cut one. */
+    const readable = (box) => {
+      if (!box) return '';
+      const cut = box.scrollWidth > box.clientWidth;
+      const end = box.getBoundingClientRect().right - (cut ? parseFloat(getComputedStyle(box).fontSize) : 0);
+      const range = document.createRange();
+      const parts = [];
+      for (const part of box.querySelectorAll('.label-name, .label-description')) {
+        const walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+        let text = '';
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          for (let i = 0; i < n.length; i++) {
+            range.setStart(n, i); range.setEnd(n, i + 1);
+            const r = range.getBoundingClientRect();
+            if (r.width && r.right <= end + 0.5) text += n.data[i];
+          }
+        }
+        parts.push(text.trim());
+      }
+      return parts.filter(Boolean).join(' ');
+    };
     return [...pane.querySelectorAll('.monaco-list-row')].map((el) => {
       const label = el.querySelector('.monaco-icon-label');
       const icon = el.querySelector('.custom-view-tree-node-item-icon');
@@ -175,7 +197,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         icon: icon ? [...icon.classList].filter((c) => /^codicon-/.test(c) && c !== 'codicon-colored').join(' ') : '',
         image: icon ? getComputedStyle(icon).backgroundImage : '', color: icon ? icon.style.color : '',
         badge: after && !/^(none|normal)$/.test(after) ? after.replace(/^"|"$/g, '') : '',
-        cut: !!box && box.scrollWidth > box.clientWidth,
+        cut: !!box && box.scrollWidth > box.clientWidth, shown: readable(box),
         room: label && box ? Math.round(label.getBoundingClientRect().right - box.getBoundingClientRect().right) : 0,
         fits: el.getBoundingClientRect().right <= view.right + 0.5,
         aria: el.getAttribute('aria-label') || '' };
@@ -593,13 +615,17 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     writePlan('paused', { nodes: [{ title: 'Port the importer', state: 'todo' }, { title: 'Write the notes', state: 'done' }] });
     await conversations([conv('run', 'Running a turn', 'working', 'working'), conv('paused', 'Paused for the night', 'idle', 'stopped', false, { running: false })]);
     await showConversations();
-    const group = await until(async () => (await convRows() || []).find((r) => /^Not running, with open rows \(1\)$/.test(r.title)), 15000, 300);
-    check(!!group && group.icon === 'codicon-history' && group.expanded === 'false', 'a stopped conversation with open rows is listed under Not running, with open rows (1), folded', group);
+    const group = await until(async () => (await convRows() || []).find((r) => r.title === '1 not running, with open rows'), 15000, 300);
+    check(!!group && group.icon === 'codicon-history' && group.expanded === 'false', 'a stopped conversation with open rows is listed under 1 not running, with open rows, folded', group);
     await clearToasts();
-    await rowLoc('agentPlus.conversations', 'Not running, with open rows (1)').locator('.monaco-tl-twistie').click();
+    await rowLoc('agentPlus.conversations', '1 not running, with open rows').locator('.monaco-tl-twistie').click();
     const child = await until(async () => (await convRows() || []).find((r) => r.title === 'Paused for the night'), 10000, 300);
-    check(!!child && child.level === 2 && child.icon === 'codicon-blank' && /1 open/.test(child.description), 'unfolded, it shows the conversation with no dot and its one open row', child);
-    await look('stopped-group', { expect: 'The Conversations view: Running a turn with a green dot, then a row Not running, with open rows (1) with a history icon, unfolded, and under it Paused for the night with no dot and idle · 1 open beside it.' }, pane('agentPlus.conversations'));
+    check(!!child && child.level === 2 && child.icon === 'codicon-blank' && /^1 open · idle$/.test(child.description), 'unfolded, it shows the conversation with no dot and its one open row', child);
+    const read = await convRows() || [];
+    const seen = { group: (read.find((r) => r.title === '1 not running, with open rows') || {}).shown || '', child: (read.find((r) => r.title === 'Paused for the night') || {}).shown || '' };
+    check(seen.group.startsWith('1 not running') && /Paused for the night 1 open/.test(seen.child),
+      'in the panel\'s half width the group\'s count and the conversation\'s 1 open can be read, not cut off', seen);
+    await look('stopped-group', { expect: 'The Conversations view: Running a turn with a green dot, then a row 1 not running, with open rows with a history icon, unfolded (the end of its label may be cut off), and under it Paused for the night with no dot and 1 open · idle beside it; the 1 at the start of the group row and the 1 open are not cut off.' }, pane('agentPlus.conversations'));
   });
 
   await step('problem-row', async () => {
@@ -642,9 +668,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!got, 'a conversation with a plan question waiting on the user is listed with the question under it', await convRows());
     if (!got) return;
     const red = await themeColor('charts.red'), green = await themeColor('charts.green');
-    check(got.a.icon === 'codicon-circle-filled' && got.a.color === red && got.a.expanded === 'true' && /needs you · 1 question/.test(got.a.description),
+    check(got.a.icon === 'codicon-circle-filled' && got.a.color === red && got.a.expanded === 'true' && /^1 question · \d+ open · needs you$/.test(got.a.description),
       'a question asked after the user\'s last message makes the conversation red, unfolded, and says it needs you', got.a);
-    check(got.b.icon === 'codicon-circle-filled' && got.b.color === green && /needs you · 1 question/.test(got.b.description),
+    check(got.b.icon === 'codicon-circle-filled' && got.b.color === green && /^1 question · \d+ open · needs you$/.test(got.b.description),
       'a question asked before it does not turn a running conversation red', got.b);
     check(got.q.icon === 'codicon-question' && /^asked 1m ago$/.test(got.q.description), 'the question row has a question mark and how long ago it was asked', got.q);
     const tab = await page.evaluate(() => {
@@ -656,7 +682,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const st = await entry('conversations');
     check(!!st && /1 conversation needs you/.test(st.text) && !st.warning && !st.error,
       'and the status bar entry, in the status bar\'s own colours, says 1 conversation needs you: only the conversation whose question came after the user\'s last message counts', st);
-    await look('question-rows', { expect: 'Asked about the release branch has a red dot, needs you · 1 question beside it, and under it the question Release from main or from the hotfix branch? (orange question mark, asked 1m ago) and the doing row 2. Rewrite the parser. Asked days ago has a green dot, not red, with its own question under it. The Conversations tab shows a badge of 2, and the status bar has 1 conversation needs you in the bar\'s own colours, with no yellow or red behind it.' },
+    await look('question-rows', { expect: 'Asked about the release branch has a red dot; its title may fill the row, leaving no room for what follows it. Where a row has room after its title, what follows starts with its count, such as 1 question on Asked days ago. Under Asked about the release branch are the question Release from main or from the hotfix branch? (orange question mark; it may be cut short, and asked 1m ago after it with it) and the doing row 2. Rewrite the parser. Asked days ago has a green dot, not red, with its own question under it. The Conversations tab shows a badge of 2, and the status bar has 1 conversation needs you in the bar\'s own colours, with no yellow or red behind it.' },
       pane('agentPlus.conversations'));
   });
 
@@ -875,20 +901,21 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(badge === '1', 'its badge in the activity bar counts the one row still to do', badge);
     if (a) {
       const blue = await themeColor('charts.blue'), orange = await themeColor('charts.orange'), purple = await themeColor('charts.purple');
-      const opened = /^\d\d\/\d\d \d\d:\d\d/;
-      check(a[1].icon === 'codicon-debug-start' && a[1].color === blue && opened.test(a[1].description) && / · for 10m$/.test(a[1].description)
-        && a[2].icon === 'codicon-question' && a[2].color === orange && / · for 1m$/.test(a[2].description)
+      const opened = /\d\d\/\d\d \d\d:\d\d$/;
+      check(a[1].icon === 'codicon-debug-start' && a[1].color === blue && opened.test(a[1].description) && /^for 10m · /.test(a[1].description)
+        && a[2].icon === 'codicon-question' && a[2].color === orange && /^for 1m · /.test(a[2].description)
         && a[0].icon === 'codicon-circle-large-outline' && a[0].color === purple && opened.test(a[0].description) && !/for/.test(a[0].description),
       'each row\'s icon shows its state, or a question mark on a row waiting for the user\'s answer, with when it was opened beside it, and a doing or waiting row says how long it has been in that state', a);
+      check(/ for 10m\b/.test(a[1].shown) && / for 1m\b/.test(a[2].shown), 'and how long can be read on the row, not cut off, at the side bar\'s width', a.map((r) => r.shown));
     }
-    await look('plan-follows-tab', { expect: 'The Agent Plus side bar shows the Work plan of Asked about the release branch, top to bottom: 3. Update the changelog with a purple ring, 2. Rewrite the parser with a blue triangle and for 10m, 1. Pick the release branch with an orange question mark and for 1m. The Agent Plus icon in the activity bar carries a badge of 1.' },
+    await look('plan-follows-tab', { expect: 'The Agent Plus side bar shows the Work plan of Asked about the release branch, top to bottom: 3. Update the changelog with a purple ring, 2. Rewrite the parser with a blue triangle and for 10m, 1. Pick the release branch with an orange question mark and for 1m; on each row the for comes first, before the date and time it was opened, and is not cut off. The Agent Plus icon in the activity bar carries a badge of 1.' },
       page.locator('#workbench\\.parts\\.sidebar'));
     await viaUi('agentPlus.answerQuestionOf', () => clickRow('agentPlus.workPlan', '1. Pick the release branch'));
     const asked = await answerFrame({ title: 'Asked about the release branch' });
     check(!!asked && (await answerSays(asked)).question === Q1, 'a click on that row opens its question in the Answer view', asked && await answerSays(asked));
     await showConversations();
     const firstRow = await until(async () => {
-      const top = (await convRows() || []).filter((r) => r.level === 1 && !/^Not running, with open rows|^Could not list/.test(r.title));
+      const top = (await convRows() || []).filter((r) => r.level === 1 && !/ not running, with open rows$|^Could not list/.test(r.title));
       return top[0] && top[0].title === 'Asked about the release branch' && top.map((r) => r.title);
     }, 10000, 300);
     check(!!firstRow, 'the conversation in front heads the Conversations view', await convRows());

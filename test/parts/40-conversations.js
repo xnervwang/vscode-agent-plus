@@ -77,8 +77,10 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     && items[0].tooltip.split('\n')[1] === 'Codex' && items[0].command.command === 'agentPlus.openConversation'
     && items[0].command.arguments[0].sourceId === 'codex' && q.command.command === 'agentPlus.answerQuestion'
     && q.command.arguments[0].sourceId === 'codex' && q.command.arguments[0].open.sourceId === 'codex' && q.id === 'conversations/codex/same/?1'
-    && items[0].description.startsWith('needs you') && /1 in a state this version does not know/.test(items[1].description)) {
-    ok('rows show the logo and label, carry the source id, and say how many rows are in unknown states');
+    && items[0].description === '1 question · 1 open · needs you'
+    && items[1].description === '1 open · 1 in a state this version does not know · working') {
+    ok('rows show the logo and label, carry the source id, and say how many rows are in unknown states; the counts come before the state, '
+      + 'since a narrow view cuts a description from its end');
   } else bad(`drawn: ${JSON.stringify(items.slice(0, 2))}`);
 
   {
@@ -97,7 +99,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     const top = tree.getChildren();
     const group = top.find((e) => e.kind === 'stopped');
     eq([key(top.find((e) => e.kind === 'conversation').c), tree.getChildren(group).map((e) => key(e.c)), tree.getTreeItem(group).label],
-      ['codex/parked', ['codex/other'], 'Not running, with open rows (1)'],
+      ['codex/parked', ['codex/other'], '1 not running, with open rows'],
       'one that is not running comes first too, and moves out of the Not running group');
     tree.setFront('', '');
     eq(listed(), before, 'with nothing in front the list is in its own order again');

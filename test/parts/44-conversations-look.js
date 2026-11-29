@@ -53,6 +53,20 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const longBadge = longItem.resourceUri ? longTree.decorations.provideFileDecoration(longItem.resourceUri) : undefined;
     eq([longText.includes(long.slice(0, 40)), /\u{1F4E9}|\u2709/u.test(longText), longBadge && longBadge.badge], [true, false, ENVELOPE],
       'a title too long for the row keeps the envelope out of the label VS Code cuts short: it is a badge drawn after the cut');
+    {
+      const order = new cv.ConversationsProvider();
+      const parked = row('parked', 'stopped', false, { running: false, hasPlan: true, open: 1 });
+      order.set({ running: [row('asks', 'waiting', false, { state: 'needs', questions: [question], hasPlan: true, open: 2 }), row('bare', 'working', false, { state: 'working' })],
+        stopped: [parked], asks: 1 }, '', 'en');
+      const said = (tree) => tree.getChildren().map((e) => tree.getTreeItem(e)).map((it) => [it.label, it.description || '']);
+      const groupKid = (tree) => tree.getTreeItem(tree.getChildren(tree.getChildren().find((e) => e.kind === 'stopped'))[0]).description;
+      eq([said(order), groupKid(order)],
+        [[['T asks', '1 question · 2 open · needs you'], ['T bare', 'working · no work plan'], ['1 not running, with open rows', '']], '1 open · idle'],
+        'a narrow view cuts a row from its end, so the counts come first: the questions and open rows, then the state, then that there is no work plan; '
+          + 'the Not running group starts with its count');
+      order.set(order.data, '', 'zh-cn');
+      eq([said(order)[2][0], groupKid(order)], ['1 个不在运行、计划未完成的对话', '1 项未完成 · 空闲'], 'and so in Chinese');
+    }
     let redrawn = 0;
     deco.onDidChangeFileDecorations(() => { redrawn++; });
     control.setTheme(1);

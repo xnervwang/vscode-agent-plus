@@ -79,5 +79,22 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   tree.setProblem(null);
   tree.refresh();
   eq(tree.getChildren(), [], 'a source\'s tab with no conversation yet shows an empty view');
+  {
+    const timedFile = path.join(dir, 'timed.json');
+    const now = Date.now();
+    fs.writeFileSync(timedFile, JSON.stringify({ nodes: [
+      { title: 'Rewrite the parser', state: 'doing', opened: new Date(now - 3 * 3600e3).toISOString(), since: new Date(now - 10 * 60e3).toISOString() },
+      { title: 'Update the changelog', state: 'todo', opened: new Date(now - 3600e3).toISOString() },
+    ] }));
+    const timed = plan.readPlanAt(timedFile, 'timed');
+    const own = new views.WorkPlanProvider({ read: (session) => (session === 'timed' ? timed : null) });
+    own.setScoped(true);
+    own.setFocus('timed', 'other');
+    own.refresh();
+    const said = new Map(own.getChildren().map((e) => own.getTreeItem(e)).map((i) => [i.label.replace(/^\d+\. /, ''), i.description]));
+    const doing = said.get('Rewrite the parser') || '', todo = said.get('Update the changelog') || '';
+    eq([/^for 10m · \d\d\/\d\d \d\d:\d\d$/.test(doing), /^\d\d\/\d\d \d\d:\d\d$/.test(todo)], [true, true],
+      'a doing row says how long it has been doing before when it was opened, since a narrow view cuts a description from its end; a todo row shows only when it was opened');
+  }
   undo();
 };
