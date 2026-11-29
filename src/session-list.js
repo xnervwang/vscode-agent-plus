@@ -14,8 +14,8 @@
  * on its own once an hour in one window of the project at a time.
  *
  * Each group and Ungrouped keeps the order of its open rows within a 15-minute slot from one model to the next
- * (sections and placesOf in src/session-rules.js). What it keeps is in memory only, so a list made anew, as after a
- * window reload, orders them by their last activity again.
+ * (sections and placesOf in src/session-rules.js). That order is kept in memory only: a new list, as after a window
+ * reload, orders them by their last activity again.
  *
  * A source's list is read again when the source fires onDidChangeSessions, and every RELIST_MS besides. A source
  * whose list could not be read keeps its previous list, and the list says so above its rows; nothing of a source
@@ -178,7 +178,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   let pendingGroup = null;
   let elsewhereByKey = new Map();
   const queues = new Map();
-  /* What the last model kept of the order of each group and Ungrouped (rules.placesOf), or null before the first. */
+  /* rules.placesOf() of the last model, which the next one passes to rules.sections() to keep the open rows' order. */
   let placed = null;
   const lastNew = () => (host.globalMemento && host.globalMemento.get(LAST_NEW_KEY)) || {};
   /* The agent last picked in the New bar's menu, in any window: kept with the half of the bar in LAST_NEW_KEY. */
