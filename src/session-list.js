@@ -23,9 +23,9 @@
  *
  * Temporary conversations (docs/protocol.md, Temporary conversations) are kept in the same store and left out of every
  * section. When one is no longer shown in any window and nothing runs in it, its closing time goes into the store at
- * once, and it is due for deletion agentPlus.temporaryConversations.deleteAfterMinutes later; every refresh, the first
- * one after a start included, asks the sources to delete those past due. The window that closed it tells the user and
- * offers Keep and Delete Now.
+ * once (right after a start, one this window did not close waits TEMP_SETTLE_MS first), and it is due for deletion
+ * agentPlus.temporaryConversations.deleteAfterMinutes later; every refresh, the first one after a start included, asks
+ * the sources to delete those past due. The window that closed it tells the user and offers Keep and Delete Now.
  */
 const fs = require('fs');
 const path = require('path');
@@ -535,9 +535,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const startedAt = now();
   const tempListeners = new Set();
   const tempSig = new Map();
-  /* Temporary conversations this window has shown, or registered, since it last saw them closed: the window whose tab
-     closed one tells the user, however many refreshes later its process ends, its source's list is complete again or
-     its source lists it at all. */
+  /* Temporary conversations this window has shown, or registered, since it last saw them closed. The window whose tab
+     closed one tells the user even when that shows only refreshes later: once its process ends, its source's list is
+     complete again, or its source first lists it. */
   const tempSeenHere = new Set();
   let tempTimer = null, tempDeleting = null;
   const graceMs = () => Math.max(1, Math.min(1440, Math.round(+settings().tempMinutes) || 10)) * 60e3;
@@ -567,11 +567,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   const setTemp = (pairs, value) => { store.setTemp(pairs, value); store.flush(); tellTemp(); };
   /* Whether a listed conversation is too old for addTemporary() at `at`: started, or last written to by the user,
-     before TEMP_NEW_MS ago. A source may leave lastUserAt out, so a row with neither time does not count as new. */
+     more than TEMP_NEW_MS before `at`. A source may leave lastUserAt out, so a row with neither time does not count
+     as new. */
   const tooOldToAdd = (r, at) => (!(r.createdAt > 0) && !(r.lastUserAt > 0))
     || (r.createdAt > 0 && r.createdAt < at - TEMP_NEW_MS) || (r.lastUserAt > 0 && r.lastUserAt < at - TEMP_NEW_MS);
-  /* For a conversation the source started as temporary itself. Only a new one: one the list shows as too old is
-     refused; one the list has not shown yet is taken, and checked once it is listed (checkTemps). */
+  /* For a conversation the source started as temporary itself, and only a new one: the list refuses one it shows as
+     too old, and takes one it has not shown yet, checking it once it is listed (checkTemps). */
   function addTemporary(sourceId, sessionId, { by = 'source' } = {}) {
     if (host.trusted && !host.trusted()) return { ok: false, reason: 'this window is in Restricted Mode' };
     if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return { ok: false, reason: 'that is not a conversation id' };
@@ -842,7 +843,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return failed.length ? 'partly' : 'done';
   }
 
-  /* Make Temporary on open, ordinary conversations: once the user confirms, they leave the list at once. */
+  /* Make Temporary on open, ordinary conversations: once the user confirms, they leave the list. */
   async function makeTemp(keys) {
     const go = keys.map((k) => rows.get(k)).filter((r) => r && r.here && !r.temp && !r.archived && canTemp(r.sourceId));
     if (!go.length) return 'nothing';

@@ -52,7 +52,7 @@ function withMarks(title, { steward = false, unseen = false, envelope = ENVELOPE
   return withEnvelope(steward ? (t ? t + ' ' + CROWN : CROWN) : t, unseen, envelope);
 }
 
-/** `title`, which may already carry the other marks, with one hourglass before it. */
+/** Puts one hourglass before `title`, which may already carry the other marks. */
 function withTemporary(title) {
   const t = strip(title, HOURGLASSES);
   return t ? HOURGLASS + ' ' + t : HOURGLASS;

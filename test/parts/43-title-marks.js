@@ -5,7 +5,8 @@
 'use strict';
 /*
  * The marks drawn with a conversation's title (src/title-marks.js): stripped wherever they stand, then shown with one
- * hourglass first for a temporary conversation, one crown for a steward and one envelope last for a reply not read.
+ * hourglass first for a temporary conversation, one crown for a steward, and one envelope at the end for an unread
+ * reply.
  */
 const path = require('path');
 

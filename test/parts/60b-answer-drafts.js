@@ -63,7 +63,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const r2 = await draft('1', 'Yes, merge it now.');
   eq([r2.outcome, view.drafts.get(key), posted.filter((m) => m.type === 'suggest').pop()],
     ['drafted', 'Yes, merge it now.', { type: 'suggest', key, text: 'Yes, merge it now.', old: 'Yes, merge.' }],
-    'a later suggestion replaces one the user has not changed, and the page is told what the box held before');
+    'a later suggestion replaces one the user has not changed, and the page gets the text the box held before');
   view.receive({ type: 'draft', key, text: 'Yes, merge after the tests pass.' });
   const r3 = await draft('1', 'No.');
   eq([r3.outcome, view.drafts.get(key)], ['kept', 'Yes, merge after the tests pass.'], 'a draft the user changed is never replaced');

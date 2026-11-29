@@ -23,7 +23,7 @@
  * on a page src/brief.js builds. reviseBrief() updates it on each pass of the tree, as revise() does for a question.
  *
  * A supervisor can suggest an answer (suggest()): it becomes the question's draft, which the reader may change and send
- * as their own; nothing is sent for them.
+ * as their own.
  */
 const crypto = require('crypto');
 const { textFor } = require('./conversations-text');
@@ -62,7 +62,7 @@ class AnswerView {
        can still be on its way when it asks something new and that is answered too; its outcome is not this one's. */
     this.tickets = new Map();
     this.ticketSeq = 0;
-    /* Each question's suggested answer: { text, question, from }, the supervisor named by `from`. */
+    /* Each question's suggested answer: { text, question, from }, where `from` is the supervisor's title. */
     this.suggested = new Map();
   }
 
@@ -341,8 +341,7 @@ class AnswerView {
     border: 1px solid var(--vscode-input-border, transparent); }
   textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
   /* The status keeps at least 60% of the bar's width, so in a narrow view it moves to a line of its own above the
-     buttons instead of a thin column beside them, and the buttons wrap to the right instead of running out of the
-     view. */
+     buttons, and the buttons wrap to the right instead of running out of the view. */
   #bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
   #bar button { flex: none; max-width: 100%; }
   #status { flex: 1 1 60%; min-width: 0; overflow-wrap: anywhere; color: var(--vscode-descriptionForeground); }

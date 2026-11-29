@@ -117,7 +117,7 @@ line saying this steward handed it over at the user's request.
 --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
 VS Code window that shows this steward to put it in Agent Plus's Answer view as a draft for the question on that row,
 given by its number in the conversation's work plan, such as 3 or 2.1. It prints the window's reply and exits 0 only if
-the window drafted the answer. If no window showing this steward takes the request, it says so.
+the window drafted the answer. If no window showing this steward takes the request, the script prints that none did.
 
 A key "<source id>:<session id>" (steward_table.py) names another agent's conversation, which takes only a plain
 message from its lead, and --take-lead and --hand-over. The request goes to Agent Plus through the window that shows

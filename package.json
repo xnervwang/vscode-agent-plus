@@ -345,7 +345,7 @@
           ],
           "enumDescriptions": [
             "Adds nothing to the agent's context, and unloads the work plan plugin.",
-            "Adds the work plan, time-zone note, and image and supervisor notes.",
+            "Adds the work plan and the time-zone, image and supervisor notes.",
             "Essential, plus the brief, wake-ups and detached-command notices.",
             "Each feature follows its own setting; all are on until you turn one off."
           ],

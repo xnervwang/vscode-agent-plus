@@ -208,7 +208,6 @@ function create(host, opts = {}) {
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
     const why = (it) => { const b = waitReason.brief(it.waitingFor); return b ? ` (${b})` : ''; };
-    /* The hover names each conversation once, as the count does. */
     const questionsOf = new Map(asking.map((c) => [keyOf(c), c.questions.length]));
     const other = (it) => !!it.waitingFor && it.waitingFor.kind !== 'planQuestion';
     const movedOut = new Set(seen.filter((it) => questionsOf.has(keyOf(it)) && other(it)).map(keyOf));
