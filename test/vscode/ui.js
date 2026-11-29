@@ -754,7 +754,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   });
 
   await step('answer-not-received', async () => {
-    needs('answer-sent');
+    /* It sends the draft answer-drafted leaves in the box. */
+    needs('answer-drafted');
     await src('return src.configure({ canDeliver: false, outcome: { outcome: "submitted" } });');
     await clearToasts();
     await answer.locator('#send').click();
