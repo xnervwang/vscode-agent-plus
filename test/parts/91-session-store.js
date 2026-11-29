@@ -89,5 +89,44 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(b.keys().map((k) => k.join('/')).sort(), ['claude-code/s-b', 'codex/t-a', 'opencode/ses_c', 'opencode/ses_x'], 'keys() lists every conversation the store holds data for');
   a.markImported('codex'); a.swept(); a.flush();
   eq([b.imported('codex') > 0, b.imported('claude-code'), b.sweepAt() > 0], [true, 0, true], 'it records which sources were imported and when the list last swept');
+
+  /* A build of the list reads every row's record in one synchronous run. */
+  const statSync = fs.statSync;
+  let stats = 0;
+  fs.statSync = function (p, ...rest) { if (p === a.file) stats++; return statSync.call(this, p, ...rest); };
+  try {
+    await wait(0);
+    for (let i = 0; i < 200; i++) { a.record(...A); a.since(); }
+    const oneRun = stats;
+    /* Another process writes the file as a store does: a new file renamed into place. */
+    const d = JSON.parse(fs.readFileSync(a.file, 'utf8'));
+    d.s[S.keyOf(...A)].p = [false, 15000];
+    fs.writeFileSync(a.file + '.other', JSON.stringify(d));
+    fs.renameSync(a.file + '.other', a.file);
+    const sameRun = a.record(...A).pinned;
+    await wait(0);
+    const nextRun = a.record(...A).pinned;
+    clock = 16000; b.pin([A], true); b.flush();
+    eq([oneRun, sameRun, nextRun, a.record(...A).pinned], [1, true, false, true],
+      'one run of reads looks at the file once; another process\'s write shows in the next run, a write from this process at once');
+  } finally { fs.statSync = statSync; }
+  const parse = JSON.parse;
+  let parses = 0;
+  const shut = S.createStore({ dir, key, now, writable: () => false });
+  shut.pin([['codex', 'shut']], true);
+  shut.record('codex', 'shut');
+  JSON.parse = function (...args) { parses++; return parse.apply(this, args); };
+  let seen;
+  try {
+    shut.color([['codex', 'shut']], 'red');
+    seen = [shut.record('codex', 'shut').pinned, shut.record('codex', 'shut').color];
+    for (let i = 0; i < 200; i++) shut.record('codex', 'shut');
+    shut.color([['codex', 'shut']], 'blue');
+    for (let i = 0; i < 200; i++) shut.record('codex', 'shut');
+    seen.push(shut.record('codex', 'shut').color);
+  } finally { JSON.parse = parse; }
+  eq([seen, parses], [[true, 'red', 'blue'], 2],
+    'while changes wait to be written, they are applied to one copy per change rather than one per read');
+  shut.dispose();
   a.dispose(); b.dispose();
 };

@@ -46,6 +46,8 @@ function projectOf(folders, workspaceFile) {
 }
 
 const empty = () => ({ format: FORMAT, label: '', groups: {}, s: {}, imported: {}, sweepAt: 0 });
+/* Store files this process has written; see read() in createStore(). */
+let writes = 0;
 
 function readFile(file) {
   try {
@@ -115,19 +117,34 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
   const lock = `${file}.lock`;
   let cache = null, cacheMtime = '', pending = [], timer = null, closed = false;
   const listeners = new Set();
+  /*
+   * A build of the session list reads the record of every row in one synchronous run, so the file is looked at once per
+   * run: `looked` is cleared on the next microtask, and a write by any store of this process makes every store look
+   * again. Only another process's write waits for the next run. The pending changes are applied to a copy once per
+   * change to `pending` or to the file, not once per read: a copy of a project's record is tens of kilobytes, and while
+   * writing is not allowed every read would otherwise make one.
+   */
+  let looked = false, lookedAt = -1, edits = 0, view = null, viewOf = null, viewEdits = -1;
 
   /* A write puts a new file in place, so a changed inode shows a new version even when the clock's tick has not moved
      the modification time. */
   function read() {
-    let m = '';
-    try { const st = fs.statSync(file); m = `${st.ino}:${st.size}:${st.mtimeMs}`; } catch (_) { m = 'none'; }
-    if (!cache || m !== cacheMtime) {
-      cache = readFile(file);
-      cacheMtime = m;
+    if (!looked || !cache || lookedAt !== writes) {
+      let m = '';
+      try { const st = fs.statSync(file, { throwIfNoEntry: false }); m = st ? `${st.ino}:${st.size}:${st.mtimeMs}` : 'none'; } catch (_) { m = 'none'; }
+      if (!cache || m !== cacheMtime) {
+        cache = readFile(file);
+        cacheMtime = m;
+      }
+      lookedAt = writes;
+      if (!looked) { looked = true; queueMicrotask(() => { looked = false; }); }
     }
     if (!pending.length) return cache;
-    const view = JSON.parse(JSON.stringify(cache));
+    if (view && viewOf === cache && viewEdits === edits) return view;
+    view = JSON.parse(JSON.stringify(cache));
     for (const op of pending) apply(view, op);
+    viewOf = cache;
+    viewEdits = edits;
     return view;
   }
 
@@ -149,6 +166,8 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
       for (const op of ops) apply(d, op);
       writeAtomic(file, JSON.stringify(d) + '\n');
       pending = pending.slice(ops.length);
+      edits++;
+      writes++;
       cache = null;
       return true;
     } catch (e) {
@@ -162,6 +181,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
 
   function change(op) {
     pending.push(Object.assign({ at: now() }, op));
+    edits++;
     if (!timer && !closed) timer = setTimeout(flush, 0);
     for (const fn of listeners) { try { fn(); } catch (_) { /* a listener's own trouble */ } }
   }
