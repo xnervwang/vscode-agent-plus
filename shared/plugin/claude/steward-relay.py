@@ -119,7 +119,6 @@ refuses it while the conversation waits for the user to approve a tool or answer
 Prints what happened and exits 0 when it was done, 1 otherwise.
 """
 
-import calendar
 import glob
 import json
 import os
@@ -131,7 +130,7 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import SESSION_NAME, listed, write_atomic  # noqa: E402
-from plan_common import open_tail  # noqa: E402
+from plan_common import epoch, open_tail  # noqa: E402
 import plan_agent as A  # noqa: E402
 import steward_table  # noqa: E402
 
@@ -528,13 +527,9 @@ def archive(args):
 def said_at(text):
     """Milliseconds since the epoch of a time as steward-peek.py --said prints it ("2026-01-15 09:30:00 UTC") or in ISO
     form, taken as UTC without a zone; None when it does not parse."""
-    m = re.match(r"^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(?:\.\d+)?\s*(?:Z|UTC|\+00:00)?$", str(text or "").strip())
-    if not m:
-        return None
-    try:
-        return calendar.timegm(time.strptime("%s %s" % m.groups(), "%Y-%m-%d %H:%M:%S")) * 1000
-    except ValueError:
-        return None
+    t = str(text or "").strip()
+    seconds = epoch(t[:-4] if t.endswith(" UTC") else t)
+    return None if seconds is None else int(seconds * 1000)
 
 
 def transfer(args):
