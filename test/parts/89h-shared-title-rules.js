@@ -62,6 +62,7 @@ out['stale'] = [t for t in stale if not C.stale_in(t) or not check(t)]
 out['kept'] = [[t, C.stale_in(t)] for t in kept if C.stale_in(t) or check(t)]
 out['staleAsked'] = [t for t in stale if C.title_fault(t, asked=True)]
 out['staleSays'] = check('Release 2026-11-30')
+out['percentSays'] = [check('Parser rewrite 50%'), check('Indexer 12.5% faster')]
 out['width'] = [check('x' * 32), check('x' * 33), check('中' * 16), check('中' * 17, asked=True), check('  Fix   the   build  ')]
 record('user', now - 5 * DAY)
 out['user'] = [check('Port the parser'), check('Port the parser', asked=True)]
@@ -145,6 +146,8 @@ print(json.dumps(out, ensure_ascii=False))
   eq(got.kept, [], 'the same words are kept where they can name the work: inside the title, after a space, or in a version or a range');
   eq(got.staleAsked, [], 'a rename the user asked for is not held to the word list');
   eq(got.staleSays, 'the title has "2026-11-30", a date, which goes stale; name the work instead', 'a stale part is named in the refusal');
+  eq(got.percentSays, ['the title has "50%", a percentage, which goes stale; name the work instead',
+    'the title has "12.5%", a percentage, which goes stale; name the work instead'], 'a percentage is named whole in the refusal');
   eq(got.width, [null, WIDE(33), null, WIDE(34), null],
     'a title wider than 32 is refused with how much to cut, a CJK character counting 2, also when the user asked; runs of white space count once');
   eq(got.user, ['the user named this conversation, so it is renamed only when the user asks for it; suggest the new title in your reply instead', null],
