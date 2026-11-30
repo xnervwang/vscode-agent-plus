@@ -13,15 +13,15 @@ const fs = require('fs');
 const path = require('path');
 
 const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
-/* Each goes stale: a date, a percentage or a word about progress where it cannot be part of the work's name. */
-const STALE = ['Release 2026-11-30', '修复构建 2026/1/5', '11月30日发布', '2026年11月计划', 'Notes for Nov 30', 'Plan 3rd March',
-  'Parser rewrite 50%', 'Indexer ９０％', 'WIP parser', 'Parser (done)', '【进行中】修复构建', '修复构建（已完成）', 'Fix the build - done',
+/* Each goes stale: a date, a percentage, a progress word, count or mark, as OpenCode Agent Plus's set_title reads them. */
+const STALE = ['Release 2026-11-30', '修复构建 2026/1/5', '修复2026-11-30', 'Ver 2024.1.2 bump', '11月30日发布', '2026年11月计划', 'Notes for Nov 30', 'Plan 3rd March',
+  'Parser rewrite 50%', 'WIP parser', 'Show done rows', 'Get it done', '隐藏已完成', '进行中的行显示计时', 'Parser (done)', '【进行中】修复构建', '修复构建（已完成）', 'Fix the build - done',
   'Done: fix build', 'Fix build — finished', '修复构建：已完成', 'Parser rewrite | in progress', '[completed] Parser', 'Parser (3/5)',
   'Step 2 of 5: parser', '✅ Parser', '百分之五十的测试'];
-/* None of these is refused: the same words name the work here. */
-const KEPT = ['Show done rows', '隐藏已完成', '已完成的行归档', 'Rows in progress get a timer', 'Get it done', 'Make it work in May',
-  'Parser v2.1.3', 'PG 18-19 upgrade', 'JetBrains 2024.1 plugin', 'Mark as done/undone', 'Follow-up done right', 'Sign-off flow',
-  'Complete rewrite of the parser', 'Done button styling', 'Q4 roadmap', '进行中的行显示计时', 'Fix 3/4 layout', 'Top 10 tasks',
+/* None of these is refused: words left out of the list on purpose, a lower-case month, digits that are not ASCII. */
+const KEPT = ['Make it work in May', 'Indexer ９０％',
+  'Parser v2.1.3', 'PG 18-19 upgrade', 'JetBrains 2024.1 plugin', 'Sign-off flow',
+  'Complete rewrite of the parser', 'Q4 roadmap', 'Fix 3/4 layout', 'Top 10 tasks',
   'May 2x speed', 'TODO: cache', 'Unblocked vacuum', 'Pending requests', 'Fix build — blocked', 'may 5 retries', 'Plan for 2026-11',
   'Parser 3/5 split'];
 
@@ -139,19 +139,19 @@ print(json.dumps(out, ensure_ascii=False))
     { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   let got = {};
   try { got = JSON.parse(r.stdout); } catch (_) { got = { status: r.status, err: (r.stderr || '').slice(-800) }; }
-  const WIDE = (w) => `the title is ${w} wide and the limit is 32, a CJK character counting 2 and any other 1; shorten it to 32 or less`;
+  const WIDE = (w) => `the title is ${w} wide and the limit is 32, where a Chinese, Japanese or Korean character counts 2; shorten it to 32 or less`;
 
-  eq(got.stale, [], 'a date, a percentage, or a word about progress in brackets or set off by a colon, a dash or a bar is refused');
-  eq(got.kept, [], 'the same words are kept where they can name the work: inside the title, after a space, or in a version or a range');
+  eq(got.stale, [], 'a date, a percentage, a progress word, a fraction in brackets, "step N of M" or a check mark is refused, as OpenCode Agent Plus refuses it');
+  eq(got.kept, [], 'words left out on purpose, a lower-case month, a year and month alone, a version, a range and a bare fraction are kept');
   eq(got.staleAsked, [], 'a rename the user asked for is not held to the word list');
   eq(got.staleSays, 'the title has "2026-11-30", a date, which goes stale; name the work instead', 'a stale part is named in the refusal');
   eq(got.width, [null, WIDE(33), null, WIDE(34), null],
     'a title wider than 32 is refused with how much to cut, a CJK character counting 2, also when the user asked; runs of white space count once');
-  eq(got.user, ['the user chose the current title "Fix the build", so only the user\'s own request renames it; suggest the new title to the user in your reply instead', null],
+  eq(got.user, ['the user named this conversation, so it is renamed only when the user asks for it; suggest the new title in your reply instead', null],
     'while the user\'s title stands a rename is refused with a pointer to suggesting one, unless the user asked');
-  eq(got.self && got.self.slice(0, 2), [`it was renamed by the conversation itself at ${got.self && got.self[2]}, and the next rename can come no sooner than ${got.self && got.self[3]}`, null],
+  eq(got.self && got.self.slice(0, 2), [`it was renamed by itself at ${got.self && got.self[2]}, and is renamed at most once a day; the next rename can come after ${got.self && got.self[3]}`, null],
     'within a day of the conversation\'s own rename another is refused with the earliest next time, unless the user asked');
-  eq([/renamed by its supervisor at/.test(got.supervisor || ''), got.dayOld, got.extension], [true, null, null],
+  eq([/renamed by a supervisor at .*, and is renamed at most once a day;/.test(got.supervisor || ''), got.dayOld, got.extension], [true, null, null],
     'a supervisor\'s rename holds for a day as well; after a full day, or after a title the agent or extension set, a rename goes ahead');
   eq([got.unknownBy, got.unreadable, got.none], [['user', true], [null, null], null],
     'a record with an unknown "by" reads as the user\'s; one that does not parse, or none at all, holds nothing back');
