@@ -40,7 +40,7 @@ Leave out dates, percentages, progress words such as "done" or "WIP" in any lang
 
 {{how}}
 
-Mark a rename the user asked for in this turn as such. The window honors that mark only if the user's latest message that they typed in this conversation came before the request and was no more than 30 minutes old. A message a supervisor sent for the user does not count. For a rename that meets these conditions, only the width limit applies.
+Mark a rename the user asked for in this turn as such. The window honors that mark only if the user typed their latest message in this conversation no more than 30 minutes before the request. A message a supervisor sent for the user does not count. For a rename that meets these conditions, only the width limit applies.
 
 The VS Code window hosting this conversation checks that the request came from this conversation and renames it. It usually answers within about 15 seconds and takes at most about 25 seconds. A suggestion is only recorded; nothing is renamed.
 
@@ -50,6 +50,6 @@ The VS Code window hosting this conversation checks that the request came from t
 
 "Recorded as a suggestion" means you should suggest the title once in your reply and give the reason.
 
-"Not renamed" gives the reason. If the answer says the title is empty, supply a title and try once more. If it says the title is too wide, shorten it to the stated limit and try once more. If it quotes a date, percentage, progress word, count or mark, name the work without it and try once more. If the reason is that the user named this conversation, record the new title as a suggestion, then suggest it once in your reply and say why. If the reason is that this conversation or its supervisor renamed it in the last day, leave the title as it is. For any other refusal, tell the user the reason and stop.
+"Not renamed" gives the reason. If the answer says the title is empty, supply a title and try once more. If it says the title is too wide, shorten it to the stated limit and try once more. If it quotes a date, percentage, progress word, count or mark, name the work without it and try once more. If the reason is that the user named this conversation, record the new title as a suggestion instead. If the reason is that this conversation or its supervisor renamed it in the last day, leave the title as it is. For any other refusal, tell the user the reason and stop.
 
 If no window took the request, the conversation was not renamed. If a window took the request but did not answer in time, the result is unclear. In either case, do not retry. Report the result if the user asked for the rename.

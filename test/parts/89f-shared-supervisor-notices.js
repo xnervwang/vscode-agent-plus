@@ -14,18 +14,18 @@ const path = require('path');
 
 module.exports = async ({ eq, root }) => {
   const skill = fs.readFileSync(path.join(root, 'shared', 'plugin', 'claude', 'steward-skill.md'), 'utf8');
-  /* Words with each run of spaces and line breaks as one space, as the file wraps its lines. */
+  /* The file wraps its lines. */
   const flat = (s) => s.replace(/\s+/g, ' ');
   const step6 = flat((/^6\. Tell the user in one line what you sent[\s\S]*?(?=^7\. )/m.exec(skill) || [''])[0]);
   const notices = flat((skill.split(/^## Notices$/m)[1] || '').split(/^## /m)[0]);
-  eq([['"Queued, not sent yet:"', 'exits 0', 'Do not send it again by any means', 'A newer message replaces the queued one',
+  eq([['"Queued, not sent yet:"', 'exits 0', 'Do not send it again by any means', 'When a newer message replaces it',
     '"Your earlier message to it, kept unsent until its panel answered, is dropped"', 'after 30 minutes, you get a notice']
     .filter((x) => !step6.includes(x)),
   ['the message you sent" and says the message "was not sent"', 'Send it again if it still applies',
     '"it is unclear whether the message you sent"', 'Send the message again only if it is missing',
-    '"has been stopped for <N> minutes"', 'once per stop', 'Do not change its plan or close its rows',
-    'Do not restart or close the conversation', '"finished a turn the user started by typing in it directly, not through you"',
-    '"Its plan says:"', '"Its reply began:"', 'A question the user answered there is no longer waiting for the user',
+    '"has been stopped for <N> minutes"', 'once per stop', 'Do not change its plan, close its rows, or restart or close the conversation',
+    '"finished a turn the user started by typing in it directly, not through you"',
+    '"Its plan says:"', '"Its reply began:"', 'Do not pass on a question the user answered there',
     'Do not pass the user\'s words on to that conversation again'].filter((x) => !notices.includes(x)),
   ['"has been idle for <N> minutes', 'only to you as the conversation\'s lead', 'If the row waits for a person to act',
     'send nothing, do not tell the user and reply `[[quiet]]`', 'ask it to start one background command that exits when the event happens',

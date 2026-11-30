@@ -505,7 +505,7 @@ function start(context, log, opts = {}) {
         return Object.freeze((await views.sessionList.archiveFor(sourceId, ids)).map((r) => Object.freeze({ sessionId: r.sessionId, outcome: r.outcome, reason: r.reason })));
       } catch (e) { return all('refused', String((e && e.message) || e)); }
     },
-    /* With 'rename' (docs/protocol.md): runSessionAction('rename', [sessionId], { title, by, steward }) of that source.
+    /* With 'rename' (docs/protocol.md): that source's runSessionAction('rename', [sessionId], { title, by, steward }).
        Never rejects. */
     async rename(arg) {
       const text = (k) => (arg && typeof arg[k] === 'string' ? arg[k].trim() : '');

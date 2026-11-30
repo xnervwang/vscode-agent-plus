@@ -408,7 +408,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(codex.calls.pop(), ['rename', ['a'], { title: 'A', by: 'user' }], 'a rename back to the old title before the next listing still goes to the source');
     await list.act('unarchive', [k('a')]);
     await list.rename(k('b'), '  New   name ');
-    eq(codex.calls.pop(), ['rename', ['b'], { title: 'New name', by: 'user' }], 'a rename goes to the source tidied, with by set to the user');
+    eq(codex.calls.pop(), ['rename', ['b'], { title: 'New name', by: 'user' }], 'a rename goes to the source, tidied');
     eq([await list.rename(k('c'), 'X'), t.control.state.said.some((s) => /would write its old title back/.test(s.message))], ['refused', true],
       'one running in another program is not renamed, and the user is told why');
     const told = t.control.state.said.length;

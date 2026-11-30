@@ -5,7 +5,7 @@
 'use strict';
 /*
  * What the skills say about titles: the supervisor skill's Renaming subsection, the retitle skill, and each agent's
- * part of the retitle skill, checked by the phrases that carry their rules.
+ * part of the retitle skill.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,12 +29,12 @@ module.exports = async ({ eq, root }) => {
   const body = flat(template);
   const shared = ['If a supervisor manages this conversation, the supervisor looks after its title', 'still generic or a placeholder',
     'clearly turned to different work', 'record it as a suggestion first', 'at most once a day', 'Sum up the work as a whole',
-    'width at or below 32', 'refuses a wider title without cutting it', 'progress counts such as (3/5)', 'no more than 30 minutes old',
+    'width at or below 32', 'refuses a wider title without cutting it', 'progress counts such as (3/5)', 'no more than 30 minutes',
     'Recorded as a suggestion'];
   eq([shared.filter((x) => !body.includes(x)), /80 characters|Fewer than 40|It may be shorter/.test(body), template.split(/^\{\{how\}\}$/m).length - 1],
     [[], false, 1], 'the retitle skill gives the width limit of 32 and says a wider title is refused without being cut, and covers suggestions and the 30 minutes for a rename the user asked for');
   const parts = { claude: ['hooks/retitle.py', '--asked', '--suggest', 'the reason on the following lines'], codex: ['`set_title`', '`asked`', '`suggest`', 'Do not set `asked` and `suggest` together'],
-    opencode: ['`set_title`', '`asked`', 'no more than 30 minutes old', '`suggest`', 'Do not set `asked` and `suggest` together'] };
+    opencode: ['`set_title`', '`asked`', 'no more than 30 minutes', '`suggest`', 'Do not set `asked` and `suggest` together'] };
   const missing = {};
   for (const [agent, words] of Object.entries(parts)) {
     let made = '';

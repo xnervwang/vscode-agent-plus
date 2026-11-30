@@ -137,14 +137,14 @@ To pass something on to a conversation you lead:
    "Leading and observing" below when the script reports that another supervisor leads the conversation or that it has
    no lead.
 
-   - If `steward-relay.py` prints "Queued, not sent yet:", tell the user in that line that the message is queued. Do not
-     send it again by any means while it is queued. The script prints that line with the reason and exits 0 when the
-     panel showing the Claude Code conversation does not answer within 10 seconds, for example if its window lost its
+   - If `steward-relay.py` prints "Queued, not sent yet:", tell the user that the message is queued. Do not send it
+     again by any means while it is queued. The script prints that line with the reason and exits 0 when the panel
+     showing the Claude Code conversation does not answer within 10 seconds, for example if its window lost its
      connection.
    - Claude Code Plus keeps the message and sends it unchanged once the panel answers again, unless you send the
-     conversation a newer message first or you no longer lead it by then. A newer message replaces the queued one. When
-     that happens, the script adds a line that begins "Your earlier message to it, kept unsent until its panel answered,
-     is dropped". If the message is still unsent after 30 minutes, you get a notice.
+     conversation a newer message first or you no longer lead it by then. When a newer message replaces it, the script
+     adds a line that begins "Your earlier message to it, kept unsent until its panel answered, is dropped". If the
+     message is still unsent after 30 minutes, you get a notice.
 7. Record it in your own work plan as a row waiting on that conversation, and close the row when it has acted on it.
 
 When the user has a message for several or all conversations, check the list at the start of this turn first. Pass the
@@ -235,7 +235,7 @@ conversation received it.
 
 Use the script to rename or close a conversation you lead, to open a new one, or to open one that no window shows. Only
 close or reopen a conversation at the user's request, except when you close and reopen a tab once because it is stuck
-loading (see the `Still opening` item below). Rename one as Renaming, below, says.
+loading (see the `Still opening` item below). Renaming, below, says when to rename one.
 
 To open a new one, you need either a request from the user or their agreement to one you propose under "Who does the
 work". You may give a conversation you have just opened a short title naming its task without asking. Renaming, closing
@@ -347,7 +347,7 @@ Consider changing a title on your own initiative only when a notice about the co
 its plan and latest reply. Do not look for titles to change. If you observe the conversation, do not rename it or
 suggest a title. The script refuses both.
 
-Change a title on your own initiative only for one of these reasons:
+Change it only for one of these reasons:
 
 - The title started out generic or as a placeholder, and the topic is now clear.
 - The discussion has clearly turned to different work.
@@ -365,7 +365,7 @@ start or end of the title by a colon, a dash or a bar. It prints the reason and,
 time you can rename again.
 
 If your last rename or title suggestion for any conversation was within the past 30 minutes, ask the user in your reply
-before renaming. Rename only after they agree. Within that interval, the script prints "Your last rename or title
+before renaming, and rename only once they agree. Within that interval, the script prints "Your last rename or title
 suggestion was N minutes ago" and still renames.
 
 Use this command for a rename you initiate:
@@ -658,9 +658,9 @@ plan. Report only what the rules above call for.
 ### Queued messages
 
 A notice that begins "Supervisor notice from Claude Code Plus, not a message from the user: the message you sent" and
-says the message "was not sent" quotes the queued message and gives the reason. The reason is one of these: Claude Code
-Plus could not send it for 30 minutes, you no longer manage or lead the conversation, or the conversation is no longer
-on disk. Claude Code Plus has stopped trying to send it. Send it again if it still applies.
+says the message "was not sent" quotes the queued message and gives the reason: Claude Code Plus could not send it for
+30 minutes, you no longer manage or lead the conversation, or the conversation is no longer on disk. Claude Code Plus
+has stopped trying to send it. Send it again if it still applies.
 
 If a notice says "it is unclear whether the message you sent" reached the conversation, it quotes the queued message.
 Check the conversation's latest messages with `steward-peek.py --said` and its session id. Send the message again only
@@ -674,8 +674,8 @@ runs no background work. You get this notice once per stop, after those conditio
 alarm set by the conversation.
 
 Read its latest reply and plan with `steward-peek.py` to judge whether it is stuck or waiting for something else. If it
-is stuck, send it a message the usual way to carry on, or tell the user. Do not change its plan or close its rows
-because of this notice. Do not restart or close the conversation just because it has stopped for 20 minutes.
+is stuck, send it a message the usual way to carry on, or tell the user. Do not change its plan, close its rows, or
+restart or close the conversation because of this notice.
 
 ### A conversation idle while a row waits
 
@@ -684,13 +684,13 @@ since <HH:MM> UTC, and row <num> of its plan, "<row title>", waits on" the build
 conversation.
 
 Claude Code Plus sends this notice only to you as the conversation's lead, after the conversation has been idle for 30
-minutes while the row waits and nothing watches for it in the conversation's name: no background command, `claude --bg`
+minutes while the row waits and nothing of the conversation's own watches for it: no background command, `claude --bg`
 or `claude -p` job, helper, scheduled prompt or alarm. Notices about the row stop when the conversation starts something
-that watches, the row stops waiting or the row starts waiting on the user.
+that watches, the row stops waiting or starts waiting on the user.
 
-OpenCode Agent Plus sends the same lines for an OpenCode Agent Plus conversation, naming it "<title>"
-(opencode-plus:<session id>), and lists what could watch there: a background command, subagent, `opencode run` or
-detached command. On macOS and Windows it adds that it cannot see detached commands there.
+OpenCode Agent Plus sends the same lines for its own conversations, naming one "<title>" (opencode-plus:<session id>),
+and lists what could watch there: a background command, subagent, `opencode run` or detached command. On macOS and
+Windows it adds that it cannot see detached commands there.
 
 Judge what the row waits for from its title and note; if they do not say, read the conversation's latest reply with
 `steward-peek.py`. If the row waits for a person to act, such as the user's approval or a colleague's reply to an email,
@@ -698,8 +698,8 @@ send nothing, do not tell the user and reply `[[quiet]]`.
 
 Otherwise, send the conversation one message: if a command can detect the event, such as a CI run finishing, a job
 ending or a pull request getting a new comment, ask it to start one background command that exits when the event happens
-so the command's end wakes the conversation; if no command can detect the event, ask it to check once now. Mark your
-message as your own reminder as step 3 under "Each message from the user" directs.
+so the command's end wakes the conversation; otherwise, ask it to check once now. Mark your message as your own reminder
+as step 3 under "Each message from the user" directs.
 
 ### Later notices about the same row
 
@@ -720,8 +720,8 @@ line the user typed. "Its plan says:" gives the conversation's doing, progress a
 "Its reply began:" gives the first lines of its reply.
 
 Treat this as the user speaking directly to the conversation. Update the rows of your own plan that the message affects.
-A question the user answered there is no longer waiting for the user. If the user gave a new direction, follow it. Do
-not pass the user's words on to that conversation again.
+Do not pass on a question the user answered there, and close any row of your plan that waits for its answer. If the user
+gave a new direction, follow it. Do not pass the user's words on to that conversation again.
 
 ### Two processes on one conversation
 
@@ -793,15 +793,15 @@ title.
 Notices normally wake you. Claude Code Plus sends one when a conversation you lead starts waiting for the user, has a
 new question for the user, or finishes a turn you started (see Notices).
 
-A row of your own plan waiting on `build` or `other` waits for something that sends no notice: a test or release
-workflow on GitHub, a point in time, or a long task elsewhere.
+Rows of your own plan that wait on `build` or `other` get no notice: they wait for a test or release workflow on GitHub,
+a point in time, or a long task elsewhere.
 
-### One result a command can check
+### Waiting with a background command
 
-If the row waits on one definite result that a command can check, such as a single GitHub test run or release workflow
-finishing, do not use an alarm. Start one command with `run_in_background` that checks in a loop and exits as soon as
-the result is in. While it waits, no model runs and you take no turns. When the command exits, Claude Code wakes you.
-Give the loop a time limit, such as 30 minutes, and start it again if it ends before the result is in.
+If such a row waits on one definite result that a command can check, such as a single GitHub test run or release
+workflow finishing, do not use an alarm. Start one command with `run_in_background` that checks in a loop and exits as
+soon as the result is in. While it waits, no model runs and you take no turns. When the command exits, Claude Code wakes
+you. Give the loop a time limit, such as 30 minutes, and start it again if it ends before the result is in.
 
 ### Recurring alarms
 
@@ -816,9 +816,8 @@ you can. When the last one closes, delete the 15-to-30-minute alarm with `CronDe
 
 When the user says they are leaving or going to sleep, set a recurring alarm for every 5 minutes. Set `durable` to
 `true` so the alarm survives a window restart. Each time it fires, check the conversations you lead and any rows waiting
-on `build` or `other`. Keep this alarm until the user tells you to stop, then delete it with `CronDelete`. If any rows
-waiting on `build` or `other` are still open then and you cannot check them with a command, create the 15-to-30-minute
-alarm again.
+on `build` or `other`. Keep this alarm until the user tells you to stop, then delete it. If any rows waiting on `build`
+or `other` are still open then and you cannot check them with a command, create the 15-to-30-minute alarm again.
 
 Keep one alarm at a time. Before you create one with `CronCreate`, check `CronList`. If the 15-to-30-minute alarm is
 running when the user leaves, delete it with `CronDelete` before you create the 5-minute alarm. In the prompt, say that

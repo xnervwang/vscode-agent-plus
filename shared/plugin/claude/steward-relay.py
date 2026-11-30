@@ -71,9 +71,9 @@ only to the width, and the request carries "asked" and "saidAt" for the window t
 the user first, and still renames. A rename the user did not ask for is recorded as this steward's latest in its
 titling record (plan_common.note_renamed).
 
---suggest-title renames nothing: it checks the title, the first line of standard input, by its words alone, and records
-it with the reason, the lines after it, in this steward's titling record (plan_common.note_suggestion), with the same
-30-minute note. The same title for the same conversation is recorded once. It exits 0 when it was recorded.
+--suggest-title renames nothing: it checks the title by its words alone and records it with the reason in this steward's
+titling record (plan_common.note_suggestion), with the same 30-minute note. The same title for the same conversation is
+recorded once. The script exits 0 when it recorded the suggestion.
 
 --close closes its editor tab; the conversation is not deleted and can be
 opened again from the session list. A conversation that is working, waiting for an answer or running background work is
@@ -727,7 +727,7 @@ def hand_over_said(r, table, key):
 
 def plan_of(data, table, key):
     """The plan file of conversation `key`, beside which its title records are kept: in `data` for a Claude Code
-    conversation, where the table recorded it for another agent's, or "" when it recorded none."""
+    conversation, where the supervisors' table recorded it for another agent's, or "" when the table has none."""
     if steward_table.is_other(key):
         return next((t["paths"][key] for t in table.values() if t["paths"].get(key)), "")
     return os.path.join(data, key + ".json")

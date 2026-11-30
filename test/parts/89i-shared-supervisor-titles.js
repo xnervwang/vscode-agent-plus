@@ -127,7 +127,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const bad = await relay(LEAD, ['--close', M, '--said-at', '2026-11-30 08:00:00 UTC']);
     const unread = await relay(LEAD, ['--rename', M, '--said-at', 'yesterday'], { input: 'Port the parser' });
     eq([wide.code, /is 40 wide/.test(wide.out), bad.code, unread.code], [1, true, 2, 2],
-      'a rename the user asked for is still held to the width; --said-at goes only with --rename and takes a time');
+      'a rename the user asked for still has the width limit; --said-at needs --rename and a time');
   }
 
   /* Another agent's conversation: the rename goes to the window with the source; its title record is read where the table recorded its plan. */
@@ -143,7 +143,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
     'an OpenCode conversation is renamed through the window with its source, by the same rules; it still cannot be closed from here');
   }
 
-  /* --suggest-title records only. */
   {
     record(mPlan, 'user', Date.now() - DAY, { title: 'Fix the build' });
     fs.writeFileSync(path.join(data, `${LEAD}.titling.json`), JSON.stringify({ format: 1, last: { at: Date.now() - 10 * 60000, kind: 'rename', key: M2 }, suggested: [] }));
@@ -168,7 +167,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
     'a title is suggested once and needs a reason and words that pass the list; an observer cannot suggest one, and another agent\'s conversation can get one');
   }
 
-  /* steward-peek.py says who set the title. */
   {
     const peek = (key) => (cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), key, data], { encoding: 'utf8', env }).stdout || '').split('\n')[0];
     record(mPlan, 'user', Date.parse('2026-11-30T08:00:00Z'));

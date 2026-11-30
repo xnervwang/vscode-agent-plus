@@ -16,17 +16,17 @@
 
 The conversation is the one the agent names in plan_agent.SELF_ENV, so a conversation can rename only itself.
 
-Without --suggest the new title is standard input. plan_common.check_title checks it first: it is refused while the
-user's title stands, within a day of the last rename by the conversation or a supervisor, for a width over
-plan_common.TITLE_WIDTH, and for a date, a percentage or a word about progress. With --asked, for a rename the user asked
-for in this turn, only the width counts, and the window renames only when the user's latest message in the
-conversation came shortly before. Then plan_common.request_retitle asks the window. Prints what came of it, and exits 0
-when the title was changed and 1 when it was not.
+Without --suggest the new title is standard input, and plan_common.check_title refuses it while the user's title stands,
+within a day of the last rename by the conversation or a supervisor, for a width over plan_common.TITLE_WIDTH, and for a
+date, a percentage or a word about progress. With --asked, for a rename the user asked for in this turn, only the width
+counts, and the window renames only when the user's latest message in the conversation came shortly before. Then
+plan_common.request_retitle asks the window. Prints what came of it, and exits 0 when the title was changed and 1 when
+it was not.
 
---suggest renames nothing. It records the title, the first line of standard input, and the reason, the lines after it,
-in this conversation's titling record (plan_common.note_suggestion), and says to put the suggestion to the user once.
-The title is checked by its words alone, and is refused when it is the current title or was suggested already. Exits 0
-when it was recorded and 1 when it was not.
+--suggest renames nothing. It records the title and the reason in this conversation's titling record
+(plan_common.note_suggestion), and says to put the suggestion to the user once. The title is checked by its words alone,
+and is refused when it is the current title or was suggested already. Exits 0 when it was recorded and 1 when it was
+not.
 """
 import os
 import sys

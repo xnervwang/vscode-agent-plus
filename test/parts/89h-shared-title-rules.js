@@ -144,7 +144,7 @@ print(json.dumps(out, ensure_ascii=False))
 
   eq(got.stale, [], 'a date, a percentage, or a word about progress in brackets or set off by a colon, a dash or a bar is refused');
   eq(got.kept, [], 'titles that use these words in other places are kept: inside the title, after a space, or in a version or a range');
-  eq(got.staleAsked, [], 'a rename the user asked for is not held to the word list');
+  eq(got.staleAsked, [], 'the word list does not apply to a rename the user asked for');
   eq(got.staleSays, 'the title has "2026-11-30", a date, which goes stale; name the work instead', 'a stale part is named in the refusal');
   eq(got.percentSays, ['the title has "50%", a percentage, which goes stale; name the work instead',
     'the title has "12.5%", a percentage, which goes stale; name the work instead'], 'the refusal quotes the whole percentage, decimals included');
@@ -153,7 +153,7 @@ print(json.dumps(out, ensure_ascii=False))
   eq(got.user, ['the user named this conversation, so it is renamed only when the user asks for it; suggest the new title in your reply instead', null],
     'while the user\'s title stands a rename is refused with a pointer to suggesting one, unless the user asked');
   eq(got.self && got.self.slice(0, 2), [`it was renamed by itself at ${got.self && got.self[2]}, and is renamed at most once a day; the next rename can come after ${got.self && got.self[3]}`, null],
-    'within a day of the conversation\'s own rename another is refused with the earliest next time, unless the user asked');
+    'within a day of the conversation\'s own rename another is refused, with the earliest time for the next one, unless the user asked');
   eq([/renamed by a supervisor at .*, and is renamed at most once a day;/.test(got.supervisor || ''), got.dayOld, got.extension], [true, null, null],
     'a supervisor\'s rename holds for a day as well; after a full day, or after a title the agent or extension set, a rename goes ahead');
   eq([got.unknownBy, got.unreadable, got.none], [['user', true], [null, null], null],

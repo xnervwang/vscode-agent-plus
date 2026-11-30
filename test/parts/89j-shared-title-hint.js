@@ -104,7 +104,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       inject(p);
       fs.writeFileSync(p.side('.compacted'), iso(now));
       const after = inject(p);
-      eq([/work plan/.test(after), HINT.test(after)], [true, false], 'claude: a conversation a supervisor manages is not reminded of its title');
+      eq([/work plan/.test(after), HINT.test(after)], [true, false], 'claude: a conversation with a lead supervisor gets no title reminder');
     }
   }
 
