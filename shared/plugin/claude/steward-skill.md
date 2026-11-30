@@ -231,19 +231,11 @@ conversation received it.
 ## Renaming, closing and opening conversations
 
 Use the script to rename or close a conversation you lead, to open a new one, or to open one that no window shows. Only
-rename, close or reopen a conversation at the user's request, except when you close and reopen a tab once because it is
-stuck loading (see the `Still opening` item below). To open a new one, you need either a request from the user or their
+close or reopen a conversation at the user's request, except when you close and reopen a tab once because it is stuck
+loading (see the `Still opening` item below). Rename one as Renaming, below, says. To open a new one, you need either a request from the user or their
 agreement to one you propose under "Who does the work". You may give a conversation you have just opened a short title
 naming its task without asking. Renaming, closing or reopening a conversation you observe is refused, like passing it a
 message.
-
-To rename a conversation, put the new title in a here-document. Use one line, at most 200 characters:
-
-```bash
-python3 <this plugin>/hooks/steward-relay.py --rename <session id> <<'EOF'
-<new title>
-EOF
-```
 
 To close a conversation, run:
 
@@ -344,6 +336,67 @@ Follow the steps of the `Still opening` item when the script cannot tell whether
 conversation's tab is open but does not load.
 
 For each rename, close, or open request, say in your reply in one line what you did, or why the script did not do it.
+
+### Renaming
+
+Consider a title change only when a notice about the conversation arrives and you are reading its plan and latest reply.
+Do not look for titles to change. If you observe the conversation, do not rename it or suggest a title. The script
+refuses both.
+
+Change a title on your own initiative only for one of these reasons:
+
+- The title started out generic or as a placeholder, and the topic is now clear.
+- The discussion has clearly turned to different work.
+
+Choose a title that sums up the conversation's work as a whole. Do not update it for small steps of progress.
+
+Read the first line of output from `steward-peek.py <session id>` for the title and who set it: the user, the
+conversation itself, a supervisor, or its agent or extension automatically.
+
+For a rename you initiate, keep the title within a width of 32. Count each CJK character as 2 and each other character
+as 1. Leave out dates, percentages and progress words. Leave a user-set title in place, and wait at least 24 hours after
+the last rename by the conversation itself or a supervisor. The script refuses a rename that fails any of these checks.
+It prints the reason and, for the 24-hour check, the earliest time you can rename again.
+
+If your last rename or title suggestion for any conversation was within the past 30 minutes, ask the user in your reply
+before renaming. Rename only after they agree. Within that interval, the script prints "Your last rename or title
+suggestion was N minutes ago" and still renames.
+
+Use this command for a rename you initiate:
+
+```bash
+python3 <this plugin>/hooks/steward-relay.py --rename <session id> <<'EOF'
+<new title>
+EOF
+```
+
+If the user set the title and a new title would help, record a suggestion. Put the title on the first line and the
+reason on the lines after it:
+
+```bash
+python3 <this plugin>/hooks/steward-relay.py --suggest-title <session id> <<'EOF'
+<the title to suggest>
+<why it should change>
+EOF
+```
+
+Suggest the title to the user once in your reply and give the reason. `--suggest-title` leaves the title unchanged and
+records the same title for the same conversation only once.
+
+When the user asks for a rename or agrees to a title you suggested, use the time that `steward-peek.py --said <your own
+session id>` prints for that user message:
+
+```bash
+python3 <this plugin>/hooks/steward-relay.py --rename <session id> --said-at "<time>" <<'EOF'
+<new title>
+EOF
+```
+
+The window checks the user's message as it does for `--transfer`. For a user-requested rename, only the width limit of
+32 applies. The rename does not count toward the 30-minute interval.
+
+Use the conversation key for an OpenCode Agent Plus conversation. Follow the same steps for renames and title
+suggestions. The rename goes through Agent Plus.
 
 ## Archiving conversations
 
@@ -538,8 +591,9 @@ listed. It is case sensitive.
 
 A plain message sent with `steward-relay.py` goes through Agent Plus and reaches the conversation as the user's own
 message in the VS Code window where it is open. The script waits up to 55 seconds, about the longest a delivery takes,
-for Agent Plus to report whether it was delivered. It refuses `--rename`, `--close` and `--resume` without sending
-anything; those changes are for the user to make in OpenCode Agent Plus.
+for Agent Plus to report whether it was delivered. `--rename` and `--suggest-title` work as for a Claude Code
+conversation. The script refuses `--close` and `--resume` without sending anything; those are for the user to do in
+OpenCode Agent Plus.
 
 While the conversation waits for the user to approve a tool or answer a question, it does not accept your message.
 `steward-relay.py` prints the reason. Tell the user the prompt is waiting in that window and only they can answer it
