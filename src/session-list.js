@@ -812,13 +812,28 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (!r || !e || !clean || clean === r.title) return 'nothing';
     const out = r.elsewhere.find((x) => x.running || x.kind !== 'vscode');
     if (out && rules.busy(r)) { tell(`"${r.title}" runs in ${out.label}, which would write its old title back. Rename it there.`); return 'refused'; }
-    const [res] = await runAction(e, 'rename', [r.sessionId], { title: clean });
+    const [res] = await runAction(e, 'rename', [r.sessionId], { title: clean, by: 'user' });
     /* The new title stands until the next listing, so that a rename right after it, even back to the old title, is
        compared with the new one. */
     if (res.outcome === 'done' && !Object.isFrozen(r)) r.title = clean;
     else if (res.outcome !== 'done') warn(`"${r.title}" was not renamed: ${res.reason || res.outcome}`);
     schedule();
     return res.outcome;
+  }
+
+  /* rename() of the core's interface: the same action as Rename on a row, for a conversation of `sourceId` whether or
+     not this list shows it, with who asked for the title. Tells the user nothing. */
+  async function renameFor(sourceId, sessionId, title, { by = 'user', steward = '' } = {}) {
+    const e = entryOf(sourceId);
+    if (!e) return { outcome: 'refused', reason: 'its agent is not registered in this window' };
+    if (!capsOf(e.source).rename) return { outcome: 'refused', reason: `${sources.labelOf(e.source)} cannot rename conversations from here` };
+    const r = rows.get(keyOf(sourceId, sessionId));
+    const out = r && r.elsewhere.find((x) => x.running || x.kind !== 'vscode');
+    if (out && rules.busy(r)) return { outcome: 'refused', reason: `it runs in ${out.label}, which would write its old title back` };
+    const [res] = await runAction(e, 'rename', [sessionId], { title, by, steward });
+    if (res.outcome === 'done' && r && !Object.isFrozen(r)) r.title = title;
+    schedule();
+    return { outcome: res.outcome, reason: res.outcome === 'done' ? '' : String(res.reason || res.outcome) };
   }
 
   async function remove(keys) {
@@ -1244,6 +1259,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     store: () => store,
     project: () => project,
     archiveFor,
+    renameFor,
     dispose() {
       closed = true;
       if (timer) clearTimeout(timer);

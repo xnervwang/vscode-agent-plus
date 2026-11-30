@@ -434,7 +434,7 @@ function start(context, log, opts = {}) {
     version: core.version,
     protocol: core.protocol,
     accepts: core.accepts.slice(),
-    features: sources.FEATURES.concat('sessionList', 'archive', 'temporary', 'answerDraft'),
+    features: sources.FEATURES.concat('sessionList', 'archive', 'rename', 'temporary', 'answerDraft'),
     registerSource(source) {
       let r;
       try { r = register(source); } catch (e) { r = { accepted: false, code: sources.REFUSED.failed, reason: String((e && e.message) || e), registration: null }; }
@@ -504,6 +504,24 @@ function start(context, log, opts = {}) {
       try {
         return Object.freeze((await views.sessionList.archiveFor(sourceId, ids)).map((r) => Object.freeze({ sessionId: r.sessionId, outcome: r.outcome, reason: r.reason })));
       } catch (e) { return all('refused', String((e && e.message) || e)); }
+    },
+    /* With 'rename' (docs/protocol.md): runSessionAction('rename', [sessionId], { title, by, steward }) of that source.
+       `by` is 'user' when left out; any other value than 'user' or 'supervisor' is refused. Never rejects. */
+    async rename(arg) {
+      const text = (k) => (arg && typeof arg[k] === 'string' ? arg[k].trim() : '');
+      const sourceId = text('sourceId'), sessionId = text('sessionId');
+      const title = text('title').replace(/\s+/g, ' ');
+      const given = arg ? arg.by : undefined;
+      const answer = (outcome, reason) => Object.freeze({ sessionId, outcome, reason });
+      if (!sourceId) return answer('refused', 'no source was named');
+      if (!sessionId) return answer('refused', 'no conversation was named');
+      if (!title) return answer('refused', 'the title is empty');
+      if (given !== undefined && given !== null && given !== '' && given !== 'user' && given !== 'supervisor') return answer('refused', 'by is "user" or "supervisor"');
+      if (closing || !views || !views.sessionList || typeof views.sessionList.renameFor !== 'function') return answer('refused', 'this window has no session list');
+      try {
+        const r = await views.sessionList.renameFor(sourceId, sessionId, title, { by: given === 'supervisor' ? 'supervisor' : 'user', steward: text('steward') });
+        return answer(r.outcome, r.reason);
+      } catch (e) { return answer('failed', String((e && e.message) || e)); }
     },
   });
 

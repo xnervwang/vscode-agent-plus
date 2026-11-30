@@ -402,15 +402,27 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.act('archive', [k('a')]);
     eq([rec('a').archived, rec('a').pinned, rec('a').group], [true, false, null], 'archiving by hand unpins and takes it out of its group');
     await list.rename(k('a'), 'Renamed while archived');
-    eq([codex.calls.pop(), rec('a').archived, (list.model().menu.find((x) => x.name === 'rename') || {}).when], [['rename', ['a'], { title: 'Renamed while archived' }], true, 'row && renamable'],
+    eq([codex.calls.pop(), rec('a').archived, (list.model().menu.find((x) => x.name === 'rename') || {}).when], [['rename', ['a'], { title: 'Renamed while archived', by: 'user' }], true, 'row && renamable'],
       'renaming an archived conversation keeps it archived, and the menu offers Rename on archived rows too');
     await list.rename(k('a'), 'A');
-    eq(codex.calls.pop(), ['rename', ['a'], { title: 'A' }], 'a rename back to the old title before the next listing still goes to the source');
+    eq(codex.calls.pop(), ['rename', ['a'], { title: 'A', by: 'user' }], 'a rename back to the old title before the next listing still goes to the source');
     await list.act('unarchive', [k('a')]);
     await list.rename(k('b'), '  New   name ');
-    eq(codex.calls.pop(), ['rename', ['b'], { title: 'New name' }], 'a rename goes to the source, tidied');
+    eq(codex.calls.pop(), ['rename', ['b'], { title: 'New name', by: 'user' }], 'a rename goes to the source, tidied, as the user\'s');
     eq([await list.rename(k('c'), 'X'), t.control.state.said.some((s) => /would write its old title back/.test(s.message))], ['refused', true],
       'one running in another program is not renamed, and the user is told why');
+    const told = t.control.state.said.length;
+    const sup = await list.renameFor('codex', 'b', 'Port the parser', { by: 'supervisor', steward: 'st-1' });
+    const asked = codex.calls.pop();
+    const unlisted = await list.renameFor('codex', 'zz', 'Not in this list');
+    eq([sup, asked, (list.rows().find((r) => r.sessionId === 'b') || {}).title, unlisted, codex.calls.pop()],
+      [{ outcome: 'done', reason: '' }, ['rename', ['b'], { title: 'Port the parser', by: 'supervisor', steward: 'st-1' }], 'Port the parser',
+        { outcome: 'done', reason: '' }, ['rename', ['zz'], { title: 'Not in this list', by: 'user', steward: '' }]],
+    'renameFor sends the source the title with who asked for it, by default the user, also for a conversation this list does not show');
+    eq([await list.renameFor('codex', 'c', 'X'), await list.renameFor('nobody', 'a', 'X'), t.control.state.said.length === told],
+      [{ outcome: 'refused', reason: 'it runs in terminal pts/1, which would write its old title back' },
+        { outcome: 'refused', reason: 'its agent is not registered in this window' }, true],
+      'renameFor refuses one running in another program and one of a source not registered here, and tells the user nothing');
     await list.refresh();
     const own = list.model().sections.flatMap((s) => s.rows).find((r) => r.title === 'A');
     eq([own.ctx['own_goal.pause'], list.model().menu.some((x) => x.name === 'own:goal.pause' && x.title === 'Pause Goal')], [true, true], 'a source\'s own action is in the menu, for the rows it names');
