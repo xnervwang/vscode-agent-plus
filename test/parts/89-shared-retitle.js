@@ -68,14 +68,16 @@ def ask(answer, title, **kw):
 out = {}
 got, seen, left = ask({'outcome': 'done', 'reason': '', 'title': 'Parser rewrite'}, '  Parser   rewrite 📩 ')
 out['done'] = [got, seen[0]['format'], bool(C.RETITLE_KEY.match(seen[0]['key'])), seen[0]['agent'], seen[0]['sessionId'],
-               seen[0]['title'], seen[0]['via'], left]
+               seen[0]['title'], seen[0]['via'], left, 'asked' in seen[0]]
+got, seen, left = ask({'outcome': 'done', 'reason': '', 'title': 'Asked for'}, 'Asked for', asked=True)
+out['asked'] = [got['outcome'], seen[0].get('asked')]
 got, seen, left = ask(False, 'Nobody takes this', wait=0.4)
 out['untaken'] = [got['outcome'], left]
 got, seen, left = ask(None, 'Taken, never answered', wait=0.4, claimed_wait=0.4)
 out['unclear'] = [got['outcome'], [n.endswith('.claimed') for n in left]]
 out['refused'] = [C.request_retitle('not an id', 'x', directory=base)['outcome'],
                   C.request_retitle(${JSON.stringify(SID)}, '   ', directory=base)['outcome'],
-                  C.request_retitle(${JSON.stringify(SID)}, 'x' * (C.RETITLE_MAX_CHARS + 1), directory=base)['outcome'],
+                  C.request_retitle(${JSON.stringify(SID)}, 'x' * (C.TITLE_WIDTH + 1), directory=base),
                   os.path.isdir(folder) and os.listdir(folder)]
 
 def command(agent, env, title, answer):
@@ -105,11 +107,14 @@ print(json.dumps(out, ensure_ascii=False))
   const r = cp.spawnSync(python, ['-B', '-c', script, JSON.stringify(hooksOf)], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   let got = null;
   try { got = JSON.parse(r.stdout); } catch (_) { got = { status: r.status, err: (r.stderr || '').slice(-600) }; }
-  eq(got.done, [{ outcome: 'done', reason: '', title: 'Parser rewrite' }, 1, true, 'Claude Code', SID, '  Parser   rewrite 📩 ', 'command', []],
+  eq(got.done, [{ outcome: 'done', reason: '', title: 'Parser rewrite' }, 1, true, 'Claude Code', SID, '  Parser   rewrite 📩 ', 'command', [], false],
     'request_retitle writes the agent, the conversation and the untouched title, returns the window\'s answer and leaves no file');
+  eq(got.asked, ['done', true], 'a rename the user asked for carries "asked": true in the request');
   eq(got.untaken, ['untaken', []], 'a request no window takes is withdrawn when the wait ends');
   eq(got.unclear, ['unclear', [true]], 'a request that a window took and never answered comes back as unclear');
-  eq(got.refused, ['refused', 'refused', 'refused', []], 'an id of the wrong shape, an empty title and an overlong one are refused without writing anything');
+  eq(got.refused, ['refused', 'refused', { outcome: 'refused',
+    reason: 'the title is 33 wide, where a CJK character counts 2 and any other character 1, and the limit is 32: shorten it by at least 1', title: '' }, []],
+  'an id of the wrong shape, an empty title and one wider than 32 are refused without writing anything, the last with how much to cut');
   eq(got.command, [0, "Renamed: the conversation is now titled 'Release notes'.", 'Release notes', 'command'],
     'retitle.py reads the title from standard input and the conversation from the agent\'s variable, and says what came of it');
   eq(got.refusedBack && got.refusedBack.slice(0, 2), [1, 'Not renamed: this conversation did not run that command.'], 'a refusal is printed with its reason');

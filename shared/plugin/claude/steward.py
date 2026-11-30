@@ -69,7 +69,7 @@ SKILLS = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SKILL_CHANGED = ("The supervisor skill has changed since your previous turn (it is now version %s): load it again with the "
                  "Skill tool before you act, and follow the new one where the two differ.")
 WORKING_FILE = "working.json"
-OTHERS_HINT = ("The conversations of other agents above take only plain messages: no `--rename`, `--close` or `--resume`. "
+OTHERS_HINT = ("The conversations of other agents above take only plain messages and `--rename`: no `--close` or `--resume`. "
                "While one waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the "
                "user to answer that prompt in that window; nobody else can.")
 RELAYED = ("A message you pass on with steward-relay.py to a conversation you lead is the user's own message there, "

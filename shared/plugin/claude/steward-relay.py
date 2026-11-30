@@ -9,8 +9,12 @@
     python3 steward-relay.py <session id> [<plugin data directory>] <<'EOF'
     <the message, worded for that conversation>
     EOF
-    python3 steward-relay.py --rename <session id> [<plugin data directory>] <<'EOF'
+    python3 steward-relay.py --rename <session id or key> [--said-at <time>] [<plugin data directory>] <<'EOF'
     <the new title>
+    EOF
+    python3 steward-relay.py --suggest-title <session id or key> [<plugin data directory>] <<'EOF'
+    <the title to suggest>
+    <why, on one or more lines>
     EOF
     python3 steward-relay.py --close [--confirmed] <session id> [<plugin data directory>]
     python3 steward-relay.py --open <folder> [--temp] [<plugin data directory>] <<'EOF'
@@ -58,7 +62,20 @@ to hand the conversation over; otherwise this steward leads it at once. --hand-o
 agreed to replace, with a short note on standard input: the window sends it to the conversation after a first line of
 its own, and the other steward leads the conversation from then on.
 
---rename gives the conversation a new title. --close closes its editor tab; the conversation is not deleted and can be
+--rename gives the conversation a new title, once plan_common.check_title passes it: a rename is refused while the user's
+title stands, within a day of the last rename by the conversation or a supervisor, for a title wider than
+plan_common.TITLE_WIDTH, and for a date, a percentage or a word about progress in it. A rename the user asked for takes
+--said-at with the time steward-peek.py --said <this steward's session id> prints for the user's message; it is held
+only to the width, and the request carries "asked" and "saidAt" for the window to check that message as it does for
+--transfer. When this steward renamed or suggested a title less than 30 minutes before, the script says so and to ask
+the user first, and still renames. A rename the user did not ask for is recorded as this steward's latest in its
+titling record (plan_common.note_renamed).
+
+--suggest-title renames nothing: it checks the title, the first line of standard input, by its words alone, and records
+it with the reason, the lines after it, in this steward's titling record (plan_common.note_suggestion), with the same
+30-minute note. The same title for the same conversation is recorded once. It exits 0 when it was recorded.
+
+--close closes its editor tab; the conversation is not deleted and can be
 opened again from the session list. A conversation that is working, waiting for an answer or running background work is
 closed only with --confirmed. --open starts a new conversation in the VS Code window whose first folder is <folder>,
 sends it the message and prints its session id, or says that no window has the folder open. This steward leads the
@@ -120,9 +137,10 @@ given by its number in the conversation's work plan, such as 3 or 2.1. It prints
 the window drafted the answer. If no window showing this steward takes the request, the script prints that none did.
 
 A key "<source id>:<session id>" (steward_table.py) names another agent's conversation, which takes only a plain
-message from its lead, and --take-lead and --hand-over. The request goes to Agent Plus through the window that shows
-the steward, and Agent Plus sends the message as the user's in the window where the conversation is open. Agent Plus
-refuses it while the conversation waits for the user to approve a tool or answer a question.
+message and --rename from its lead, and --take-lead, --hand-over and --suggest-title. The request goes to Agent Plus
+through the window that shows the steward, and Agent Plus sends the message as the user's in the window where the
+conversation is open. Agent Plus refuses it while the conversation waits for the user to approve a tool or answer a
+question. A rename request carries "source", the key's source id, and the window passes it to Agent Plus's rename().
 
 Prints what happened and exits 0 when it was done, 1 otherwise.
 """
@@ -138,7 +156,8 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import SESSION_NAME, listed, write_atomic  # noqa: E402
-from plan_common import epoch, open_tail  # noqa: E402
+from plan_common import (check_title, epoch, note_renamed, note_suggestion, open_tail, read_title,  # noqa: E402
+                         recent_titling, title_fault, title_rule)
 import plan_agent as A  # noqa: E402
 import steward_table  # noqa: E402
 
@@ -164,13 +183,22 @@ SAID = {
 DROPPED = "Your earlier message to it, kept unsent until its panel answered, is dropped, since this one came after it: %s."
 SENT_OTHER = "Sent: it reached the conversation as the user's message."
 DRAFTED = "Not sent: the text was left in the conversation's message input as a draft."
-NO_ACTIONS = ("Not done: a supervisor can only send plain messages to %(label)s conversations; the user renames, closes "
-              "or reopens one in %(label)s.")
+NO_ACTIONS = ("Not done: a supervisor can only send plain messages to %(label)s conversations and rename them; the user "
+              "closes or reopens one in %(label)s.")
+# Printed before a rename or a title suggestion that comes less than 30 minutes after this steward's last one.
+SOON = ("Your last rename or title suggestion was %s ago. Within 30 minutes of one, ask the user in your reply before "
+        "you rename or suggest another, and do so only once they agree.")
+# Added to a refusal while the user's title stands.
+SUGGEST_FIRST = (" Record it first with steward-relay.py --suggest-title %s, the title on the first line and the reason "
+                 "after it. Once the user agrees, rename with --rename %s --said-at <the time of their message>.")
+SUGGESTED = ("Noted, nothing renamed. In your reply, suggest once to the user renaming %s to %s, and say why. Rename it "
+             "only if they agree, with --rename %s --said-at <the time steward-peek.py --said <your session id> gives "
+             "for their message>.")
 
 
 WINDOWS_DIR = steward_table.WINDOWS_DIR
 FLAGS = ("--rename", "--close", "--open", "--resume", "--handoff", "--take", "--drop", "--all", "--new", "--archive",
-         "--take-lead", "--hand-over", "--transfer", "--draft")
+         "--take-lead", "--hand-over", "--transfer", "--draft", "--suggest-title")
 ROW = re.compile(r"^[0-9]+(\.[0-9]+)*$")
 # Agent Plus archives at most this many in one call.
 ARCHIVE_MAX = 50
@@ -443,6 +471,8 @@ def read_input():
 
 USAGE = ("usage: steward-relay.py [--rename | --close [--confirmed] | --open [--temp] | --resume]"
          " <session id or folder> [<plugin data directory>] < text\n"
+         "       steward-relay.py --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n"
+         "       steward-relay.py --suggest-title <session id or key> [<plugin data directory>] < title and reason\n"
          "       steward-relay.py --handoff [<plugin data directory>] < text\n"
          "       steward-relay.py --take-lead <session id or key> [--ask] [<plugin data directory>]\n"
          "       steward-relay.py --hand-over <session id or key> [<plugin data directory>] < note\n"
@@ -696,6 +726,96 @@ def hand_over_said(r, table, key):
     return "Not done: %s" % end(r.get("reason") or outcome or "no answer"), False
 
 
+def plan_of(data, table, key):
+    """The plan file of conversation `key`, beside which its title records are kept: in `data` for a Claude Code
+    conversation, where the table recorded it for another agent's, or "" when it recorded none."""
+    if steward_table.is_other(key):
+        return next((t["paths"][key] for t in table.values() if t["paths"].get(key)), "")
+    return os.path.join(data, key + ".json")
+
+
+def title_refusal(plan, key, text, asked):
+    """The line that refuses `text` as the new title of `key`, or "" when check_title passes it."""
+    if plan:
+        fault = check_title(os.path.basename(plan)[:-len(".json")], text, os.path.dirname(plan), asked)
+    else:
+        fault = title_fault(text, asked)
+    if not fault:
+        return ""
+    rule = title_rule(read_title(plan)) if plan and not asked else None
+    return "Not done: %s.%s" % (fault, SUGGEST_FIRST % (key, key) if rule and rule[0] == "user" else "")
+
+
+def minutes(n):
+    return "under a minute" if n < 1 else "1 minute" if n == 1 else "%d minutes" % n
+
+
+def soon_note(mine):
+    """SOON for this steward's titling record `mine`, or "" when its last rename or suggestion is 30 minutes old or more."""
+    n = recent_titling(mine)
+    return SOON % minutes(n) if n is not None else ""
+
+
+def suggest_title(args):
+    """--suggest-title, as the paragraph about it at the top of this file says."""
+    rest = [a for a in args if a != "--suggest-title"]
+    if any(a in FLAGS + MODIFIERS + VALUED or a == "--said-at" for a in rest) or not 1 <= len(rest) <= 2 \
+            or (len(rest) == 2 and not os.path.isabs(rest[1])):
+        print(USAGE)
+        return 2
+    key = steward_table.managed_id(rest[0])
+    data = rest[1] if len(rest) == 2 else A.FALLBACK
+    if not key:
+        print("Not done: %s is neither a Claude Code session id nor a key." % rest[0])
+        return 1
+    if steward_table.is_other(key) and not steward_table.allowed(key):
+        print("Not done: a supervisor cannot act on conversations of %s." % steward_table.label_of(key))
+        return 1
+    steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if not SESSION_NAME.match(steward):
+        print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation.")
+        return 1
+    me = steward.lower()
+    table = stewards_table(data)
+    if not steward_table.manages(table, me, key):
+        print('Not done: %s is not on your list.' % ('"%s" (%s)' % (title(table, key), key) if title(table, key) != key else key))
+        return 1
+    refused = not_lead(table, me, key)
+    if refused:
+        print("Not done: " + refused)
+        return 1
+    lines = read_input().splitlines() if not sys.stdin.isatty() else []
+    new = lines[0].strip() if lines else ""
+    why = "\n".join(lines[1:]).strip()
+    if not new:
+        print("Not done: nothing on standard input.")
+        return 1
+    if not why:
+        print("Not done: give the reason on the lines after the title.")
+        return 1
+    fault = title_fault(new)
+    if fault:
+        print("Not done: %s." % fault)
+        return 1
+    plan = plan_of(data, table, key)
+    was = ((read_title(plan) or {}).get("title") if plan else "") or steward_table.title_of(table, key)
+    mine = os.path.join(data, me + ".json")
+    soon = soon_note(mine)
+    new = " ".join(new.split())
+    try:
+        noted = note_suggestion(mine, key, was, new, why)
+    except OSError as e:
+        print("Not done: your titling record could not be written (%s)." % e)
+        return 1
+    if not noted:
+        print('Not noted: you already suggested "%s" for %s; do not suggest it again.' % (new, '"%s"' % was if was else key))
+        return 1
+    if soon:
+        print(soon)
+    print(SUGGESTED % ('"%s"' % was if was else key, '"%s"' % new, key))
+    return 0
+
+
 def main(argv):
     args = argv[1:]
     said = gone(args)
@@ -706,6 +826,20 @@ def main(argv):
         return archive(args)
     if "--transfer" in args:
         return transfer(args)
+    if "--suggest-title" in args:
+        return suggest_title(args)
+    said_at_ms = 0
+    if "--said-at" in args:
+        i = args.index("--said-at")
+        if "--rename" not in args or i + 1 >= len(args) or args.count("--said-at") > 1:
+            print(USAGE)
+            return 2
+        said_at_ms = said_at(args[i + 1])
+        if said_at_ms is None:
+            print('Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-01-15 09:30:00 UTC".')
+            return 2
+        args = args[:i] + args[i + 2:]
+    asked = bool(said_at_ms)
     action = next((a for a in args if a in FLAGS), "")
     confirmed = "--confirmed" in args
     listing = "--windows" in args
@@ -753,7 +887,8 @@ def main(argv):
     if other and not steward_table.allowed(target):
         print("Not done: a supervisor cannot send to conversations of %s." % steward_table.label_of(target))
         return 1
-    if other and action and not taking and not giving and not drafting:
+    renaming = action == "--rename"
+    if other and action and not taking and not giving and not drafting and not renaming:
         print(NO_ACTIONS % {"label": steward_table.label_of(target)})
         return 1
     steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
@@ -786,6 +921,15 @@ def main(argv):
         if refused:
             print("%s: %s" % ("Not sent" if not action else "Not done", refused))
             return 1
+    mine = os.path.join(data, me + ".json")
+    if renaming:
+        refused = title_refusal(plan_of(data, table, target), target, text, asked)
+        if refused:
+            print(refused)
+            return 1
+        soon = "" if asked else soon_note(mine)
+        if soon:
+            print(soon)
     if taking:
         said = take_lead_check(table, me, target, asking)
         if said:
@@ -814,6 +958,11 @@ def main(argv):
         request["term"] = steward_table.term_of(table, me if handing else target)
     if taking:
         request["ask"] = asking
+    if renaming and asked:
+        request["asked"] = True
+        request["saidAt"] = said_at_ms
+    if renaming and other:
+        request["source"] = steward_table.parse(target)[0]
     if drafting:
         request["row"] = row
     if confirmed:
@@ -865,6 +1014,16 @@ def main(argv):
             if action in LIST:
                 print("%s: %s" % ("Done" if outcome == "submitted" else "Not done", end(reason or outcome)))
                 return 0 if outcome == "submitted" else 1
+            if renaming:
+                said = r.get("said") if isinstance(r.get("said"), dict) else {}
+                if said.get("text"):
+                    print('The user\'s message that asked for it: %s UTC, "%s"' % (
+                        time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime((said.get("at") or 0) / 1000)), said["text"]))
+                if outcome == "submitted" and not asked:
+                    try:
+                        note_renamed(mine, target)
+                    except OSError as e:
+                        print("Your titling record could not be written (%s)." % e)
             if outcome == "submitted":
                 made = "" if not temporary else TEMPORARY if r.get("temporary") is True \
                     else NOT_TEMPORARY % (r.get("temporaryReason") or "the window did not say why")
