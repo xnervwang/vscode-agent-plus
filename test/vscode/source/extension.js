@@ -151,7 +151,7 @@ function activate(context) {
         const c = list.get(id);
         if (!c) return { sessionId: id, outcome: 'failed', reason: 'no such conversation' };
         if (action === 'open') openTab(id);
-        else if (action === 'rename') { c.title = String(args.title); const p = panels.get(id); if (p) p.title = c.title; }
+        else if (action === 'rename') { c.title = String(args.title); c.renamedBy = args.by; const p = panels.get(id); if (p) p.title = c.title; }
         else if (action === 'delete' && args && args.temporary === true) {
           if (!core.isTemporary('codex', id)) return { sessionId: id, outcome: 'refused', reason: 'it is not temporary' };
           if (panels.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in a tab' };

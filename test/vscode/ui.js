@@ -2368,8 +2368,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('Review the archive sweep');
     await page.keyboard.press('Enter');
-    const renamed = await until(async () => (await src('return src.conversations();')).some((c) => c.sessionId === 'sl-unread' && c.title === 'Review the archive sweep'), 10000, 300);
-    check(!!renamed && !!await slWait((r) => slFind(r, 'Review the archive sweep')), 'Rename edits the title in place, and the agent is asked to rename it');
+    const renamed = await until(async () => (await src('return src.conversations();')).some((c) => c.sessionId === 'sl-unread' && c.title === 'Review the archive sweep' && c.renamedBy === 'user'), 10000, 300);
+    check(!!renamed && !!await slWait((r) => slFind(r, 'Review the archive sweep')), 'Rename edits the title in place, and the agent is asked to rename it as the user\'s');
     await slRowLoc(SLT.quiet).click({ button: 'right' });
     const menu = await slMenu();
     check(!!menu && ['Open in Tab', 'Rename', 'Text Color', 'Unpin', 'New Group from Conversation', 'Mark as Unread', 'Archive'].every((x) => menu.includes(x))
