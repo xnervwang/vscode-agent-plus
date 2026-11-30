@@ -85,12 +85,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     record(mPlan, 'user', Date.now() - 5 * DAY);
     const user = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
-    eq([user.code, user.asked.length, /^Not done: the user chose the current title "Fix the build"/.test(user.out),
+    eq([user.code, user.asked.length, /^Not done: the user named this conversation, so it is renamed only when the user asks for it/.test(user.out),
       user.out.includes(`steward-relay.py --suggest-title ${M}`), user.out.includes(`--rename ${M} --said-at`)], [1, 0, true, true, true],
     '--rename refuses while the user\'s title stands, writing no request, and says to record a suggestion and rename with --said-at once the user agrees');
     record(mPlan, 'supervisor', Date.now() - 3600 * 1000, { steward: LEAD });
     const daily = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
-    eq([daily.code, daily.asked.length, /renamed by its supervisor at .*, and the next rename can come no sooner than \d{4}-\d\d-\d\d \d\d:\d\d UTC\.$/.test(daily.out)], [1, 0, true],
+    eq([daily.code, daily.asked.length, /renamed by a supervisor at .* UTC, and is renamed at most once a day; the next rename can come after \d{4}-\d\d-\d\d \d\d:\d\d UTC\.$/.test(daily.out)], [1, 0, true],
       '--rename refuses within a day of the last rename by a supervisor or the conversation, with the earliest next time');
     record(mPlan, 'extension', Date.now() - 60000);
     const wide = await relay(LEAD, ['--rename', M], { input: '修复构建流程里所有平台上的打包问题' });
@@ -137,7 +137,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     record(oplan, 'user', oAt);
     const refused = await relay(LEAD, ['--rename', O], { input: 'Docs pass, part three' });
     const close = await relay(LEAD, ['--close', O]);
-    eq([renamed.code, /Renamed\./.test(renamed.out), req.action, req.to, req.source, refused.code, refused.asked.length, /the user chose the current title/.test(refused.out),
+    eq([renamed.code, /Renamed\./.test(renamed.out), req.action, req.to, req.source, refused.code, refused.asked.length, /the user named this conversation/.test(refused.out),
       close.code, /can only send plain messages to OpenCode Agent Plus conversations and rename them/.test(close.out)],
     [0, true, 'rename', O, 'opencode-plus', 1, 0, true, 1, true],
     'an OpenCode conversation is renamed through the window with its source, by the same rules; it still cannot be closed from here');
