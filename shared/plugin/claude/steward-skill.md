@@ -651,18 +651,29 @@ title.
 ## Alarms
 
 Notices normally wake you. Claude Code Plus sends one when a conversation you lead starts waiting for the user, has a
-new question for the user, or finishes a turn you started (see Notices). Keep an alarm only when you need one for the
-checks below.
+new question for the user, or finishes a turn you started (see Notices).
 
 A plan row waiting on `build` or `other` waits for something that sends no notice: a test or release workflow on GitHub,
-a point in time, or a long task elsewhere. While any such row is open, keep a recurring alarm that wakes you every 15 to
-30 minutes. When it fires, check each of those rows and move it forward if you can. When the last one closes, delete the
-15-to-30-minute alarm with `CronDelete`.
+a point in time, or a long task elsewhere. If the row waits on one definite result that a command can check, such as a
+single GitHub test run or release workflow finishing, do not use an alarm. Start one command with `run_in_background`
+that checks in a loop and exits as soon as the result is in. While it waits, no model runs and you take no turns. When
+the command exits, Claude Code wakes you. Give the loop a time limit, such as 30 minutes, and start it again if it ends
+before the result is in.
+
+Use a recurring alarm only when you cannot write a command to check a row or when the user is away for a long time and
+you need to check the conversations you lead at regular intervals. Each time the alarm fires, it wakes you for a whole
+turn. If you have nothing to do, you reply only "-", and the panel keeps a row of empty tool calls for that turn. Delete
+the alarm as soon as you no longer need it.
+
+While any row waiting on `build` or `other` is open and you cannot check it with a command, keep a recurring alarm that
+wakes you every 15 to 30 minutes. When it fires, check each of those rows and move it forward if you can. When the last
+one closes, delete the 15-to-30-minute alarm with `CronDelete`.
 
 When the user says they are leaving or going to sleep, set a recurring alarm for every 5 minutes. Set `durable` to
 `true` so the alarm survives a window restart. Each time it fires, check the conversations you lead and any rows waiting
-on `build` or `other`. Keep this alarm until the user tells you to stop, then delete it with `CronDelete`. If rows
-waiting on `build` or `other` are still open then, create the 15-to-30-minute alarm again.
+on `build` or `other`. Keep this alarm until the user tells you to stop, then delete it with `CronDelete`. If any rows
+waiting on `build` or `other` are still open then and you cannot check them with a command, create the 15-to-30-minute
+alarm again.
 
 Keep one alarm at a time. Before you create one with `CronCreate`, check `CronList`. If the 15-to-30-minute alarm is
 running when the user leaves, delete it with `CronDelete` before you create the 5-minute alarm. In the prompt, say that
