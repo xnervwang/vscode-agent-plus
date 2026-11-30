@@ -113,7 +113,7 @@ print(json.dumps(out, ensure_ascii=False))
   eq(got.untaken, ['untaken', []], 'a request no window takes is withdrawn when the wait ends');
   eq(got.unclear, ['unclear', [true]], 'a request that a window took and never answered comes back as unclear');
   eq(got.refused, ['refused', 'refused', { outcome: 'refused',
-    reason: 'the title is 33 wide, where a CJK character counts 2 and any other character 1, and the limit is 32: shorten it by at least 1', title: '' }, []],
+    reason: 'the title is 33 wide and the limit is 32, a CJK character counting 2 and any other 1; shorten it to 32 or less', title: '' }, []],
   'an id of the wrong shape, an empty title and one wider than 32 are refused without writing anything, the last with how much to cut');
   eq(got.command, [0, "Renamed: the conversation is now titled 'Release notes'.", 'Release notes', 'command'],
     'retitle.py reads the title from standard input and the conversation from the agent\'s variable, and says what came of it');

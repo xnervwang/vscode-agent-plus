@@ -85,17 +85,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     record(mPlan, 'user', Date.now() - 5 * DAY);
     const user = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
-    eq([user.code, user.asked.length, /^Not done: the user set the current title/.test(user.out),
+    eq([user.code, user.asked.length, /^Not done: the user chose the current title "Fix the build"/.test(user.out),
       user.out.includes(`steward-relay.py --suggest-title ${M}`), user.out.includes(`--rename ${M} --said-at`)], [1, 0, true, true, true],
     '--rename refuses while the user\'s title stands, writing no request, and says to record a suggestion and rename with --said-at once the user agrees');
     record(mPlan, 'supervisor', Date.now() - 3600 * 1000, { steward: LEAD });
     const daily = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
-    eq([daily.code, daily.asked.length, /set by a supervisor at .* the earliest next rename is \d{4}-\d\d-\d\d \d\d:\d\d UTC\.$/.test(daily.out)], [1, 0, true],
+    eq([daily.code, daily.asked.length, /renamed by its supervisor at .*, and the next rename can come no sooner than \d{4}-\d\d-\d\d \d\d:\d\d UTC\.$/.test(daily.out)], [1, 0, true],
       '--rename refuses within a day of the last rename by a supervisor or the conversation, with the earliest next time');
     record(mPlan, 'extension', Date.now() - 60000);
     const wide = await relay(LEAD, ['--rename', M], { input: '修复构建流程里所有平台上的打包问题' });
     const dated = await relay(LEAD, ['--rename', M], { input: 'Release 2026-11-30' });
-    eq([wide.code, wide.asked.length, /is 34 wide.*shorten it by at least 2\.$/.test(wide.out), dated.code, /has a date in it/.test(dated.out)],
+    eq([wide.code, wide.asked.length, /is 34 wide and the limit is 32.*shorten it to 32 or less\.$/.test(wide.out), dated.code, /has "2026-11-30", a date/.test(dated.out)],
       [1, 0, true, 1, true], '--rename refuses a title wider than 32, saying how much to cut, and one with a date in it');
   }
 
@@ -137,7 +137,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     record(oplan, 'user', oAt);
     const refused = await relay(LEAD, ['--rename', O], { input: 'Docs pass, part three' });
     const close = await relay(LEAD, ['--close', O]);
-    eq([renamed.code, /Renamed\./.test(renamed.out), req.action, req.to, req.source, refused.code, refused.asked.length, /the user set the current title/.test(refused.out),
+    eq([renamed.code, /Renamed\./.test(renamed.out), req.action, req.to, req.source, refused.code, refused.asked.length, /the user chose the current title/.test(refused.out),
       close.code, /can only send plain messages to OpenCode Agent Plus conversations and rename them/.test(close.out)],
     [0, true, 'rename', O, 'opencode-plus', 1, 0, true, 1, true],
     'an OpenCode conversation is renamed through the window with its source, by the same rules; it still cannot be closed from here');
@@ -151,7 +151,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const mine = titling(LEAD);
     const s = (mine && mine.suggested) || [];
     eq([first.code, first.asked.length, /^Your last rename or title suggestion was 10 minutes ago/.test(first.out),
-      first.out.includes('suggest once to the user renaming "Fix the build" to "Port the parser"'), first.out.includes(`--rename ${M} --said-at`)],
+      first.out.includes('Not renamed: "Port the parser" is recorded as a suggestion for "Fix the build"'), first.out.includes(`--rename ${M} --said-at`)],
     [0, 0, true, true, true], '--suggest-title renames nothing, notes the last one 10 minutes before, and says to suggest it once and how to rename on a yes');
     eq([s.length, s[0] && [s[0].key, s[0].from, s[0].to, s[0].why], mine && mine.last && [mine.last.kind, mine.last.key]],
       [1, [M, 'Fix the build', 'Port the parser', 'The build is fixed and the work moved to the parser.'], ['suggest', M]],
@@ -161,9 +161,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const stale = await relay(LEAD, ['--suggest-title', M], { input: 'Parser (WIP)\nHalf way.' });
     const observer = await relay(OBS, ['--suggest-title', M], { input: 'Parser work\nThe work moved.' });
     const other = await relay(LEAD, ['--suggest-title', O], { input: 'Docs, second pass\nThe first pass is in.' });
-    eq([again.code, /already suggested "Port the parser"/.test(again.out), noWhy.code, /give the reason/.test(noWhy.out), stale.code,
-      /word about progress/.test(stale.out), observer.code, /is led by .*you observe it/.test(observer.out), other.code, titling(LEAD).suggested.length],
-    [1, true, 1, true, 1, true, 1, true, 0, 2],
+    const same = await relay(LEAD, ['--suggest-title', M], { input: 'Fix the build\nThe title says it.' });
+    eq([again.code, /"Port the parser" was suggested here already, at \d{4}-/.test(again.out), noWhy.code, /give the reason/.test(noWhy.out), stale.code,
+      /a progress word/.test(stale.out), observer.code, /is led by .*you observe it/.test(observer.out), other.code, titling(LEAD).suggested.length, same.out],
+    [1, true, 1, true, 1, true, 1, true, 0, 2, 'Not noted: "Fix the build" is the title already.'],
     'the same title is suggested once; a suggestion needs a reason and passes the word list; an observer suggests nothing; another agent\'s conversation takes one');
   }
 

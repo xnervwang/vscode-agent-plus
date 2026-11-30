@@ -157,7 +157,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import SESSION_NAME, listed, write_atomic  # noqa: E402
 from plan_common import (check_title, epoch, note_renamed, note_suggestion, open_tail, read_title,  # noqa: E402
-                         recent_titling, title_fault, title_rule)
+                         recent_titling, title_fault, title_rule, utc_minute)
 import plan_agent as A  # noqa: E402
 import steward_table  # noqa: E402
 
@@ -191,9 +191,9 @@ SOON = ("Your last rename or title suggestion was %s ago. Within 30 minutes of o
 # Added to a refusal while the user's title stands.
 SUGGEST_FIRST = (" Record it first with steward-relay.py --suggest-title %s, the title on the first line and the reason "
                  "after it. Once the user agrees, rename with --rename %s --said-at <the time of their message>.")
-SUGGESTED = ("Noted, nothing renamed. In your reply, suggest once to the user renaming %s to %s, and say why. Rename it "
-             "only if they agree, with --rename %s --said-at <the time steward-peek.py --said <your session id> gives "
-             "for their message>.")
+SUGGESTED = ('Not renamed: "%s" is recorded as a suggestion for %s. Suggest it to the user once in your reply, saying '
+             "why; if the user agrees, rename it with --rename %s --said-at <the time steward-peek.py --said <your session "
+             "id> gives for their message>.")
 
 
 WINDOWS_DIR = steward_table.WINDOWS_DIR
@@ -799,20 +799,24 @@ def suggest_title(args):
         return 1
     plan = plan_of(data, table, key)
     was = ((read_title(plan) or {}).get("title") if plan else "") or steward_table.title_of(table, key)
+    new = " ".join(new.split())
+    if " ".join(was.split()) == new:
+        print('Not noted: "%s" is the title already.' % new)
+        return 1
     mine = os.path.join(data, me + ".json")
     soon = soon_note(mine)
-    new = " ".join(new.split())
     try:
-        noted = note_suggestion(mine, key, was, new, why)
+        earlier = note_suggestion(mine, key, was, new, why)
     except OSError as e:
         print("Not done: your titling record could not be written (%s)." % e)
         return 1
-    if not noted:
-        print('Not noted: you already suggested "%s" for %s; do not suggest it again.' % (new, '"%s"' % was if was else key))
+    if earlier:
+        print('Not noted: "%s" was suggested here already, at %s; do not suggest it again.'
+              % (new, utc_minute(earlier["at"]) if earlier["at"] else "an unrecorded time"))
         return 1
     if soon:
         print(soon)
-    print(SUGGESTED % ('"%s"' % was if was else key, '"%s"' % new, key))
+    print(SUGGESTED % (new, '"%s"' % was if was else key, key))
     return 0
 
 
