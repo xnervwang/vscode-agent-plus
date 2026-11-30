@@ -2013,7 +2013,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     /* A title colour on a row open somewhere else stays, dimmed with the row. */
     await slRowLoc(SLT.ocTerm).click({ button: 'right' });
     await slMenu();
-    await slItem('Text Color').hover({ position: { x: 10, y: 8 } });
+    await slItem('Title Color').hover({ position: { x: 10, y: 8 } });
     await slItem('Purple', true).click();
     await slWait((r) => /charts-purple/.test((slFind(r, SLT.ocTerm) || {}).color || ''));
     let d = await drawn();
@@ -2048,7 +2048,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slTheme(THEMES.dark);
     await slRowLoc(SLT.ocTerm).click({ button: 'right' });
     await slMenu();
-    await slItem('Text Color').hover({ position: { x: 10, y: 8 } });
+    await slItem('Title Color').hover({ position: { x: 10, y: 8 } });
     await slItem('Default', true).click();
     await slWait((r) => !(slFind(r, SLT.ocTerm) || {}).color);
   });
@@ -2372,12 +2372,12 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!renamed && !!await slWait((r) => slFind(r, 'Review the archive sweep')), 'Rename edits the title in place, and the agent is asked to rename it');
     await slRowLoc(SLT.quiet).click({ button: 'right' });
     const menu = await slMenu();
-    check(!!menu && ['Open in Tab', 'Rename', 'Text Color', 'Unpin', 'New Group from Conversation', 'Mark as Unread', 'Archive'].every((x) => menu.includes(x))
+    check(!!menu && ['Open in Tab', 'Rename', 'Title Color', 'Unpin', 'New Group from Conversation', 'Mark as Unread', 'Archive'].every((x) => menu.includes(x))
       && !menu.includes('Add to Group') && !menu.includes('Delete...'),
-    'a row\'s menu offers to open, rename, set a text colour, unpin, make a new group, mark unread and archive; it has no Add to Group while there is no group, and no Delete outside Archived', menu);
-    await slItem('Text Color').click();
+    'a row\'s menu offers to open, rename, set a title colour, unpin, make a new group, mark unread and archive; it has no Add to Group while there is no group, and no Delete outside Archived', menu);
+    await slItem('Title Color').click();
     await slItem('Green', true).click();
-    check(!!await slWait((r) => /charts-green/.test((slFind(r, SLT.quiet) || {}).color || '')), 'Text Color colours the title');
+    check(!!await slWait((r) => /charts-green/.test((slFind(r, SLT.quiet) || {}).color || '')), 'Title Color colours the title');
     await slRowLoc(SLT.run).click({ button: 'right' });
     const own = await slMenu();
     check(!!own && own.includes('Pause Goal'), 'an agent\'s own action is in the menu of the rows it names', own);
@@ -2592,15 +2592,15 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await page.keyboard.type('Hover group');
     await page.keyboard.press('Enter');
     await until(() => sl.evaluate(() => [...document.querySelectorAll('.sl-section[data-kind="group"] .sl-head-label')].some((x) => x.textContent === 'Hover group')), 8000, 200);
-    for (const [label, want] of [['Text Color', 'Green'], ['Add to Group', 'Hover group']]) {
+    for (const [label, want] of [['Title Color', 'Green'], ['Add to Group', 'Hover group']]) {
       await menuOn(SLT.quiet);
       await slItem(label).hover(START);
       const items = await until(subItems, 3000, 100);
       check(!!items && items.some((x) => x.includes(want)), `resting the pointer on ${label} opens its submenu`, items);
       const where = await placed();
       check(!!where && !where.inPlace && (!where.covers || where.uncovered >= 40), `${label}'s submenu sits beside the menu, or over part of it with ${label} still showing at its left`, where);
-      if (label === 'Text Color') {
-        await look('sessions-submenu-dark', { pointer: true, expect: 'A row\'s right-click menu in a dark theme with the pointer resting on Text Color, which is highlighted, and its submenu open without a click: Default, then the colours Red, Blue, Green, Yellow, Purple, Orange, Pink and Cyan, each with a round swatch. The submenu sits beside the menu, or, in a side bar too narrow for that, covers the right part of the menu while the start of Text Color stays visible at its left.' },
+      if (label === 'Title Color') {
+        await look('sessions-submenu-dark', { pointer: true, expect: 'A row\'s right-click menu in a dark theme with the pointer resting on Title Color, which is highlighted, and its submenu open without a click: Default, then the colours Red, Blue, Green, Yellow, Purple, Orange, Pink and Cyan, each with a round swatch. The submenu sits beside the menu, or, in a side bar too narrow for that, covers the right part of the menu while the start of Title Color stays visible at its left.' },
           sidebarBox());
       }
       await offBoth();
@@ -2628,19 +2628,19 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       return false;
     };
     const subFocus = () => sl.evaluate(() => { const b = document.querySelector('.sl-ctx-sub'); return b && b.contains(document.activeElement) ? document.activeElement.textContent.trim() : ''; });
-    const onText = await focusOn('Text Color');
+    const onText = await focusOn('Title Color');
     await page.keyboard.press('ArrowRight');
     const byRight = await until(subFocus, 3000, 100);
-    check(onText && byRight === 'Default', 'the right arrow key on Text Color opens its submenu, on its first item', byRight);
+    check(onText && byRight === 'Default', 'the right arrow key on Title Color opens its submenu, on its first item', byRight);
     await page.keyboard.press('ArrowLeft');
     const back = await until(() => sl.evaluate(() => !document.querySelector('.sl-ctx-sub') && document.activeElement && document.activeElement.textContent.replace('›', '').trim()), 3000, 100);
-    check(back === 'Text Color', 'the left arrow key closes it again, back on Text Color', back);
+    check(back === 'Title Color', 'the left arrow key closes it again, back on Title Color', back);
     await page.keyboard.press('Enter');
     check(await until(subFocus, 3000, 100) === 'Default', 'and Enter opens it as well');
     await slClose();
     await sideBarWidth(230);
     await showSessions('agentPlus.sessions');
-    /* The menu can open with Text Color under the pointer that right-clicked it, and the pointer stays there. Text
+    /* The menu can open with Title Color under the pointer that right-clicked it, and the pointer stays there. Text
        Color gets the events a browser sends to an element that appears under a still pointer, from the right-click's
        own point, and its submenu has to stay closed. */
     await sl.evaluate(() => {
@@ -2650,7 +2650,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await menuOn(SLT.quiet);
     const resting = await sl.evaluate(async () => {
       const at = window.__ctxAt;
-      const b = [...document.querySelectorAll('.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item')].find((x) => x.textContent.includes('Text Color'));
+      const b = [...document.querySelectorAll('.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item')].find((x) => x.textContent.includes('Title Color'));
       if (!at || !b) return { ready: false, at: !!at, item: !!b };
       const o = { clientX: at.x, clientY: at.y };
       b.dispatchEvent(new MouseEvent('mouseover', Object.assign({ bubbles: true }, o)));
@@ -2659,12 +2659,12 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       await new Promise((r) => setTimeout(r, 700));
       return { ready: true, sub: !!document.querySelector('.sl-ctx-sub') };
     });
-    check(resting.ready && !resting.sub, 'in a narrow side bar, a right-click that leaves the pointer on Text Color opens no submenu', resting);
-    await slItem('Text Color').hover(START);
+    check(resting.ready && !resting.sub, 'in a narrow side bar, a right-click that leaves the pointer on Title Color opens no submenu', resting);
+    await slItem('Title Color').hover(START);
     const narrow = await until(async () => { const p = await placed(); return p && p; }, 3000, 100);
-    check(!!narrow && !narrow.inPlace && (!narrow.covers || narrow.uncovered >= 40), 'in a narrow side bar, resting the pointer on Text Color opens its submenu too, laid over the menu but clear of the start of Text Color', narrow);
+    check(!!narrow && !narrow.inPlace && (!narrow.covers || narrow.uncovered >= 40), 'in a narrow side bar, resting the pointer on Title Color opens its submenu too, laid over the menu but clear of the start of Title Color', narrow);
     check(!!narrow && (!narrow.covers || narrow.peek <= 0), 'and no edge of the menu shows past the right edge of the submenu laid over it', narrow);
-    await look('sessions-submenu-narrow', { pointer: true, expect: 'In a narrow side bar, a row\'s menu with the pointer on Text Color and its submenu of colours open over the right part of the menu: the first letters of Text Color, highlighted, show at the left of the submenu, as do those of the items under it.' },
+    await look('sessions-submenu-narrow', { pointer: true, expect: 'In a narrow side bar, a row\'s menu with the pointer on Title Color and its submenu of colours open over the right part of the menu: the first letters of Title Color, highlighted, show at the left of the submenu, as do those of the items under it.' },
       sidebarBox());
     await slItem('Pin').hover({ position: { x: 8, y: 6 } });
     check(!!await until(() => sl.evaluate(() => !document.querySelector('.sl-ctx-sub')), 3000, 100), 'and moving the pointer onto the part of another item still in view closes it');
