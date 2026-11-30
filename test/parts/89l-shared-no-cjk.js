@@ -28,5 +28,5 @@ module.exports = async ({ eq, root }) => {
     }
   };
   walk(base);
-  eq(hits.slice(0, 8), [], 'no file the extensions copy from shared/ carries a CJK character');
+  eq(hits.slice(0, 8), [], 'no file the extensions copy from shared/ has a CJK character in it');
 };

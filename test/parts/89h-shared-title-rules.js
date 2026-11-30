@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
-/* Each goes stale: a date, a percentage or a word about progress where it cannot be part of the work's name. */
+/* Each is refused: these go stale and cannot be part of the work's name. */
 const STALE = ['Release 2026-11-30', '修复构建 2026/1/5', '修复2026-11-30', '11月30日发布', '2026年11月计划', 'Notes for Nov 30', 'Plan 3rd March',
   'Parser rewrite 50%', 'Indexer ９０％', 'WIP parser', 'Parser (done)', '【进行中】修复构建', '修复构建（已完成）', 'Fix the build - done',
   'Done: fix build', 'Fix build — finished', '修复构建：已完成', 'Parser rewrite | in progress', '[completed] Parser', 'Parser (3/5)',
@@ -151,13 +151,13 @@ print(json.dumps(out, ensure_ascii=False))
   eq(got.width, [null, WIDE(33), null, WIDE(34), null],
     'a title wider than 32 is refused with its width, also when the user asked; a CJK character counts 2 and a run of white space 1');
   eq(got.user, ['the user named this conversation, so it is renamed only when the user asks for it; suggest the new title in your reply instead', null],
-    'while the user\'s title stands a rename is refused with a pointer to suggesting one, unless the user asked');
+    'while the user\'s title stands, a rename is refused and the refusal says to suggest a title instead; one the user asked for goes ahead');
   eq(got.self && got.self.slice(0, 2), [`it was renamed by itself at ${got.self && got.self[2]}, and is renamed at most once a day; the next rename can come after ${got.self && got.self[3]}`, null],
     'within a day of the conversation\'s own rename another is refused, with the earliest time for the next one, unless the user asked');
   eq([/renamed by a supervisor at .*, and is renamed at most once a day;/.test(got.supervisor || ''), got.dayOld, got.extension], [true, null, null],
     'a supervisor\'s rename holds for a day as well; after a full day, or after a title the agent or extension set, a rename goes ahead');
   eq([got.unknownBy, got.unreadable, got.none], [['user', true], [null, null], null],
-    'a record with an unknown "by" reads as the user\'s; one that does not parse, or none at all, holds nothing back');
+    'a record with an unknown "by" reads as the user\'s; a record that does not parse, or no record, refuses nothing');
 
   eq(got.cmdUser && [got.cmdUser[0], got.cmdUser[2]], [1, null], 'retitle.py writes no request while the user\'s title stands');
   eq(got.cmdUser && /retitle\.py --suggest/.test(got.cmdUser[1]), true, 'and says to note a suggestion with --suggest');

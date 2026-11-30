@@ -26,7 +26,7 @@ module.exports = async ({ eq, root }) => {
     '"has been stopped for <N> minutes"', 'once per stop', 'Do not change its plan, close its rows, or restart or close the conversation',
     '"finished a turn the user started by typing in it directly, not through you"',
     '"Its plan says:"', '"Its reply began:"', 'Do not pass on a question the user answered there',
-    'Do not pass the user\'s words on to that conversation again'].filter((x) => !notices.includes(x)),
+    'Do not send the user\'s words to that conversation again'].filter((x) => !notices.includes(x)),
   ['"has been idle for <N> minutes', 'only to you as the conversation\'s lead', 'If the row waits for a person to act',
     'send nothing, do not tell the user and reply `[[quiet]]`', 'ask it to start one background command that exits when the event happens',
     'ask it to check once now', '"is still idle"', '"This is the last notice about this row."', 'do not set your own alarm or check on a schedule',

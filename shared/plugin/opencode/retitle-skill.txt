@@ -3,8 +3,8 @@
 # line to the blank line before the next one.
 
 === how
-Call `set_title` with the new title in `title`. The tool knows which conversation it runs in and takes no ID. If the
-tool is unavailable, this conversation cannot rename itself.
+Call the `set_title` tool with the new title. The tool knows which conversation it runs in and takes no ID. If the tool
+is unavailable, this conversation cannot rename itself.
 
 Set `asked` to `true` only if the user asked for the rename in the latest message they typed, no more than 30 minutes
 ago. Messages a supervisor sent for the user and messages the plugin added do not count.

@@ -67,8 +67,8 @@ title stands, within a day of the last rename by the conversation or a superviso
 plan_common.TITLE_WIDTH, and for a date, a percentage or a word about progress in it. A rename the user asked for takes
 --said-at with the time steward-peek.py --said <this steward's session id> prints for the user's message; it is held
 only to the width, and the request carries "asked" and "saidAt" for the window to check that message as it does for
---transfer. When this steward renamed or suggested a title less than 30 minutes before, the script says so and to ask
-the user first, and still renames. A rename the user did not ask for is recorded as this steward's latest in its
+--transfer. When this steward renamed or suggested a title less than 30 minutes before, the script prints a reminder to
+ask the user first, and still renames. A rename the user did not ask for is recorded as this steward's latest in its
 titling record (plan_common.note_renamed).
 
 --suggest-title renames nothing: it checks the title by its words alone and records it with the reason in this steward's

@@ -6,8 +6,7 @@
 /*
  * The injection's reminder about the conversation's title, run with each agent's plan_agent.py. It comes once on the
  * first injection after a compaction, and once on the first that finds a new top-level row while the title record is a
- * day old or missing, within the injection's length. A conversation a lead supervisor manages gets none, by the
- * supervisors' table or by OpenCode Agent Plus's .steward.json.
+ * day old or missing.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -73,7 +72,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       q.write([{ title: 'Ship it', state: 'doing', children: [{ title: 'Sign it', state: 'todo' }] }, { title: 'Later', state: 'todo' }]);
       const child = inject(q);
       eq([HINT.test(grown), HINT.test(same), HINT.test(child)], [true, false, false],
-        `${agent}: a new top-level row with no title record reminds once; a new row under another does not`);
+        `${agent}: a new top-level row with no title record brings the reminder once; a new row under another does not`);
     }
     {
       const young = fresh('young', nodes());

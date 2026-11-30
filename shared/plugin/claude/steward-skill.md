@@ -352,7 +352,7 @@ Change it only for one of these reasons:
 - The title started out generic or as a placeholder, and the topic is now clear.
 - The discussion has clearly turned to different work.
 
-Choose a title that sums up the conversation's work as a whole. Do not update it for small steps of progress.
+Choose a title that sums up the conversation's work as a whole.
 
 Read the first line of output from `steward-peek.py <session id>` for the title and who set it: the user, the
 conversation itself, a supervisor, or its agent or extension automatically.
@@ -368,7 +368,7 @@ If your last rename or title suggestion for any conversation was within the past
 before renaming, and rename only once they agree. Within that interval, the script prints "Your last rename or title
 suggestion was N minutes ago" and still renames.
 
-Use this command for a rename you initiate:
+Use this command:
 
 ```bash
 python3 <this plugin>/hooks/steward-relay.py --rename <session id> <<'EOF'
@@ -662,9 +662,8 @@ says the message "was not sent" quotes the queued message and gives the reason: 
 30 minutes, you no longer manage or lead the conversation, or the conversation is no longer on disk. Claude Code Plus
 has stopped trying to send it. Send it again if it still applies.
 
-If a notice says "it is unclear whether the message you sent" reached the conversation, it quotes the queued message.
-Check the conversation's latest messages with `steward-peek.py --said` and its session id. Send the message again only
-if it is missing.
+If a notice says "it is unclear whether the message you sent" reached the conversation, check its latest messages with
+`steward-peek.py --said` and its session id. Send the message again only if it is missing.
 
 ### A conversation that has stopped
 
@@ -719,9 +718,9 @@ own plan names the conversation or the conversation has a question waiting for t
 line the user typed. "Its plan says:" gives the conversation's doing, progress and next. If its plan has nothing newer,
 "Its reply began:" gives the first lines of its reply.
 
-Treat this as the user speaking directly to the conversation. Update the rows of your own plan that the message affects.
-Do not pass on a question the user answered there, and close any row of your plan that waits for its answer. If the user
-gave a new direction, follow it. Do not pass the user's words on to that conversation again.
+Update the rows of your own plan that the message affects. Do not pass on a question the user answered there, and close
+any row of your plan that waits for its answer. If the user gave a new direction, follow it. Do not send the user's
+words to that conversation again.
 
 ### Two processes on one conversation
 

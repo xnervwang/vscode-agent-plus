@@ -55,7 +55,6 @@ function wide(cp) {
   return false;
 }
 
-/** The width of `text`. */
 function width(text) {
   let n = 0;
   for (const ch of String(text)) n += wide(ch.codePointAt(0)) ? 2 : 1;

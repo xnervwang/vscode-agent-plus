@@ -698,7 +698,7 @@ TITLE_BY = ("user", "self", "supervisor", "extension")
 # The widest title a conversation or a supervisor may set, as width() counts it. The extensions apply the same limit to
 # the requests they get, counted by shared/host/text-width.js; a rename typed in a list is not limited.
 TITLE_WIDTH = 32
-# A title the conversation or a supervisor set stands this long before either of them renames it again.
+# After the conversation or a supervisor sets a title, neither renames it again for this long.
 TITLE_EVERY = 24 * 3600
 # A supervisor that renames or suggests a title less than this long after its last one is told to ask the user first.
 TITLE_SOON = 30 * 60
@@ -784,7 +784,7 @@ def read_title(plan):
 
 
 def read_titling(plan):
-    """The titling record beside `plan`, with an empty one in place of a file that is missing or does not parse."""
+    """Like read_title, for the titling record beside `plan`, with an empty record in place of none."""
     got = _read_object(side_file(plan, TITLING_SUFFIX)) or {}
     last = got.get("last") if isinstance(got.get("last"), dict) else {}
     out = {"format": TITLING_FORMAT, "last": None, "suggested": []}
@@ -936,12 +936,12 @@ def request_retitle(session_id, title, directory=None, via="command", wait=RETIT
 
     The title goes into the request as given, once check_title has passed it; the host cleans it of runs of white space
     and of its own marks. `asked` says the user asked for this rename: the request then carries "asked": true, and the
-    window renames only when the user's own latest message there came shortly before.
+    window renames only if the user typed a message there shortly before.
 
     Returns {"outcome", "reason", "title"}. When a window answers, the outcome is the host's: "done" with the title it
-    set, "refused" or "failed". It is "refused" without a request when check_title refuses the title. It is "untaken" when no window took
-    the request within `wait` seconds, and the request is then withdrawn; "unclear" when a window took it but gave no
-    answer within `claimed_wait` seconds more.
+    set, "refused" or "failed". A title check_title refuses comes back "refused", with no request written. The outcome
+    is "untaken" when no window took the request within `wait` seconds, and the request is then withdrawn; "unclear"
+    when a window took it but gave no answer within `claimed_wait` seconds more.
     """
     def refused(why):
         return {"outcome": "refused", "reason": why, "title": ""}

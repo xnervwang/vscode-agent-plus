@@ -114,7 +114,7 @@ print(json.dumps(out, ensure_ascii=False))
   eq(got.unclear, ['unclear', [true]], 'a request that a window took and never answered comes back as unclear');
   eq(got.refused, ['refused', 'refused', { outcome: 'refused',
     reason: 'the title is 33 wide and the limit is 32, where a Chinese, Japanese or Korean character counts 2; shorten it to 32 or less', title: '' }, []],
-  'an id of the wrong shape, an empty title and one wider than 32 are refused without writing anything, the last with how much to cut');
+  'an id of the wrong shape, an empty title and one wider than 32 are refused without writing anything, and the wide one with its width');
   eq(got.command, [0, "Renamed: the conversation is now titled 'Release notes'.", 'Release notes', 'command'],
     'retitle.py reads the title from standard input and the conversation from the agent\'s variable, and says what came of it');
   eq(got.refusedBack && got.refusedBack.slice(0, 2), [1, 'Not renamed: this conversation did not run that command.'], 'a refusal is printed with its reason');

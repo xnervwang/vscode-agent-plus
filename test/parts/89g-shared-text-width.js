@@ -14,7 +14,7 @@ module.exports = async ({ eq, note, root }) => {
   const { UNICODE, width } = require(path.join(root, 'shared', 'host', 'text-width.js'));
   eq(['Fix the build', '修好构建', 'ＡＢ', '😀', '\u{20000}', 'á', 'á', ''].map(width), [13, 8, 4, 2, 2, 1, 2, 0],
     'text-width counts a wide character as 2 and every other code point as 1');
-  eq(width(42), 2, 'text-width counts a value that is not a string by its text');
+  eq(width(42), 2, 'text-width counts a number by its digits');
 
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!python) { note('no Python 3.7 or later here: text-width was not compared with plan_common.width'); return; }

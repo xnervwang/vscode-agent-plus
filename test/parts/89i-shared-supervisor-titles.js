@@ -112,7 +112,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
       /Renamed\.$/.test(again.out)], [0, 1, true, true], 'a second rename within 30 minutes says to ask the user first, and is still done');
   }
 
-  /* A rename the user asked for, with --said-at. */
   {
     record(mPlan, 'user', Date.now() - 60000);
     fs.writeFileSync(path.join(data, `${LEAD}.titling.json`), JSON.stringify({ format: 1, last: { at: Date.now() - 5 * 60000, kind: 'rename', key: M2 }, suggested: [] }));
@@ -154,7 +153,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     [0, 0, true, true, true], '--suggest-title renames nothing, mentions the rename 10 minutes earlier, and says to put the title to the user once and how to rename if they agree');
     eq([s.length, s[0] && [s[0].key, s[0].from, s[0].to, s[0].why], mine && mine.last && [mine.last.kind, mine.last.key]],
       [1, [M, 'Fix the build', 'Port the parser', 'The build is fixed and the work moved to the parser.'], ['suggest', M]],
-      'the suggestion and its reason go into the supervisor\'s titling record, and become its latest');
+      'the suggestion and its reason are saved in the supervisor\'s titling record as its latest');
     const again = await relay(LEAD, ['--suggest-title', M], { input: 'Port the parser\nStill the parser.' });
     const noWhy = await relay(LEAD, ['--suggest-title', M], { input: 'Parser work' });
     const stale = await relay(LEAD, ['--suggest-title', M], { input: 'Parser (WIP)\nHalf way.' });
