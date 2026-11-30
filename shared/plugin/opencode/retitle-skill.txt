@@ -3,5 +3,12 @@
 # line to the blank line before the next one.
 
 === how
-Call the `set_title` tool with `title`, the new title. The tool knows which conversation it runs in, so it takes no
-id. Where the tool is not offered, the conversation cannot rename itself.
+Call `set_title` with the new title in `title`. The tool knows which conversation it runs in and takes no ID. If the
+tool is unavailable, this conversation cannot rename itself.
+
+Set `asked` to `true` only if the latest message the user typed asked for the rename and is no more than 30 minutes old.
+Messages a supervisor sent for the user and messages the plugin added do not count. Without a qualifying message, the
+tool refuses the `asked` request.
+
+Set `suggest` to `true` to record the title without renaming. The answer confirms that the suggestion was recorded. If
+the user agrees, call `set_title` again with `asked` set to `true`. Do not set `asked` and `suggest` together.

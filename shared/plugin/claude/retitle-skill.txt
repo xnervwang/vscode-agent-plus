@@ -3,8 +3,10 @@
 # line to the blank line before the next one.
 
 === how
-Run `hooks/retitle.py` in this plugin, two folders above the base directory this skill was loaded from, with the new
-title in a here-document inside the command. Start it with the Python the row command in the injected block uses:
+Run `hooks/retitle.py` from the plugin folder two levels above the base directory this skill was loaded from. Use the
+Python interpreter from the row command in the injected block. Put the title in a here-document in the command itself.
+The window checks the request against this command in the conversation's transcript and refuses a title redirected from
+a file.
 
 ```bash
 python3 <plugin folder>/hooks/retitle.py <<'EOF'
@@ -12,5 +14,12 @@ New title
 EOF
 ```
 
-Keep the title in the command itself. The window checks the request against this command in the conversation's
-transcript, so a request whose title was written to a file first and redirected in is refused.
+Add `--asked` for a rename the user asked for in this turn. To record a suggestion without renaming, add `--suggest`.
+Put the title on the first line of the here-document and the reason on the following lines.
+
+```bash
+python3 <plugin folder>/hooks/retitle.py --suggest <<'EOF'
+New title
+Why the title should change
+EOF
+```
