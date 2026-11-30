@@ -647,3 +647,23 @@ only if it settles one of its rows.
 Rows in your plan are what you owe: something passed on and not yet acted on, a follow-up the user asked for at a
 time, an order between conversations ("tell B once A has finished"). Put the conversation's name in each such row's
 title.
+
+## Alarms
+
+Notices normally wake you. Claude Code Plus sends one when a conversation you lead starts waiting for the user, has a
+new question for the user, or finishes a turn you started (see Notices). Keep an alarm only when you need one for the
+checks below.
+
+A plan row waiting on `build` or `other` waits for something that sends no notice: a test or release workflow on GitHub,
+a point in time, or a long task elsewhere. While any such row is open, keep a recurring alarm that wakes you every 15 to
+30 minutes. When it fires, check each of those rows and move it forward if you can. When the last one closes, delete the
+15-to-30-minute alarm with `CronDelete`.
+
+When the user says they are leaving or going to sleep, set a recurring alarm for every 5 minutes. Set `durable` to
+`true` so the alarm survives a window restart. Each time it fires, check the conversations you lead and any rows waiting
+on `build` or `other`. Keep this alarm until the user tells you to stop, then delete it with `CronDelete`. If rows
+waiting on `build` or `other` are still open then, create the 15-to-30-minute alarm again.
+
+Keep one alarm at a time. Before you create one with `CronCreate`, check `CronList`. If the 15-to-30-minute alarm is
+running when the user leaves, delete it with `CronDelete` before you create the 5-minute alarm. In the prompt, say that
+this is an alarm, not a message from the user, and state what to check.
