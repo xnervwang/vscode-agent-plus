@@ -7,7 +7,7 @@
 /*
  * The width of a conversation title, counted the way plan_common.width counts it in the shared Python: a character
  * whose East Asian Width is W or F counts 2, every other one 1, one count per code point. The limit on titles is in
- * this unit, so an extension refuses exactly the titles the shared scripts refuse.
+ * this unit, so that an extension refuses the titles the shared scripts refuse.
  *
  * build/width-table.py in Agent Plus writes the table below from a Python's unicodedata, and UNICODE is that Python's
  * version. A Python on an older Unicode counts the wide characters assigned since then as 1, so the two counts can

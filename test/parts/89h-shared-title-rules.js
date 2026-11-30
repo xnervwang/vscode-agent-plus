@@ -143,13 +143,13 @@ print(json.dumps(out, ensure_ascii=False))
   const WIDE = (w) => `the title is ${w} wide and the limit is 32, where a Chinese, Japanese or Korean character counts 2; shorten it to 32 or less`;
 
   eq(got.stale, [], 'a date, a percentage, or a word about progress in brackets or set off by a colon, a dash or a bar is refused');
-  eq(got.kept, [], 'the same words are kept where they can name the work: inside the title, after a space, or in a version or a range');
+  eq(got.kept, [], 'titles that use these words in other places are kept: inside the title, after a space, or in a version or a range');
   eq(got.staleAsked, [], 'a rename the user asked for is not held to the word list');
   eq(got.staleSays, 'the title has "2026-11-30", a date, which goes stale; name the work instead', 'a stale part is named in the refusal');
   eq(got.percentSays, ['the title has "50%", a percentage, which goes stale; name the work instead',
-    'the title has "12.5%", a percentage, which goes stale; name the work instead'], 'a percentage is named whole in the refusal');
+    'the title has "12.5%", a percentage, which goes stale; name the work instead'], 'the refusal quotes the whole percentage, decimals included');
   eq(got.width, [null, WIDE(33), null, WIDE(34), null],
-    'a title wider than 32 is refused with how much to cut, a CJK character counting 2, also when the user asked; runs of white space count once');
+    'a title wider than 32 is refused with its width, also when the user asked; a CJK character counts 2 and a run of white space 1');
   eq(got.user, ['the user named this conversation, so it is renamed only when the user asks for it; suggest the new title in your reply instead', null],
     'while the user\'s title stands a rename is refused with a pointer to suggesting one, unless the user asked');
   eq(got.self && got.self.slice(0, 2), [`it was renamed by itself at ${got.self && got.self[2]}, and is renamed at most once a day; the next rename can come after ${got.self && got.self[3]}`, null],
@@ -174,7 +174,7 @@ print(json.dumps(out, ensure_ascii=False))
   eq([got.cmdAgain && got.cmdAgain[0], /^Not noted: "Port the parser" was suggested here already, at \d{4}-\d\d-\d\d \d\d:\d\d UTC; do not suggest it again\.$/.test(got.cmdAgain && got.cmdAgain[1]),
     got.cmdNoWhy, got.cmdStale && got.cmdStale[0], got.cmdSame, got.titlingAfter],
     [1, true, [1, 'Not noted: give the reason on the lines after the title.'], 1, [1, 'Not noted: "Fix the build" is the title already.'], 1],
-    'the same title is noted once, with when it was; a suggestion needs a reason, passes the word list and differs from the current title');
+    'a title is noted once, and noting it again gives the time of the first; a suggestion needs a reason, passes the word list and differs from the current title');
   eq([got.noteFirst, got.noteSame && got.noteSame.why, got.noteOtherKey, (got.noted && got.noted.suggested || []).length, got.noted && got.noted.last],
     [null, 'why', null, 2, { at: 1764500000003, kind: 'rename', key: 'k3' }],
     'note_suggestion keeps one entry per conversation and title; note_renamed sets "last"');

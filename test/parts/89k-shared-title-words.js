@@ -4,11 +4,8 @@
 
 'use strict';
 /*
- * What the skills say about titles: the supervisor skill's Renaming subsection (only while reading a conversation for
- * a notice, never as an observer, for a clear reason, a title that sums up the work, asking the user first within 30
- * minutes, --suggest-title for the user's title, --said-at for a rename the user asked for), and the retitle skill
- * with each agent's part (the width of 32 refused rather than cut, the user's title suggested rather than renamed, and
- * how each agent marks a rename the user asked for and a suggestion).
+ * What the skills say about titles: the supervisor skill's Renaming subsection, the retitle skill, and each agent's
+ * part of the retitle skill, checked by the phrases that carry their rules.
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,8 +22,8 @@ module.exports = async ({ eq, root }) => {
     '--suggest-title <session id>', 'Suggest the title to the user once in your reply', '--said-at "<time>"', 'steward-peek.py --said <your own session id>',
     'only the width limit of 32 applies', 'OpenCode Agent Plus conversation'];
   eq([!!renaming.trim(), want.filter((x) => !renaming.includes(x)), /at most 200 characters/.test(steward), /It refuses `--rename`/.test(steward)], [true, [], false, false],
-    'the supervisor skill has a Renaming subsection: only for a notice and not as an observer, for a clear reason, a title that sums up the work, '
-      + 'asking the user first within 30 minutes, a suggestion for the user\'s title, and --said-at for a rename the user asked for');
+    'the supervisor skill\'s Renaming subsection says when to consider a rename and for what reasons, to ask the user within 30 minutes '
+      + 'of the last one, to suggest rather than rename the user\'s title, and how to use --said-at');
 
   const template = fs.readFileSync(path.join(plugin, 'skills', 'retitle', 'SKILL.md'), 'utf8');
   const body = flat(template);
@@ -35,7 +32,7 @@ module.exports = async ({ eq, root }) => {
     'width at or below 32', 'refuses a wider title without cutting it', 'progress counts such as (3/5)', 'no more than 30 minutes old',
     'Recorded as a suggestion'];
   eq([shared.filter((x) => !body.includes(x)), /80 characters|Fewer than 40|It may be shorter/.test(body), template.split(/^\{\{how\}\}$/m).length - 1],
-    [[], false, 1], 'the retitle skill gives the width of 32, refused rather than cut, suggestions for the user\'s title and the 30 minutes for a rename the user asked for');
+    [[], false, 1], 'the retitle skill gives the width limit of 32 and says a wider title is refused without being cut, and covers suggestions and the 30 minutes for a rename the user asked for');
   const parts = { claude: ['hooks/retitle.py', '--asked', '--suggest', 'the reason on the following lines'], codex: ['`set_title`', '`asked`', '`suggest`', 'Do not set `asked` and `suggest` together'],
     opencode: ['`set_title`', '`asked`', 'no more than 30 minutes old', '`suggest`', 'Do not set `asked` and `suggest` together'] };
   const missing = {};
@@ -45,5 +42,5 @@ module.exports = async ({ eq, root }) => {
     const gone = words.filter((x) => !made.includes(x)).concat(made.includes('{{how}}') ? ['{{how}} left in'] : []);
     if (gone.length) missing[agent] = gone;
   }
-  eq(missing, {}, 'each agent\'s part of the retitle skill says how it marks a rename the user asked for and a suggestion');
+  eq(missing, {}, 'each agent\'s part of the retitle skill says how to mark a rename the user asked for and how to record a suggestion');
 };

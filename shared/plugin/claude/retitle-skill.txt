@@ -14,8 +14,8 @@ New title
 EOF
 ```
 
-Add `--asked` for a rename the user asked for in this turn. To record a suggestion without renaming, add `--suggest`.
-Put the title on the first line of the here-document and the reason on the following lines.
+Add `--asked` when the user asked for this rename in this turn. To record a suggestion without renaming, add
+`--suggest`. Put the title on the first line of the here-document and the reason on the following lines.
 
 ```bash
 python3 <plugin folder>/hooks/retitle.py --suggest <<'EOF'

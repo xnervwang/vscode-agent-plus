@@ -4,8 +4,7 @@
 
 === how
 Call the work plan server's `set_title` tool. Set `plan` to this thread's plan file path from the injected block and
-`title` to the new title. A shell command would need the user's permission to write the request to its destination, so
-use the tool.
+`title` to the new title. A shell command would need the user's permission to write the request file, so use the tool.
 
-Set `asked` to `true` for a rename the user asked for in this turn. To record a suggestion without renaming, set
+Set `asked` to `true` when the user asked for this rename in this turn. To record a suggestion without renaming, set
 `suggest` to `true` and give the reason in your reply. Do not set `asked` and `suggest` together.

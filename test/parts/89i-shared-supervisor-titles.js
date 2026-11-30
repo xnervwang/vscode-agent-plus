@@ -81,13 +81,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
     return { code, out: out.trim(), err, asked };
   };
 
-  /* Refused before any request: the user's title, a rename within a day, too wide a title, a date. */
+  /* Refused before any request is written. */
   {
     record(mPlan, 'user', Date.now() - 5 * DAY);
     const user = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
     eq([user.code, user.asked.length, /^Not done: the user named this conversation, so it is renamed only when the user asks for it/.test(user.out),
       user.out.includes(`steward-relay.py --suggest-title ${M}`), user.out.includes(`--rename ${M} --said-at`)], [1, 0, true, true, true],
-    '--rename refuses while the user\'s title stands, writing no request, and says to record a suggestion and rename with --said-at once the user agrees');
+    '--rename writes no request while the user\'s title stands, and the refusal says to record a suggestion and to rename with --said-at once the user agrees');
     record(mPlan, 'supervisor', Date.now() - 3600 * 1000, { steward: LEAD });
     const daily = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
     eq([daily.code, daily.asked.length, /renamed by a supervisor at .* UTC, and is renamed at most once a day; the next rename can come after \d{4}-\d\d-\d\d \d\d:\d\d UTC\.$/.test(daily.out)], [1, 0, true],
@@ -99,7 +99,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       [1, 0, true, 1, true], '--rename refuses a title wider than 32, saying how much to cut, and one with a date in it');
   }
 
-  /* A supervisor's own rename: no "asked", recorded as its latest; a second within 30 minutes is noted and still done. */
+  /* A supervisor's own rename. */
   {
     const first = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
     const mine = titling(LEAD);
@@ -108,11 +108,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
       mine && mine.last && [mine.last.kind, mine.last.key, typeof mine.last.at]],
     [0, 'Renamed.', ['rename', M, 'Port the parser', false, false], ['rename', M, 'number']],
     'a supervisor\'s rename goes to the window without "asked" and becomes the latest in its titling record');
-    eq([again.code, again.asked.length, /^Your last rename or title suggestion was under a minute ago\. Within 30 minutes of one, ask the user/.test(again.out),
+    eq([again.code, again.asked.length, /^Your last rename or title suggestion was under a minute ago\. Within 30 minutes of one, rename or suggest another title only after the user agrees\./.test(again.out),
       /Renamed\.$/.test(again.out)], [0, 1, true, true], 'a second rename within 30 minutes says to ask the user first, and is still done');
   }
 
-  /* A rename the user asked for: --said-at, past the user's title, not noted, not recorded. */
+  /* A rename the user asked for, with --said-at. */
   {
     record(mPlan, 'user', Date.now() - 60000);
     fs.writeFileSync(path.join(data, `${LEAD}.titling.json`), JSON.stringify({ format: 1, last: { at: Date.now() - 5 * 60000, kind: 'rename', key: M2 }, suggested: [] }));
@@ -152,7 +152,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const s = (mine && mine.suggested) || [];
     eq([first.code, first.asked.length, /^Your last rename or title suggestion was 10 minutes ago/.test(first.out),
       first.out.includes('Not renamed: "Port the parser" is recorded as a suggestion for "Fix the build"'), first.out.includes(`--rename ${M} --said-at`)],
-    [0, 0, true, true, true], '--suggest-title renames nothing, notes the last one 10 minutes before, and says to suggest it once and how to rename on a yes');
+    [0, 0, true, true, true], '--suggest-title renames nothing, mentions the rename 10 minutes earlier, and says to put the title to the user once and how to rename if they agree');
     eq([s.length, s[0] && [s[0].key, s[0].from, s[0].to, s[0].why], mine && mine.last && [mine.last.kind, mine.last.key]],
       [1, [M, 'Fix the build', 'Port the parser', 'The build is fixed and the work moved to the parser.'], ['suggest', M]],
       'the suggestion and its reason go into the supervisor\'s titling record, and become its latest');
@@ -165,7 +165,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([again.code, /"Port the parser" was suggested here already, at \d{4}-/.test(again.out), noWhy.code, /give the reason/.test(noWhy.out), stale.code,
       /a progress word/.test(stale.out), observer.code, /is led by .*you observe it/.test(observer.out), other.code, titling(LEAD).suggested.length, same.out],
     [1, true, 1, true, 1, true, 1, true, 0, 2, 'Not noted: "Fix the build" is the title already.'],
-    'the same title is suggested once; a suggestion needs a reason and passes the word list; an observer suggests nothing; another agent\'s conversation takes one');
+    'a title is suggested once and needs a reason and words that pass the list; an observer cannot suggest one, and another agent\'s conversation can get one');
   }
 
   /* steward-peek.py says who set the title. */
@@ -183,6 +183,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
     ['title: "Fix the build", set by the user at 2026-11-30 08:00 UTC; suggest a change instead of renaming it.', true,
       'title: "Fix the build", set automatically by its agent or extension at 2026-11-30 08:00 UTC.',
       'title: "Port the parser"; who set it is not recorded.', `title: "Fix the build", set by the user at ${utc(oAt)}; suggest a change instead of renaming it.`],
-    'steward-peek.py starts with the title and who set it: the user, with a pointer to suggesting instead, a supervisor until when, the agent, or nobody recorded');
+    'steward-peek.py begins with the title and who set it: the user (suggest instead), a supervisor (and the earliest next rename), the agent, or nobody recorded');
   }
 };

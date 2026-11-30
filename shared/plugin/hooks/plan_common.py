@@ -688,8 +688,8 @@ records", is the format; times in both files are epoch milliseconds, as the exte
   {"format": 1, "last": {"at": TIME, "kind": "rename" | "suggest", "key": KEY},
    "suggested": [{"key": KEY, "from": TEXT, "to": TEXT, "why": TEXT, "at": TIME}]}
 
-A supervisor's record keeps its latest rename or title suggestion in `last`, and every suggestion it made. A
-conversation no supervisor manages records only the suggestions it made for itself, with its own session id as the key.
+A supervisor's record keeps its latest rename or title suggestion in `last`, and the newest MAX_SUGGESTED suggestions it
+made. A conversation no supervisor manages records only the suggestions it made for itself, with its own session id as the key.
 """
 TITLE_SUFFIX = ".title.json"
 TITLING_SUFFIX = ".titling.json"
@@ -939,8 +939,8 @@ def request_retitle(session_id, title, directory=None, via="command", wait=RETIT
     and of its own marks. `asked` says the user asked for this rename: the request then carries "asked": true, and the
     window renames only when the user's own latest message there came shortly before.
 
-    Returns {"outcome", "reason", "title"}. The outcome is the host's: "done" with the title it set, "refused" or
-    "failed". It is "refused" without a request when check_title refuses the title. It is "untaken" when no window took
+    Returns {"outcome", "reason", "title"}. When a window answers, the outcome is the host's: "done" with the title it
+    set, "refused" or "failed". It is "refused" without a request when check_title refuses the title. It is "untaken" when no window took
     the request within `wait` seconds, and the request is then withdrawn; "unclear" when a window took it but gave no
     answer within `claimed_wait` seconds more.
     """

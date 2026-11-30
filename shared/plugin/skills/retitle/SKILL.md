@@ -32,9 +32,9 @@ Without a request from the user, you can change a title that this conversation o
 
 Sum up the work as a whole. Write in the conversation's language and use words the user would look for in a list. Leave out session IDs. Include a file path only if the file is the subject.
 
-Keep the width at or below 32. A CJK character counts as 2 and any other character as 1. That allows about 32 English letters or 16 Chinese characters. The window refuses a wider title without cutting it.
+Keep the width at or below 32. A CJK or full-width character, or an emoji, counts as 2, and any other character as 1. That allows about 32 English letters or 16 Chinese characters. The window refuses a wider title without cutting it.
 
-Leave out dates, percentages, progress words such as "done" or "WIP" in any language, progress counts such as (3/5), and check marks. They go stale, and the window refuses titles that contain them. Leave out marks such as a crown or an envelope. The extensions draw those marks and strip them from requested titles.
+Leave out dates, percentages, progress words such as "done" or "WIP" in any language, progress counts such as (3/5), and check marks. They go stale. If the user did not ask for the rename, a date, a percentage, "WIP" anywhere or a check mark gets a "Not renamed" answer. So does a progress count in brackets, such as (3/5), or a count such as "step 3 of 5". Other progress words, such as "done", "finished" or "in progress", cause a refusal only in brackets or when a colon, dash or bar sets them off at the start or end of the title. "Show done rows" passes this check. Leave out marks such as a crown or an envelope. The extensions draw those marks and strip them from requested titles.
 
 ## How to rename
 
@@ -42,7 +42,7 @@ Leave out dates, percentages, progress words such as "done" or "WIP" in any lang
 
 Mark a rename the user asked for in this turn as such. The window honors that mark only if the user's latest message that they typed in this conversation came before the request and was no more than 30 minutes old. A message a supervisor sent for the user does not count. For a rename that meets these conditions, only the width limit applies.
 
-The VS Code window hosting this conversation checks that the request came from this conversation and uses the rename method for your agent. It usually answers within about 15 seconds and takes at most about 25 seconds. A suggestion is only recorded; nothing is renamed.
+The VS Code window hosting this conversation checks that the request came from this conversation and renames it. It usually answers within about 15 seconds and takes at most about 25 seconds. A suggestion is only recorded; nothing is renamed.
 
 ## What the answer means
 
@@ -50,6 +50,6 @@ The VS Code window hosting this conversation checks that the request came from t
 
 "Recorded as a suggestion" means you should suggest the title once in your reply and give the reason.
 
-"Not renamed" gives the reason. If you can fix the title, for example because it is empty, too wide or contains a date, fix it and try once more. If the user set the current title, record a suggestion instead and explain it in your reply. If the title was renamed in the last day, leave it. For other refusals from the window, tell the user the reason and stop.
+"Not renamed" gives the reason. If the answer says the title is empty, supply a title and try once more. If it says the title is too wide, shorten it to the stated limit and try once more. If it quotes a date, percentage, progress word, count or mark, name the work without it and try once more. If the reason is that the user named this conversation, record the new title as a suggestion, then suggest it once in your reply and say why. If the reason is that this conversation or its supervisor renamed it in the last day, leave the title as it is. For any other refusal, tell the user the reason and stop.
 
 If no window took the request, the conversation was not renamed. If a window took the request but did not answer in time, the result is unclear. In either case, do not retry. Report the result if the user asked for the rename.

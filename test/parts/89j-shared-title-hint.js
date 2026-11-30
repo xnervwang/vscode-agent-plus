@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The injection's reminder about the conversation's title, run with each agent's plan_agent.py: on the first injection
- * after a compaction, and on the first that finds a new top-level row while the title record is a day old or missing;
- * once for each, within the injection's length; and never for a conversation a lead supervisor manages, whether the
- * supervisors' table or OpenCode Agent Plus's .steward.json says so.
+ * The injection's reminder about the conversation's title, run with each agent's plan_agent.py. It comes once on the
+ * first injection after a compaction, and once on the first that finds a new top-level row while the title record is a
+ * day old or missing, within the injection's length. A conversation a lead supervisor manages gets none, by the
+ * supervisors' table or by OpenCode Agent Plus's .steward.json.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -136,5 +136,5 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const watched = grows('watched', { lead: null });
   const alone = grows('alone', null);
   eq([/work plan/.test(led), HINT.test(led), HINT.test(watched), HINT.test(alone)], [true, false, true, true],
-    'opencode: a conversation whose .steward.json names a lead is not reminded of its title; one only observers watch, or none, is');
+    'opencode: a conversation whose .steward.json names a lead gets no title reminder; one watched only by observers, or by nobody, gets it');
 };

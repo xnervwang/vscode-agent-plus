@@ -506,7 +506,7 @@ function start(context, log, opts = {}) {
       } catch (e) { return all('refused', String((e && e.message) || e)); }
     },
     /* With 'rename' (docs/protocol.md): runSessionAction('rename', [sessionId], { title, by, steward }) of that source.
-       `by` is 'user' when left out; any other value than 'user' or 'supervisor' is refused. Never rejects. */
+       Never rejects. */
     async rename(arg) {
       const text = (k) => (arg && typeof arg[k] === 'string' ? arg[k].trim() : '');
       const sourceId = text('sourceId'), sessionId = text('sessionId');

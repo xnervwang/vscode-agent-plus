@@ -186,14 +186,13 @@ DRAFTED = "Not sent: the text was left in the conversation's message input as a 
 NO_ACTIONS = ("Not done: a supervisor can only send plain messages to %(label)s conversations and rename them; the user "
               "closes or reopens one in %(label)s.")
 # Printed before a rename or a title suggestion that comes less than 30 minutes after this steward's last one.
-SOON = ("Your last rename or title suggestion was %s ago. Within 30 minutes of one, ask the user in your reply before "
-        "you rename or suggest another, and do so only once they agree.")
+SOON = ("Your last rename or title suggestion was %s ago. Within 30 minutes of one, rename or suggest another title "
+        "only after the user agrees.")
 # Added to a refusal while the user's title stands.
 SUGGEST_FIRST = (" Record it first with steward-relay.py --suggest-title %s, the title on the first line and the reason "
                  "after it. Once the user agrees, rename with --rename %s --said-at <the time of their message>.")
 SUGGESTED = ('Not renamed: "%s" is recorded as a suggestion for %s. Suggest it to the user once in your reply, saying '
-             "why; if the user agrees, rename it with --rename %s --said-at <the time steward-peek.py --said <your session "
-             "id> gives for their message>.")
+             "why; if the user agrees, rename it with --rename %s --said-at <the time of their message>.")
 
 
 WINDOWS_DIR = steward_table.WINDOWS_DIR

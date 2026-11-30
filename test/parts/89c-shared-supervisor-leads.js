@@ -181,7 +181,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const queued = await relay(world(), LEAD, [M], { input: 'Run the tests again.\n',
       answer: () => ({ outcome: 'queued', reason: 'the panel showing it did not answer within 10 seconds' }) });
     eq([queued.code, queued.out.trim()], [0, 'Queued, not sent yet: the panel showing it did not answer within 10 seconds.'],
-      'a message the window queued because its panel did not answer is reported as queued, not as not sent, and the script exits 0');
+      'a message the window queued because its panel did not answer is reported as queued, and the script exits 0');
     const replaced = await relay(world(), LEAD, [M], { input: 'Run the tests again.\n', answer: () => ({ outcome: 'submitted', dropped: ['Wait for the build.'] }) });
     eq([replaced.code, replaced.out.trim().split('\n')], [0, ['Sent: it was typed into the conversation\'s message input and sent as the user\'s message.',
       'Your earlier message to it, kept unsent until its panel answered, is dropped, since this one came after it: "Wait for the build.".']],

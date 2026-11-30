@@ -10,5 +10,5 @@ Set `asked` to `true` only if the latest message the user typed asked for the re
 Messages a supervisor sent for the user and messages the plugin added do not count. Without a qualifying message, the
 tool refuses the `asked` request.
 
-Set `suggest` to `true` to record the title without renaming. The answer confirms that the suggestion was recorded. If
-the user agrees, call `set_title` again with `asked` set to `true`. Do not set `asked` and `suggest` together.
+Set `suggest` to `true` to record the title without renaming. If the user agrees, call `set_title` again with `asked`
+set to `true`. Do not set `asked` and `suggest` together.

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The supervisor skill on what Claude Code Plus reports: a message queued because its panel did not answer, and the
- * notices for a queued message given up or of unclear fate, a conversation that has stopped with rows in progress,
+ * notices for a queued message given up or whose delivery is unclear, a conversation that has stopped with rows in progress,
  * a turn the user started by typing in a conversation directly, and a conversation idle while a row waits on something
  * outside it that nothing watches.
  */
@@ -33,7 +33,6 @@ module.exports = async ({ eq, root }) => {
     '"Supervisor notice from OpenCode Agent Plus, not a message from the user"', '(opencode-plus:<session id>)', 'it cannot see detached commands there']
     .filter((x) => !notices.includes(x))],
   [[], [], []],
-  'the supervisor skill says what to do with a queued message, and with the notices for a queued message given up or of unclear '
-    + 'fate, a conversation stopped with rows in progress, a turn the user started by typing in a conversation directly, and a '
-    + 'conversation idle while a row waits on something outside it with nothing watching');
+  'the supervisor skill covers a queued message and the notices about it, a conversation stopped with rows in progress, a turn '
+    + 'the user typed into a conversation directly, and a conversation idle while a row waits on something nothing watches');
 };

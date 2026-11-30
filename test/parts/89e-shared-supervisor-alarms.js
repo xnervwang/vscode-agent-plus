@@ -21,7 +21,7 @@ module.exports = async ({ eq, root }) => {
     '`CronDelete`', 'leaving or going to sleep', 'every 5 minutes', '`durable`', 'until the user tells you to stop',
     'create the 15-to-30-minute alarm again', 'Keep one alarm at a time', '`CronList`', '`CronCreate`', 'not a message from the user'];
   eq([!!alarms.trim(), want.filter((x) => !alarms.includes(x))], [true, []],
-    'the supervisor skill has an Alarms section: a background command that exits when one awaited result is in rather than an alarm, '
-      + 'an alarm every 15 to 30 minutes while a row waits on build or other that no command checks, deleted when none does, '
-      + 'one every 5 minutes while the user is away until told to stop, and one at a time, each saying it is not the user');
+    'the supervisor skill has an Alarms section: a background command for one awaited result, an alarm every 15 to 30 minutes '
+      + 'for rows on build or other that no command checks, one every 5 minutes while the user is away, when to delete each, one '
+      + 'alarm at a time, and a prompt that says it is not the user');
 };

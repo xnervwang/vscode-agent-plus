@@ -2640,7 +2640,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slClose();
     await sideBarWidth(230);
     await showSessions('agentPlus.sessions');
-    /* The menu can open with Title Color under the pointer that right-clicked it, and the pointer stays there. Text
+    /* The menu can open with Title Color under the pointer that right-clicked it, and the pointer stays there. Title
        Color gets the events a browser sends to an element that appears under a still pointer, from the right-click's
        own point, and its submenu has to stay closed. */
     await sl.evaluate(() => {
