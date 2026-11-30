@@ -158,7 +158,10 @@ SAID = {
     "notReceived": "Not sent",
     "uncertain": "Unclear whether it was sent",
     "refused": "Not sent",
+    # The panel did not answer, so Claude Code Plus keeps the message to send it once the panel does (src/relay.js).
+    "queued": "Queued, not sent yet",
 }
+DROPPED = "Your earlier message to it, kept unsent until its panel answered, is dropped, since this one came after it: %s."
 SENT_OTHER = "Sent: it reached the conversation as the user's message."
 DRAFTED = "Not sent: the text was left in the conversation's message input as a draft."
 NO_ACTIONS = ("Not done: a supervisor can only send plain messages to %(label)s conversations; the user renames, closes "
@@ -867,6 +870,9 @@ def main(argv):
                     else NOT_TEMPORARY % (r.get("temporaryReason") or "the window did not say why")
                 print(DONE.get(action, SENT_OTHER if other else SAID["submitted"]) + (TICKED if r.get("ticked") is True else "")
                       + (LEADS if opening else "") + made)
+                dropped = [d for d in r.get("dropped") or [] if isinstance(d, str)]
+                if dropped:
+                    print(DROPPED % ", ".join('"%s"' % d for d in dropped))
                 if opening:
                     sid = r.get("sessionId") or ""
                     print("Session id: %s" % sid if sid else "Its session id was not known yet; it is in the Supervisor panel.")
@@ -874,6 +880,9 @@ def main(argv):
             if outcome == "drafted" and not action:
                 print(DRAFTED)
                 return 1
+            if outcome == "queued" and not action:
+                print("%s: %s" % (SAID["queued"], end(reason or outcome)))
+                return 0
             line = SAID.get(outcome, "Not sent") if not action else ("Not done" if outcome != "uncertain" else SAID["uncertain"])
             print("%s: %s" % (line, reason or outcome))
             return 1

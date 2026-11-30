@@ -177,6 +177,15 @@ module.exports = async ({ eq, note, tmp, root }) => {
         'Run the tests again.', 3, 9],
       'the lead\'s message is written as <id>.v4.json with the conversation\'s lead term and a sequence number above every '
       + 'request for that conversation, including those already taken or being carried out');
+    /* A panel that did not answer: the window keeps the message to send it later, which is no failure. */
+    const queued = await relay(world(), LEAD, [M], { input: 'Run the tests again.\n',
+      answer: () => ({ outcome: 'queued', reason: 'the panel showing it did not answer within 10 seconds' }) });
+    eq([queued.code, queued.out.trim()], [0, 'Queued, not sent yet: the panel showing it did not answer within 10 seconds.'],
+      'a message the window queued because its panel did not answer is reported as queued, not as not sent, and the script exits 0');
+    const replaced = await relay(world(), LEAD, [M], { input: 'Run the tests again.\n', answer: () => ({ outcome: 'submitted', dropped: ['Wait for the build.'] }) });
+    eq([replaced.code, replaced.out.trim().split('\n')], [0, ['Sent: it was typed into the conversation\'s message input and sent as the user\'s message.',
+      'Your earlier message to it, kept unsent until its panel answered, is dropped, since this one came after it: "Wait for the build.".']],
+    'a message sent while an earlier one waited for its panel says that the earlier one is dropped');
     const first = await relay(world({ noLeads: true }), LEAD, [M2], { input: 'Carry on.' });
     eq([first.asked[0] && first.asked[0].term, first.asked[0] && first.asked[0].seq], [0, 1],
       'a request for a conversation with no lead entry yet carries term 0, and the first request for a conversation gets sequence number 1');
