@@ -25,7 +25,8 @@ when the title was changed and 1 when it was not.
 
 --suggest renames nothing. It records the title, the first line of standard input, and the reason, the lines after it,
 in this conversation's titling record (plan_common.note_suggestion), and says to put the suggestion to the user once.
-The same title is recorded only once. Exits 0 when it was recorded and 1 when it was not.
+The title is checked by its words alone, and is refused when it is the current title or was suggested already. Exits 0
+when it was recorded and 1 when it was not.
 """
 import os
 import sys
@@ -36,7 +37,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import (AGENT, SELF_ENV, data_dir, note_suggestion, read_title, request_retitle, title_fault,  # noqa: E402
-                       title_plan, title_rule)
+                       title_plan, title_rule, utc_minute)
 
 SAID = {
     "done": "Renamed: the conversation is now titled %(title)r.",
@@ -46,20 +47,18 @@ SAID = {
     "unclear": "Unclear whether it was renamed: %(reason)s.",
 }
 # Added to a refusal while the user's title stands.
-SUGGEST = " Note the suggestion first with retitle.py --suggest, the title on the first line and the reason after it."
-NOTED = ("Noted, not renamed. In your reply, suggest once to the user that this conversation be renamed from %s to %s, "
-         "and say why. Rename it only if they agree, with retitle.py --asked.")
-NOTED_AGAIN = "Not noted: %s is already suggested for this conversation; do not suggest it again."
+SUGGEST = " Record the suggestion first with retitle.py --suggest, the title on the first line and the reason after it."
+NOTED = ('Not renamed: "%s" is recorded as a suggestion. Suggest it to the user in your reply, saying why; if the user '
+         "agrees, run retitle.py --asked with it.")
+NOTED_AGAIN = 'Not noted: "%s" was suggested here already, at %s; do not suggest it again.'
+BOTH = ("Not renamed: asked and suggest do not go together: a title the user asked for is set, a suggestion is only "
+        "recorded.")
 FLAGS = ("--asked", "--suggest")
 USAGE = "usage: retitle.py [--asked | --suggest] [DATA_DIR] < title (with --suggest, the reason on the lines after it)"
 
 
-def quoted(text):
-    return '"%s"' % text if text else "(no title recorded)"
-
-
 def suggest(session, directory, lines):
-    title = lines[0].strip() if lines else ""
+    title = " ".join(lines[0].split()) if lines else ""
     why = "\n".join(lines[1:]).strip()
     if not title:
         print("Not noted: nothing on standard input.")
@@ -73,19 +72,28 @@ def suggest(session, directory, lines):
         return 1
     plan = title_plan(session, directory)
     was = (read_title(plan) or {}).get("title", "")
+    if " ".join(was.split()) == title:
+        print('Not noted: "%s" is the title already.' % title)
+        return 1
     try:
-        noted = note_suggestion(plan, session, was, title, why, latest=False)
+        earlier = note_suggestion(plan, session, was, title, why, latest=False)
     except OSError as e:
         print("Not noted: the titling record could not be written (%s)." % e)
         return 1
-    print(NOTED % (quoted(was), quoted(" ".join(title.split()))) if noted else NOTED_AGAIN % quoted(" ".join(title.split())))
-    return 0 if noted else 1
+    if earlier:
+        print(NOTED_AGAIN % (title, utc_minute(earlier["at"]) if earlier["at"] else "an unrecorded time"))
+        return 1
+    print(NOTED % title)
+    return 0
 
 
 def main():
     flags = [a for a in sys.argv[1:] if a.startswith("--")]
-    if any(f not in FLAGS for f in flags) or len(set(flags)) > 1:
+    if any(f not in FLAGS for f in flags):
         print(USAGE)
+        return 2
+    if len(set(flags)) > 1:
+        print(BOTH)
         return 2
     sys.argv[1:] = [a for a in sys.argv[1:] if not a.startswith("--")]
     asked, suggesting = "--asked" in flags, "--suggest" in flags

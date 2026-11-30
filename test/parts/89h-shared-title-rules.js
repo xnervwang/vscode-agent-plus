@@ -16,12 +16,14 @@ const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 /* Each goes stale: a date, a percentage or a word about progress where it cannot be part of the work's name. */
 const STALE = ['Release 2026-11-30', '修复构建 2026/1/5', '11月30日发布', '2026年11月计划', 'Notes for Nov 30', 'Plan 3rd March',
   'Parser rewrite 50%', 'Indexer ９０％', 'WIP parser', 'Parser (done)', '【进行中】修复构建', '修复构建（已完成）', 'Fix the build - done',
-  'Done: fix build', 'Fix build — blocked', '修复构建：已完成', 'TODO: cache', 'Parser rewrite | in progress', '[merged] Parser'];
+  'Done: fix build', 'Fix build — finished', '修复构建：已完成', 'Parser rewrite | in progress', '[completed] Parser', 'Parser (3/5)',
+  'Step 2 of 5: parser', '✅ Parser', '百分之五十的测试'];
 /* None of these is refused: the same words name the work here. */
 const KEPT = ['Show done rows', '隐藏已完成', '已完成的行归档', 'Rows in progress get a timer', 'Get it done', 'Make it work in May',
   'Parser v2.1.3', 'PG 18-19 upgrade', 'JetBrains 2024.1 plugin', 'Mark as done/undone', 'Follow-up done right', 'Sign-off flow',
   'Complete rewrite of the parser', 'Done button styling', 'Q4 roadmap', '进行中的行显示计时', 'Fix 3/4 layout', 'Top 10 tasks',
-  'May 2x speed'];
+  'May 2x speed', 'TODO: cache', 'Unblocked vacuum', 'Pending requests', 'Fix build — blocked', 'may 5 retries', 'Plan for 2026-11',
+  'Parser 3/5 split'];
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
@@ -120,6 +122,7 @@ with open(titling, encoding='utf-8') as fh:
 out['cmdAgain'] = retitle(['--suggest'], '  Port   the parser \\nSame title, another reason.')[:2]
 out['cmdNoWhy'] = retitle(['--suggest'], 'Something else')[:2]
 out['cmdStale'] = retitle(['--suggest'], 'Parser 50%\\nHalf done.')[:2]
+out['cmdSame'] = retitle(['--suggest'], 'Fix the build\\nIt already says it.')[:2]
 with open(titling, encoding='utf-8') as fh:
     out['titlingAfter'] = len(json.load(fh)['suggested'])
 
@@ -136,19 +139,19 @@ print(json.dumps(out, ensure_ascii=False))
     { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   let got = {};
   try { got = JSON.parse(r.stdout); } catch (_) { got = { status: r.status, err: (r.stderr || '').slice(-800) }; }
-  const WIDE = (w) => `the title is ${w} wide, where a CJK character counts 2 and any other character 1, and the limit is 32: shorten it by at least ${w - 32}`;
+  const WIDE = (w) => `the title is ${w} wide and the limit is 32, a CJK character counting 2 and any other 1; shorten it to 32 or less`;
 
   eq(got.stale, [], 'a date, a percentage, or a word about progress in brackets or set off by a colon, a dash or a bar is refused');
   eq(got.kept, [], 'the same words are kept where they can name the work: inside the title, after a space, or in a version or a range');
   eq(got.staleAsked, [], 'a rename the user asked for is not held to the word list');
-  eq(got.staleSays, 'the title has a date in it (2026-11-30), which goes stale: name the work instead', 'a stale part is named in the refusal');
+  eq(got.staleSays, 'the title has "2026-11-30", a date, which goes stale; name the work instead', 'a stale part is named in the refusal');
   eq(got.width, [null, WIDE(33), null, WIDE(34), null],
     'a title wider than 32 is refused with how much to cut, a CJK character counting 2, also when the user asked; runs of white space count once');
-  eq(got.user, ['the user set the current title, so it is renamed only when they ask; suggest the new title to the user in your reply instead', null],
+  eq(got.user, ['the user chose the current title "Fix the build", so only the user\'s own request renames it; suggest the new title to the user in your reply instead', null],
     'while the user\'s title stands a rename is refused with a pointer to suggesting one, unless the user asked');
-  eq(got.self && got.self.slice(0, 2), [`the current title was set by the conversation itself at ${got.self && got.self[2]}, and a title is changed at most once a day unless the user asks; the earliest next rename is ${got.self && got.self[3]}`, null],
+  eq(got.self && got.self.slice(0, 2), [`it was renamed by the conversation itself at ${got.self && got.self[2]}, and the next rename can come no sooner than ${got.self && got.self[3]}`, null],
     'within a day of the conversation\'s own rename another is refused with the earliest next time, unless the user asked');
-  eq([/set by a supervisor at/.test(got.supervisor || ''), got.dayOld, got.extension], [true, null, null],
+  eq([/renamed by its supervisor at/.test(got.supervisor || ''), got.dayOld, got.extension], [true, null, null],
     'a supervisor\'s rename holds for a day as well; after a full day, or after a title the agent or extension set, a rename goes ahead');
   eq([got.unknownBy, got.unreadable, got.none], [['user', true], [null, null], null],
     'a record with an unknown "by" reads as the user\'s; one that does not parse, or none at all, holds nothing back');
@@ -156,20 +159,21 @@ print(json.dumps(out, ensure_ascii=False))
   eq(got.cmdUser && [got.cmdUser[0], got.cmdUser[2]], [1, null], 'retitle.py writes no request while the user\'s title stands');
   eq(got.cmdUser && /retitle\.py --suggest/.test(got.cmdUser[1]), true, 'and says to note a suggestion with --suggest');
   eq(got.cmdAsked, [0, true], 'retitle.py --asked sends a request with "asked": true');
-  eq(got.cmdBoth && got.cmdBoth[0], 2, '--asked and --suggest together are a usage error');
+  eq(got.cmdBoth, [2, 'Not renamed: asked and suggest do not go together: a title the user asked for is set, a suggestion is only recorded.'],
+    '--asked and --suggest together are refused');
   eq(got.cmdSuggest && got.cmdSuggest[0], 0, 'retitle.py --suggest records a suggestion');
-  eq(got.cmdSuggest && [/from "Fix the build" to "Port the parser"/.test(got.cmdSuggest[1]), /retitle\.py --asked/.test(got.cmdSuggest[1])], [true, true],
-    'and says to suggest it once, from the current title to the new one, and to rename with --asked only if the user agrees');
+  eq(got.cmdSuggest && got.cmdSuggest[1], 'Not renamed: "Port the parser" is recorded as a suggestion. Suggest it to the user in your reply, saying why; '
+    + 'if the user agrees, run retitle.py --asked with it.', 'and says to suggest it in the reply, and to rename with --asked only if the user agrees');
   const s = (got.titling && got.titling.suggested) || [];
   eq([got.titling && got.titling.format, got.titling && got.titling.last, s.length, s[0] && s[0].key, s[0] && s[0].from, s[0] && s[0].to,
     s[0] && s[0].why, s[0] && typeof s[0].at], [1, null, 1, SID, 'Fix the build', 'Port the parser', 'The work moved from the build to the parser.', 'number'],
   'the suggestion goes into the conversation\'s titling record, keyed by itself, with no "last"');
-  eq([got.cmdAgain, got.cmdNoWhy, got.cmdStale && got.cmdStale[0], got.titlingAfter],
-    [[1, 'Not noted: "Port the parser" is already suggested for this conversation; do not suggest it again.'],
-      [1, 'Not noted: give the reason on the lines after the title.'], 1, 1],
-    'the same title is noted once; a suggestion needs a reason and passes the word list');
-  eq([got.noteFirst, got.noteSame, got.noteOtherKey, (got.noted && got.noted.suggested || []).length, got.noted && got.noted.last],
-    [true, false, true, 2, { at: 1764500000003, kind: 'rename', key: 'k3' }],
+  eq([got.cmdAgain && got.cmdAgain[0], /^Not noted: "Port the parser" was suggested here already, at \d{4}-\d\d-\d\d \d\d:\d\d UTC; do not suggest it again\.$/.test(got.cmdAgain && got.cmdAgain[1]),
+    got.cmdNoWhy, got.cmdStale && got.cmdStale[0], got.cmdSame, got.titlingAfter],
+    [1, true, [1, 'Not noted: give the reason on the lines after the title.'], 1, [1, 'Not noted: "Fix the build" is the title already.'], 1],
+    'the same title is noted once, with when it was; a suggestion needs a reason, passes the word list and differs from the current title');
+  eq([got.noteFirst, got.noteSame && got.noteSame.why, got.noteOtherKey, (got.noted && got.noted.suggested || []).length, got.noted && got.noted.last],
+    [null, 'why', null, 2, { at: 1764500000003, kind: 'rename', key: 'k3' }],
     'note_suggestion keeps one entry per conversation and title; note_renamed sets "last"');
   eq(got.recent, [12, null], 'recent_titling gives the minutes since the last rename or suggestion within 30 minutes, and nothing after');
   if (got.err) note(got.err);

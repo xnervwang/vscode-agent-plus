@@ -702,29 +702,37 @@ TITLE_WIDTH = 32
 TITLE_EVERY = 24 * 3600
 # A supervisor that renames or suggests a title again within this long is told to ask the user first.
 TITLE_SOON = 30 * 60
-MAX_SUGGESTED = 100
+MAX_SUGGESTED = 50
 
-# What goes stale in a title, kept narrow: a title that names the work in words like these is refused only where the
-# word cannot be part of the work's name. Dates in numbers or with a month's name and a day; any number followed by a
-# percent sign; and a word about progress in brackets, or set off at the start or end by a colon, a dash or a bar.
-_MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?"
-          r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
+# What goes stale in a title, kept narrow: a title is refused only for what cannot be part of the work's name. OpenCode
+# Agent Plus keeps the same list for its set_title (src/host/title-record.js).
+#   a date: 2026-11-30 or 2026/11/30, 2026年11月, 11月30日, or a month's name, capitalised, with a day (Nov 30, 3 March);
+#     not a year and month alone, a weekday, or "today";
+#   a percentage: a number before % or ％, or 百分之;
+#   a progress word: WIP anywhere, and the others in PROGRESS_WORDS only in brackets or set off at the start or end by a
+#     colon, a dash or a bar, since a title such as "Show done rows" names work about progress;
+#   a progress count: a fraction in brackets, (3/5), or "step 3 of 5";
+#   a progress mark: a check mark.
+# Left out on purpose: blocked, waiting, pending, TODO, fixed and resolved, which name the work in titles such as
+# "Unblocked vacuum" and "Pending requests".
+_MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?"
+          r"|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)")
 _DAY = r"\d{1,2}(?:st|nd|rd|th)?"
-PROGRESS_WORDS = ("wip", "done", "finished", "complete", "completed", "in progress", "in-progress", "blocked", "on hold",
-                  "paused", "pending", "todo", "to do", "waiting", "fixed", "merged", "shipped",
-                  u"已完成", u"完成", u"进行中", u"未完成", u"待定", u"暂停", u"阻塞", u"等待中", u"已解决", u"已修复",
-                  u"已合入", u"搞定")
+PROGRESS_WORDS = ("done", "finished", "unfinished", "completed", "in progress", "in-progress",
+                  u"已完成", u"未完成", u"完成了", u"进行中", u"处理中", u"已解决", u"已搞定", u"搞定了", u"已结束", u"已合入")
 _WORD = "(?:%s)" % "|".join(re.escape(w) for w in sorted(PROGRESS_WORDS, key=len, reverse=True))
 _SEP_AFTER = u"(?:-\\s|[–—:：|｜·])"
 _SEP_BEFORE = u"(?:\\s-|[–—:：|｜·])"
 STALE = (
     ("a date", re.compile(r"(?<!\d)(?:19|20)\d\d[-/]\d{1,2}[-/]\d{1,2}(?!\d)")),
     ("a date", re.compile(u"(?<!\\d)\\d{4}\\s*年\\s*\\d{1,2}\\s*月|(?<!\\d)\\d{1,2}\\s*月\\s*\\d{1,2}\\s*[日号]")),
-    ("a date", re.compile(r"(?<![a-z])%s\.? %s(?![0-9a-z])|(?<![0-9a-z])%s %s(?![a-z])" % (_MONTH, _DAY, _DAY, _MONTH), re.I)),
-    ("a percentage", re.compile(u"\\d\\s*[%％]")),
-    ("a word about progress", re.compile(r"(?<![a-z])wip(?![a-z])", re.I)),
-    ("a word about progress", re.compile(u"[\\[(（【]\\s*%s\\s*[\\])）】]" % _WORD, re.I)),
-    ("a word about progress", re.compile(u"^\\s*%s\\s*%s|%s\\s*%s\\s*[.!。！]?\\s*$" % (_WORD, _SEP_AFTER, _SEP_BEFORE, _WORD), re.I)),
+    ("a date", re.compile(r"(?<![A-Za-z])%s\.? %s(?![0-9A-Za-z])|(?<![0-9A-Za-z])%s %s(?![A-Za-z])" % (_MONTH, _DAY, _DAY, _MONTH))),
+    ("a percentage", re.compile(u"\\d\\s*[%％]|百分之")),
+    ("a progress word", re.compile(r"(?<![a-z])wip(?![a-z])", re.I)),
+    ("a progress word", re.compile(u"[\\[(（【]\\s*%s\\s*[\\])）】]" % _WORD, re.I)),
+    ("a progress word", re.compile(u"^\\s*%s\\s*%s|%s\\s*%s\\s*[.!。！]?\\s*$" % (_WORD, _SEP_AFTER, _SEP_BEFORE, _WORD), re.I)),
+    ("a progress count", re.compile(u"[\\[(（【]\\s*\\d+\\s*/\\s*\\d+\\s*[\\])）】]|(?<![a-z])step \\d+ of \\d+(?![0-9a-z])", re.I)),
+    ("a progress mark", re.compile(u"[✅✔☑✓]")),
 )
 
 
@@ -799,19 +807,23 @@ def _change_titling(plan, change):
 
 
 def note_suggestion(plan, key, was, to, why, now_ms=None, latest=True):
-    """Adds a title suggestion for conversation `key` to the titling record beside `plan`. Returns False, writing
-    nothing, when the same `to` is already suggested for `key`. With `latest` it also becomes the record's `last`."""
+    """Adds a title suggestion for conversation `key` to the titling record beside `plan` and returns None; when the
+    same `to` is already suggested for `key`, writes nothing and returns that earlier suggestion. With `latest` the new
+    one also becomes the record's `last`."""
     at = int(now_ms if now_ms is not None else time.time() * 1000)
     to = " ".join(str(to).split())
+    earlier = []
 
     def change(record):
-        if any(s["key"] == key and " ".join(s["to"].split()) == to for s in record["suggested"]):
+        earlier.extend(s for s in record["suggested"] if s["key"] == key and " ".join(s["to"].split()) == to)
+        if earlier:
             return False
         record["suggested"].append({"key": key, "from": str(was or ""), "to": to, "why": str(why or "").strip(), "at": at})
         if latest:
             record["last"] = {"at": at, "kind": "suggest", "key": key}
         return True
-    return _change_titling(plan, change)
+    _change_titling(plan, change)
+    return earlier[0] if earlier else None
 
 
 def note_renamed(plan, key, now_ms=None):
@@ -842,11 +854,11 @@ def title_fault(title, asked=False):
         return "the title is empty"
     wide = width(text)
     if wide > TITLE_WIDTH:
-        return ("the title is %d wide, where a CJK character counts 2 and any other character 1, and the limit is %d: "
-                "shorten it by at least %d" % (wide, TITLE_WIDTH, wide - TITLE_WIDTH))
+        return ("the title is %d wide and the limit is %d, a CJK character counting 2 and any other 1; shorten it to %d "
+                "or less" % (wide, TITLE_WIDTH, TITLE_WIDTH))
     stale = None if asked else stale_in(text)
     if stale:
-        return "the title has %s in it (%s), which goes stale: name the work instead" % (stale[0], stale[1])
+        return 'the title has "%s", %s, which goes stale; name the work instead' % (stale[1], stale[0])
     return ""
 
 
@@ -856,14 +868,14 @@ def title_rule(record, now_ms=None):
     if not record:
         return None
     if record["by"] == "user":
-        return "user", ("the user set the current title, so it is renamed only when they ask; suggest the new title to "
-                        "the user in your reply instead")
+        return "user", ('the user chose the current title "%s", so only the user\'s own request renames it; suggest the '
+                        "new title to the user in your reply instead" % record["title"])
     now = now_ms if now_ms is not None else time.time() * 1000
     at = record["at"]
     if record["by"] in ("self", "supervisor") and at and now - at < TITLE_EVERY * 1000:
-        who = "the conversation itself" if record["by"] == "self" else "a supervisor"
-        return "daily", ("the current title was set by %s at %s, and a title is changed at most once a day unless the "
-                         "user asks; the earliest next rename is %s" % (who, utc_minute(at), utc_minute(at + TITLE_EVERY * 1000)))
+        who = "the conversation itself" if record["by"] == "self" else "its supervisor"
+        return "daily", ("it was renamed by %s at %s, and the next rename can come no sooner than %s"
+                         % (who, utc_minute(at), utc_minute(at + TITLE_EVERY * 1000)))
     return None
 
 
