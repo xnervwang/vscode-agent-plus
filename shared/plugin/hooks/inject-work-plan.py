@@ -85,12 +85,21 @@ TITLE_HINT = ("If this conversation's title no longer names its work, the retitl
 
 
 def managed(path, payload):
-    """Whether a supervisor manages this conversation, by the supervisors' table in the plan's folder. False where the
-    plugin has no steward_table.py, or the table cannot be read."""
+    """Whether a lead supervisor manages this conversation: by the supervisors' table in the plan's folder where the
+    plugin has steward_table.py, otherwise by the <session id>.steward.json an extension keeps beside the plan (OpenCode
+    Agent Plus writes one naming the lead). False when neither names one or neither can be read."""
     try:
         import steward_table
         key = steward_table.managed_id(str(payload.get("session_id") or ""))
         return bool(key) and bool(steward_table.stewards_of(steward_table.read(os.path.dirname(path)), key))
+    except ImportError:
+        pass
+    except Exception:
+        return False
+    try:
+        with open(path[:-len(".json")] + ".steward.json", encoding="utf-8") as f:
+            lead = json.load(f).get("lead")
+        return isinstance(lead, dict) and all(isinstance(lead.get(k), str) and lead.get(k) for k in ("sourceId", "sessionId"))
     except Exception:
         return False
 

@@ -6,7 +6,8 @@
 /*
  * The injection's reminder about the conversation's title, run with each agent's plan_agent.py: on the first injection
  * after a compaction, and on the first that finds a new top-level row while the title record is a day old or missing;
- * once for each, within the injection's length; and never for a conversation a supervisor manages.
+ * once for each, within the injection's length; and never for a conversation a lead supervisor manages, whether the
+ * supervisors' table or OpenCode Agent Plus's .steward.json says so.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -106,4 +107,34 @@ module.exports = async ({ eq, note, tmp, root }) => {
       eq([/work plan/.test(after), HINT.test(after)], [true, false], 'claude: a conversation a supervisor manages is not reminded of its title');
     }
   }
+
+  /* OpenCode Agent Plus has no supervisors' table beside its hooks; it keeps <session id>.steward.json beside the plan,
+     naming the lead, or a null lead while only observers watch. */
+  const hooks = path.join(tmp('hint-hooks-opencode'), 'hooks');
+  fs.mkdirSync(hooks, { recursive: true });
+  for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
+  fs.copyFileSync(path.join(shared, 'opencode', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+  const OSID = 'ses_df3c28ab2ffe0TYFbXAnoBpqy6';
+  const rows = () => [{ title: 'Ship it', state: 'doing' }, { title: 'Later', state: 'todo' }];
+  let turns = 0;
+  const grows = (name, steward) => {
+    const data = tmp(`hint-opencode-${name}`);
+    const file = path.join(data, OSID + '.json');
+    if (steward) fs.writeFileSync(file.replace(/\.json$/, '.steward.json'), JSON.stringify({ format: 1, stewards: [], ...steward }));
+    const run = () => {
+      const r = cp.spawnSync(python, ['-B', path.join(hooks, 'inject-work-plan.py'), data],
+        { input: JSON.stringify({ session_id: OSID, turn_id: `o${++turns}`, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8',
+          env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+      try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return `exit ${r.status}: ${(r.stderr || '').slice(-300)}`; }
+    };
+    fs.writeFileSync(file, JSON.stringify({ nodes: rows() }));
+    run();
+    fs.writeFileSync(file, JSON.stringify({ nodes: rows().concat([{ title: 'Port the parser', state: 'todo' }]) }));
+    return run();
+  };
+  const led = grows('led', { lead: { sourceId: 'claude-code-plus', sessionId: LEAD, title: 'Lead', open: true } });
+  const watched = grows('watched', { lead: null });
+  const alone = grows('alone', null);
+  eq([/work plan/.test(led), HINT.test(led), HINT.test(watched), HINT.test(alone)], [true, false, true, true],
+    'opencode: a conversation whose .steward.json names a lead is not reminded of its title; one only observers watch, or none, is');
 };
