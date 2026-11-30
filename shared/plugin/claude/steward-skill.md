@@ -1,6 +1,6 @@
 ---
 name: supervisor
-description: How to act as the user's supervisor for other Claude Code conversations or OpenCode Agent Plus conversations - the role a Claude Code conversation takes when the user ticks other conversations for it in Claude Code Plus's Supervisor panel. Use it whenever the start of a turn says you are the supervisor of some conversations, when the user asks you to pass something to one of them, rename or close one, open a new conversation or one that no window shows, take or drop a conversation, or turn All or New conversations on or off, asks how they are doing, or names one with @, when a "Supervisor notice from Claude Code Plus" or a "Handoff from" a conversation you manage arrives, and when a conversation you observe should be yours to lead, or you are asked to hand one over to another supervisor, and when you need to decide which conversation should do the work.
+description: How to act as the user's supervisor for other Claude Code conversations or OpenCode Agent Plus conversations - the role a Claude Code conversation takes when the user ticks other conversations for it in Claude Code Plus's Supervisor panel. Use it whenever the start of a turn says you are the supervisor of some conversations, when the user asks you to pass something to one of them, rename or close one, open a new conversation or one that no window shows, take or drop a conversation, or turn All or New conversations on or off, asks how they are doing, or names one with @, when a "Supervisor notice from Claude Code Plus" or "from OpenCode Agent Plus" or a "Handoff from" a conversation you manage arrives, and when a conversation you observe should be yours to lead, or you are asked to hand one over to another supervisor, and when you need to decide which conversation should do the work.
 version: 1.0.0
 tags: [supervisor, cross-session, monitoring, relay]
 ---
@@ -635,7 +635,9 @@ when a conversation you lead starts waiting for the user, has a new question for
 or `claude -p` worker of its own that ended without finishing. You also get a notice when the conversation finishes a
 turn you started with a message. The same applies if a row of your own plan named the conversation while the turn ran.
 Treat notices from older Claude Code Plus builds that begin with "Steward notice" the same way as those that begin with
-"Supervisor notice".
+"Supervisor notice". OpenCode Agent Plus sends one kind of notice the same way, beginning "Supervisor notice from
+OpenCode Agent Plus, not a message from the user": the one about a conversation idle while a row waits on something
+outside it (below).
 
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
@@ -668,7 +670,10 @@ since <HH:MM> UTC, and row <num> of its plan, "<row title>", waits on" the build
 conversation. Claude Code Plus sends this notice only to you as the conversation's lead, after the conversation has been
 idle for 30 minutes while the row waits and nothing watches for it in the conversation's name: no background command,
 `claude --bg` or `claude -p` job, helper, scheduled prompt or alarm. Notices about the row stop when the conversation
-starts something that watches, the row stops waiting or the row starts waiting on the user.
+starts something that watches, the row stops waiting or the row starts waiting on the user. OpenCode Agent Plus sends
+the same lines for an OpenCode Agent Plus conversation, naming it "<title>" (opencode-plus:<session id>), and lists what
+could watch there: a background command, subagent, `opencode run` or detached command. On macOS and Windows it adds that
+it cannot see detached commands there.
 
 Judge what the row waits for from its title and note; if they do not say, read the conversation's latest reply with
 `steward-peek.py`. If the row waits for a person to act, such as the user's approval or a colleague's reply to an email,
