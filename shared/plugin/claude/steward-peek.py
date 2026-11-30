@@ -9,8 +9,9 @@
     python3 steward-peek.py <session id> [<plugin data directory>]
     python3 steward-peek.py --said <session id> [<plugin data directory>]
 
-Prints the conversation's state from Claude Code's session records, its plan's open rows with the questions it has
-for the user, and the text it wrote after the user's last message, without tool calls, tool output or thinking.
+Prints the conversation's title and who set it, from the title record beside its plan (plan_common.read_title), its
+state from Claude Code's session records, its plan's open rows with the questions it has for the user, and the text it
+wrote after the user's last message, without tool calls, tool output or thinking.
 
 --said prints the user's latest messages in that conversation instead, oldest first, each with its time: what was
 typed into it, also while a turn ran, and not messages from other sessions or notices. A message a steward sent there
@@ -32,7 +33,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plan_common import OPEN_STATES, STEWARD_NOTICES, children, listed, open_tail  # noqa: E402
+from plan_common import (OPEN_STATES, STEWARD_NOTICES, TITLE_EVERY, children, listed, open_tail, read_title,  # noqa: E402
+                         utc_minute)
 import plan_agent as A  # noqa: E402
 from proc_alive import alive  # noqa: E402
 import agent_states  # noqa: E402
@@ -95,6 +97,26 @@ def plan_lines(path):
 
     walk(plan.get("nodes") if isinstance(plan, dict) else None, "")
     return out or ["(no open rows)"]
+
+
+def title_line(plan, table, key, now_ms=None):
+    """The title of conversation `key` and who set it, from the title record beside `plan`."""
+    rec = read_title(plan) if plan else None
+    if not rec or not rec["title"]:
+        known = steward_table.title_of(table, key)
+        return 'title: %swho set it is not recorded.' % ('"%s"; ' % known if known else "")
+    at = " at %s" % utc_minute(rec["at"]) if rec["at"] else ""
+    by = rec["by"]
+    if by == "user":
+        return 'title: "%s", set by the user%s; suggest a change instead of renaming it.' % (rec["title"], at)
+    if by == "extension":
+        return 'title: "%s", set automatically by its agent or extension%s.' % (rec["title"], at)
+    who = "the conversation itself" if by == "self" else "the supervisor %s" % steward_table.name_of(table, rec["steward"]) \
+        if rec["steward"] else "a supervisor"
+    now = now_ms if now_ms is not None else time.time() * 1000
+    again = rec["at"] + TITLE_EVERY * 1000
+    wait = "; not to be renamed again before %s unless the user asks" % utc_minute(again) if rec["at"] and now < again else ""
+    return 'title: "%s", set by %s%s%s.' % (rec["title"], who, at, wait)
 
 
 def transcript(sid):
@@ -226,6 +248,7 @@ def peek_other(key, directory, said_only):
         print_said(found)
         return 0
     print("source: " + steward_table.label_of(key))
+    print(title_line(plan, steward_table.read(directory), key))
     print("state: " + agent_states.words(agent_states.read().get(key)))
     print("plan:")
     for line in plan_lines(plan) if plan else ["(where its plan is was not recorded; the Supervisor panel records it when the "
@@ -255,6 +278,7 @@ def main(argv):
     directory = argv[2] if len(argv) > 2 else A.FALLBACK
     if steward_table.is_other(sid):
         return peek_other(sid, directory, False)
+    print(title_line(os.path.join(directory, sid + ".json"), steward_table.read(directory), sid))
     print("state: " + state_of(sid))
     print("plan:")
     for line in plan_lines(os.path.join(directory, sid + ".json")):
