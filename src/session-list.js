@@ -936,7 +936,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       { name: 'openTab', title: 'Open in Tab', group: '1_open', when: 'row && !here && canTab' },
       { name: 'openSidebar', title: 'Open in Sidebar', group: '1_open', when: 'row && !here && canSidebar' },
       { name: 'rename', title: 'Rename', group: '2_edit', when: 'row && renamable' },
-      { name: 'color', title: 'Text Color', group: '2_edit', when: 'row', submenu: 'color' },
+      { name: 'color', title: 'Title Color', group: '2_edit', when: 'row', submenu: 'color' },
       { name: 'pin', title: 'Pin', group: '3_pin', when: 'row && !pinned && !archived', rows: 'pinnable', plural: 'Pin {n} Conversations' },
       { name: 'unpin', title: 'Unpin', group: '3_pin', when: 'row && pinned', rows: 'pinned', plural: 'Unpin {n} Conversations' },
       { name: 'newGroupFrom', title: 'New Group from Conversation', group: '4_group', when: 'row && !archived', plural: 'New Group from {n} Conversations', rows: 'groupable' },
