@@ -2002,7 +2002,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         const dot = document.querySelector('.sl-dot.d-red'), title = row(term) && row(term).querySelector('.sl-title');
         return { here: here && st(here).backgroundColor, away: away && st(away).borderTopColor, awayFill: away && st(away).backgroundColor, awayWidth: away && st(away).borderTopWidth,
           dot: dot && st(dot).backgroundColor, body: st(document.body).backgroundColor, cursorTerm: row(term) && st(row(term)).cursor,
-          cursorWindow: row(other) && st(row(other)).cursor, termColor: title && title.style.color, termOpacity: title && st(title).opacity };
+          cursorWindow: row(other) && st(row(other)).cursor, termColor: title && title.style.color, termOpacity: title && st(title).opacity,
+          otherOpacity: row(other) && st(row(other).querySelector('.sl-title')).opacity };
       }, [SLT.other, SLT.ocTerm]);
       const cur = await pixelOf(sl.locator('.sl-section[data-key="ungrouped"] .sl-row.sl-current').first(), 0.6, 3);
       const head = await pixelOf(sl.locator('.sl-section[data-key="ungrouped"] > .sl-head'), 0.6, 0.5);
@@ -2049,13 +2050,14 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slTheme(THEMES.hcDark);
     d = await drawn();
     judge('hcDark', d, { tint: false });
-    check(Number(d.css.termOpacity) === 0.7, 'hcDark: in a high contrast theme the title of a row open somewhere else is faded less, so that it stays readable', d.css);
-    await look('sessions-stripes-hc-dark', { expect: 'The same close view in the dark high contrast theme, on black: the stripe of Fix the sessions page filter is a solid blue that is easy to see, the hollow stripes of OpenCode in a terminal and Open in another window are outlined in the same blue, the purple title of OpenCode in a terminal is fainter than the other titles yet still easy to read, and the UNGROUPED band has the theme\'s lines above and below it; the row in front has a dark blue tint.' },
+    check(Number(d.css.otherOpacity) === 0.7 && Number(d.css.termOpacity) === 1,
+      'hcDark: in a high contrast theme the title of a row open somewhere else is faded less, and one with a title colour not at all, so that it stays readable', d.css);
+    await look('sessions-stripes-hc-dark', { expect: 'The same close view in the dark high contrast theme, on black: the stripe of Fix the sessions page filter is a solid blue that is easy to see, the hollow stripes of OpenCode in a terminal and Open in another window are outlined in the same blue, the title of Open in another window is fainter than the other titles yet still easy to read, the purple title of OpenCode in a terminal is not faded and is easy to read against the black, and the UNGROUPED band has the theme\'s lines above and below it; the row in front has a dark blue tint.' },
       await box());
     await slTheme(THEMES.hcLight);
     d = await drawn();
     judge('hcLight', d, { tint: false });
-    check(Number(d.css.termOpacity) === 0.7, 'hcLight: the light high contrast theme fades it less too', d.css);
+    check(Number(d.css.otherOpacity) === 0.7 && Number(d.css.termOpacity) === 1, 'hcLight: the light high contrast theme does the same', d.css);
     await look('sessions-stripes-hc-light', { expect: 'In the light high contrast theme, on white: a solid dark blue stripe on Fix the sessions page filter, easy to see, hollow stripes of the same blue on OpenCode in a terminal and Open in another window.' },
       await box());
     await slTheme(THEMES.dark);

@@ -191,6 +191,10 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .vscode-high-contrast .sl-row.sl-elsewhere .sl-title, .vscode-high-contrast .sl-row.sl-elsewhere .sl-logo-img, .vscode-high-contrast .sl-row.sl-elsewhere .sl-time,
 .vscode-high-contrast-light .sl-row.sl-elsewhere .sl-title, .vscode-high-contrast-light .sl-row.sl-elsewhere .sl-logo-img,
 .vscode-high-contrast-light .sl-row.sl-elsewhere .sl-time { opacity: .7; }
+/* A title colour from the theme is already darker than its text on black (or lighter on white), and faded as well it
+   drops below a readable contrast, so it keeps its strength; the logo, the time and the hollow stripe still mark the
+   row. */
+.vscode-high-contrast .sl-row.sl-elsewhere .sl-title.sl-tinted, .vscode-high-contrast-light .sl-row.sl-elsewhere .sl-title.sl-tinted { opacity: 1; }
 .sl-marks { flex: 0 1 auto; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .sl-marks:empty { display: none; }
 .sl-crown, .sl-unread { display: inline-flex; line-height: 1; }

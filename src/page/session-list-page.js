@@ -255,6 +255,7 @@
     r.style.paddingLeft = row.depth ? `${8 + Math.min(row.depth, 3) * 16}px` : '';
     if (!r._editing) markTitle(r);
     r._p.title.style.color = themeColor(row.color);
+    r._p.title.classList.toggle('sl-tinted', !!row.color);
     const marks = [];
     if (row.steward) { const c = el('span', 'sl-crown'); c.appendChild(icon('crown')); c.title = 'A supervisor: it looks after other conversations'; marks.push(c); }
     if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; marks.push(u); }
