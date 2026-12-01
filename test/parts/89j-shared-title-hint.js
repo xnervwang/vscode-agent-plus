@@ -56,7 +56,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const after = inject(p);
       const next = inject(p);
       eq([HINT.test(first), HINT.test(after), HINT.test(next)], [false, true, false],
-        `${agent}: the first injection after a compaction reminds the conversation of its title, and the one after it does not`);
+        `${agent}: the first injection after a compaction carries the title reminder, and the one after it does not`);
       eq([/Rename only for a clear reason/.test(after), /sums up the whole work, not the latest step/.test(after),
         /A title the user set is not renamed; suggest a new one in your reply instead/.test(after)], [true, true, true],
       `${agent}: the reminder says to rename only for a clear reason, to sum up the work, and to suggest rather than rename a title the user set`);

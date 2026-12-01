@@ -345,7 +345,7 @@ For each rename, close, or open request, say in your reply in one line what you 
 
 Consider changing a title on your own initiative only when a notice about the conversation arrives and you are reading
 its plan and latest reply. Do not look for titles to change. If you observe the conversation, do not rename it or record
-a title suggestion. The script refuses both.
+a title suggestion (`--suggest-title`, below). The script refuses both.
 
 Change it only for one of these reasons:
 
@@ -358,8 +358,8 @@ Read the first line of output from `steward-peek.py <session id>` for the title 
 conversation itself, a supervisor, or its agent or extension automatically.
 
 For a rename you initiate, keep the title at most 32 wide. Count each CJK or full-width character, or emoji, as 2 and
-each other character as 1. Leave out dates, percentages and progress words. Leave a user-set title in place, and wait at
-least 24 hours after the last rename by the conversation itself or a supervisor.
+each other character as 1. Leave out dates, percentages and progress words such as "done". Leave a user-set title in
+place, and wait at least 24 hours after the last rename by the conversation itself or a supervisor.
 
 The script refuses a rename that breaks any of these rules, though it refuses a progress word such as "done" only in
 brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and, for the
@@ -684,9 +684,9 @@ since <HH:MM> UTC, and row <num> of its plan, "<row title>", waits on" the build
 conversation.
 
 Claude Code Plus sends this notice only to you as the conversation's lead, after the conversation has been idle for 30
-minutes while the row waits and nothing of the conversation's own watches for it: no background command, `claude --bg`
-or `claude -p` job, helper, scheduled prompt or alarm. Notices about the row stop when the conversation starts something
-that watches, the row stops waiting or starts waiting on the user.
+minutes while the row waits and nothing of the conversation's own watches for what the row waits on: no background
+command, `claude --bg` or `claude -p` job, helper, scheduled prompt or alarm. Notices about the row stop when the
+conversation starts something that watches, the row stops waiting or starts waiting on the user.
 
 OpenCode Agent Plus sends the same lines for its own conversations, naming one "<title>" (opencode-plus:<session id>),
 and lists what could watch there: a background command, subagent, `opencode run` or detached command. On macOS and
@@ -799,9 +799,10 @@ a point in time, or a long task elsewhere.
 ### Waiting with a background command
 
 If such a row waits on one definite result that a command can check, such as a single GitHub test run or release
-workflow finishing, do not use an alarm. Start one Bash command with `run_in_background` that checks in a loop and exits
-as soon as the result is in. While it waits, no model runs and you take no turns. When the command exits, Claude Code
-wakes you. Give the loop a time limit, such as 30 minutes, and start it again if it ends before the result is in.
+workflow finishing, do not use an alarm. Start one command with the Bash tool and `run_in_background` set that checks in
+a loop and exits as soon as the result is in. While it waits, no model runs and you take no turns. When the command
+exits, Claude Code wakes you. Give the loop a time limit, such as 30 minutes, and start it again if it ends before the
+result is in.
 
 ### Recurring alarms
 
@@ -814,11 +815,12 @@ While any row of your plan waiting on `build` or `other` is open and you cannot 
 recurring alarm that wakes you every 15 to 30 minutes. When it fires, check each of those rows and move it forward if
 you can. When the last one closes, delete the 15-to-30-minute alarm with `CronDelete`.
 
-When the user says they are leaving or going to sleep, set a recurring alarm for every 5 minutes. Set `durable` to
-`true` so the alarm survives a window restart. Each time it fires, check the conversations you lead and any rows waiting
-on `build` or `other`. Keep this alarm until the user tells you to stop, then delete it. If any rows waiting on `build`
-or `other` are still open then and you cannot check them with a command, create the 15-to-30-minute alarm again.
+When the user says they are leaving or going to sleep, create a recurring alarm for every 5 minutes with `CronCreate`,
+and set `durable` to `true` so the alarm survives a window restart. Each time it fires, check the conversations you lead
+and any rows waiting on `build` or `other`. Keep this alarm until the user tells you to stop, then delete it. If any
+rows waiting on `build` or `other` are still open then and you cannot check them with a command, create the
+15-to-30-minute alarm again.
 
 Keep one alarm at a time. Before you create one with `CronCreate`, check `CronList`. If the 15-to-30-minute alarm is
-running when the user leaves, delete it with `CronDelete` before you create the 5-minute alarm. In the alarm's prompt,
+running when the user leaves, delete it with `CronDelete` before you create the 5-minute alarm. In each alarm's prompt,
 say that this is an alarm, not a message from the user, and state what to check.

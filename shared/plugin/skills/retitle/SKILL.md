@@ -24,7 +24,7 @@ Otherwise, rename only for one of these reasons:
 
 Do not rename more than once for the same reason. The agent or its extension may set or regenerate the title. That alone is no reason to change it back.
 
-If the user set the title by hand or asked for it, the VS Code window that hosts this conversation refuses to change it unless the user asks again. If a new title would help, record it as a suggestion first (How to rename shows how). Then suggest it once in your reply and say why. If the user agrees, rename and mark it as asked for.
+If the user set the title by hand or asked for it, the VS Code window that hosts this conversation refuses to change it unless the user asks again. If a new title would help, record it as a suggestion first (see How to rename). Then suggest it once in your reply and say why. If the user agrees, rename and mark it as asked for.
 
 Without a request from the user, you can change a title that this conversation or its supervisor set at most once in 24 hours. If the window refuses for this reason, its reply gives the earliest time you can rename again.
 
