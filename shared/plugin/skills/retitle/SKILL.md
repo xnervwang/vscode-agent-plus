@@ -42,7 +42,7 @@ Leave out dates, percentages, progress words such as "done" or "WIP" in any lang
 
 If the user asked for this rename in this turn, mark it that way. The window honors that mark only if the user typed their latest message in this conversation no more than 30 minutes before the request. A message a supervisor sent for the user does not count. For a rename that meets these conditions, only the width limit applies.
 
-The VS Code window hosting this conversation checks that the request came from this conversation and renames it. It usually answers within about 15 seconds and takes at most about 25 seconds.
+The VS Code window hosting this conversation checks that the request came from this conversation and renames it. It usually answers within about 15 seconds, and within about 25 at most.
 
 ## What the answer means
 
