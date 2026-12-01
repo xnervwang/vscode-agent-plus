@@ -339,6 +339,10 @@ class AnswerView {
   html, body { height: 100%; margin: 0; }
   body { box-sizing: border-box; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px;
     font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
+  /* VS Code keeps views side by side in a panel at a minimum width; in a panel narrower than they need, it lays them
+     out wider anyway and the panel cuts off their right end. The page cannot see that cut, so close to that minimum it
+     keeps a wider margin on the right. */
+  @media (max-width: 240px) { body { padding-right: 26px; } }
   #empty { color: var(--vscode-descriptionForeground); margin-top: 4px; }
   #main { display: none; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
   #conversation { font-weight: 600; }

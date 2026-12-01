@@ -713,6 +713,19 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     return { width, scroll: document.documentElement.scrollWidth, out, status: st.offsetParent ? Math.round(st.getBoundingClientRect().width) : 0 };
   });
   const fitsWide = (x) => !!x && x.scroll <= x.width && !x.out && x.status * 2 >= x.width;
+  /* Where the Answer view's page sits in the window, in CSS pixels: the right edge of what the panel shows, the view's
+     pane, the frame VS Code lays over it, the width the page is given, and the right edge of the box and the buttons. */
+  const answerBox = async (f) => {
+    const frame = await (async () => { try { const e = await f.frameElement(); return e ? await e.boundingBox() : null; } catch (_) { return null; } })();
+    const p = await pane('agentPlus.answer').boundingBox().catch(() => null);
+    const shown = await page.evaluate(() => { const c = document.querySelector('[id="workbench.parts.panel"] .content'); return c ? c.getBoundingClientRect().right : null; });
+    const doc = await f.evaluate(() => ({ width: document.documentElement.clientWidth,
+      edge: Math.max(...[document.getElementById('text'), ...document.querySelectorAll('#bar button')].filter((e) => e.offsetParent)
+        .map((e) => e.getBoundingClientRect().right)) }));
+    const r = (v) => Math.round(v * 10) / 10;
+    return { shown: shown === null ? null : r(shown), pane: p ? [r(p.x), r(p.x + p.width)] : null, frame: frame ? [r(frame.x), r(frame.x + frame.width)] : null,
+      page: doc.width, edge: frame ? r(frame.x + doc.edge) : null };
+  };
   const answers = () => src('return src.state.answers;');
   let answer = null;
 
@@ -1148,6 +1161,13 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!shown && shown.question === Q1 && /^Row 1: Pick the release branch/.test(shown.row), 'agentPlus.answerQuestionOf shows that conversation\'s question in the Answer view', shown);
     /* In a short window the box takes the focus and the page scrolls the question out of a panel that low. */
     await showConversations();
+    if (f) {
+      await sleep(500);
+      const fits = await answerFits(f), where = await answerBox(f);
+      console.log(`  width ${JSON.stringify({ fits, where })}`);
+      check(fits.scroll <= fits.width && !fits.out, 'beside the side bar the Answer view\'s page fits its width: nothing scrolls sideways, no button runs past its edge', { fits, where });
+      check(where.edge !== null && where.shown !== null && where.edge <= where.shown + 0.5, 'and the box and the buttons end inside what the panel shows', where);
+    }
     await look('plan-summary-answer', { expect: 'The Answer view shows Asked about the release branch with Row 1: Pick the release branch, the question Release from main or from the hotfix branch?, and a box to answer in.' },
       pane('agentPlus.answer'));
     await openNotes();
