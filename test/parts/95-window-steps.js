@@ -37,6 +37,6 @@ module.exports = ({ eq, tmp, root }) => {
   const release = workflow('release.yml');
   eq([/schedule:\n(\s+#.*\n)?\s+- cron: '\d+ \d+ \* \* \*'/.test(yml), /\n  push:\n(\s+#.*\n)?\s+branches: \['ci\/\*\*'\]\n/.test(yml),
     /\n  workflow_call:\n/.test(yml), /push:\n\s+branches: \[main\]/.test(workflow('check.yml')),
-    /\n  vscode:\n\s+uses: \.\/\.github\/workflows\/vscode\.yml\n/.test(release), /\n  publish:\n\s+needs: vscode\n/.test(release)],
-  [true, true, true, true, true, true], 'the window tests run daily and before each release is published; pushes to main run check.yml instead');
+    !/vscode\.yml/.test(release), /\n  publish:\n(?:\s+#.*\n)*\s+runs-on:/.test(release) && /the tagged commit is on main/i.test(release)],
+  [true, true, true, true, true, true], 'the window tests run daily, and a release publishes a commit already on main, checked in the publish job, without running them again; pushes to main run check.yml instead');
 };
