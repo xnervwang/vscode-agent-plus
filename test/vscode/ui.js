@@ -2641,15 +2641,17 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       return false;
     };
     const subFocus = () => sl.evaluate(() => { const b = document.querySelector('.sl-ctx-sub'); return b && b.contains(document.activeElement) ? document.activeElement.textContent.trim() : ''; });
+    /* The submenu marks the row's colour, and opens on it. */
+    const subTicked = () => sl.evaluate(() => { const t = document.querySelector('.sl-ctx-sub .sl-ctx-item .sl-checked'); return t ? t.closest('.sl-ctx-item').textContent.trim() : ''; });
     const onText = await focusOn('Title Color');
     await page.keyboard.press('ArrowRight');
-    const byRight = await until(subFocus, 3000, 100);
-    check(onText && byRight === 'Default', 'the right arrow key on Title Color opens its submenu, on its first item', byRight);
+    const byRight = await until(subFocus, 3000, 100), ticked = await subTicked();
+    check(onText && !!ticked && byRight === ticked, 'the right arrow key on Title Color opens its submenu, on the colour it ticks', { byRight, ticked });
     await page.keyboard.press('ArrowLeft');
     const back = await until(() => sl.evaluate(() => !document.querySelector('.sl-ctx-sub') && document.activeElement && document.activeElement.textContent.replace('›', '').trim()), 3000, 100);
     check(back === 'Title Color', 'the left arrow key closes it again, back on Title Color', back);
     await page.keyboard.press('Enter');
-    check(await until(subFocus, 3000, 100) === 'Default', 'and Enter opens it as well');
+    check(await until(subFocus, 3000, 100) === ticked, 'and Enter opens it as well');
     await slClose();
     await sideBarWidth(230);
     await showSessions('agentPlus.sessions');
@@ -2924,7 +2926,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await sl.locator('.sl-new-agent').click();
     const m = await slMenu();
     check(!!m && sameList(m, ['Codex', 'Claude Code', 'OpenCode']), 'the New bar\'s logo opens a list of the agents', m);
-    await look('sessions-new-menu', { pointer: true, expect: 'Under the New bar\'s logo, a small menu listing Codex, Claude Code and OpenCode, each with its logo, with a tick in a column before Claude Code\'s logo only, as the agents filter marks its choices.' }, sidebarBox());
+    const onTick = await sl.evaluate(() => { const f = document.activeElement; return f && f.classList.contains('sl-ctx-item') ? [f.textContent.trim(), !!f.querySelector('.sl-checked')] : null; });
+    check(!!onTick && onTick[0] === 'Claude Code' && onTick[1], 'it opens with the ticked agent focused, so the highlight and the tick are on one item', onTick);
+    await look('sessions-new-menu', { pointer: true, expect: 'Under the New bar\'s logo, a small menu listing Codex, Claude Code and OpenCode, each with its logo, with a tick in a column before Claude Code\'s logo only, as the agents filter marks its choices. The highlighted item is Claude Code, the ticked one.' }, sidebarBox());
     await slItem('Claude Code').click();
     await until(() => sl.evaluate(() => /Claude Code/.test(document.querySelector('.sl-new-agent').getAttribute('aria-label'))), 5000, 200);
     await sl.locator('.sl-new-half[data-where="sidebar"]').click();

@@ -635,6 +635,9 @@
     box.addEventListener('mouseover', (e) => { const b = e.target.closest('.sl-ctx-item'); if (b && document.activeElement !== b) b.focus({ preventScroll: true }); });
     return { box, buttons };
   }
+  /* The item a menu opens on: the ticked one of a menu that marks a single choice, as the focus is drawn like a choice
+     and two marked items would disagree; otherwise the first. */
+  const startOf = (items, buttons) => buttons[items.findIndex((it) => it.checked && !it.checkbox)] || buttons[0];
   const rectOf = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.left + b.width, top: b.top, bottom: b.top + b.height }; };
   /* A menu given `rebuild` stays open after a pick and is drawn again from it, as the agents' checkboxes are. */
   function openCtx(x, y, items, run, { rebuild = null } = {}) {
@@ -656,7 +659,8 @@
       moved: false, opening: -1, openTimer: 0 };
     box.style.left = `${mainLeft(x, box.offsetWidth, items.some((it) => it.submenu))}px`;
     box.style.top = `${fitTop(y, box.offsetHeight)}px`;
-    if (buttons[0]) buttons[0].focus();
+    const first = startOf(items, buttons);
+    if (first) first.focus();
   }
   const stopTimer = () => { if (cm && cm.timer) { clearTimeout(cm.timer); cm.timer = 0; } };
   const stopOpen = () => { if (cm && cm.openTimer) { clearTimeout(cm.openTimer); cm.openTimer = 0; } if (cm) cm.opening = -1; };
@@ -728,7 +732,8 @@
       parent.setAttribute('aria-expanded', 'true');
       Object.assign(cm, { sub: box, subButtons: buttons, subAt: i });
     }
-    if (focus && cm.subButtons[0]) cm.subButtons[0].focus();
+    const first = focus && startOf(cm.items[i].submenu, cm.subButtons);
+    if (first) first.focus();
   }
   function closeSub(focusParent) {
     stopTimer();
