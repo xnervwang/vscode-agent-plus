@@ -42,7 +42,7 @@
     "steps": ["plan-bar-colours"], "looks": ["plan-bar-dark", "plan-bar-light", "plan-bar-hc-dark", "plan-bar-hc-light", "plan-states-dark", "plan-states-light"],
     "settings": [], "commands": [], "views": ["agentPlus.workPlan"] },
   { "id": "plan-notice", "what": "A row above the plan that the conversation's agent puts there, for example when its work plan plugin is not installed, and that runs the agent's command when clicked",
-    "steps": ["plan-notice"], "looks": ["plan-notice"], "settings": [], "commands": [], "views": [] },
+    "steps": ["plan-notice"], "looks": ["plan-notice", "plan-notice-hover"], "settings": [], "commands": [], "views": [] },
   { "id": "unknown-rows", "what": "A row in a state this version does not know, a plan in a newer format, and a plan that does not parse, each marked as such",
     "steps": ["plan-unknown"], "looks": ["plan-unknown"], "settings": [], "commands": [], "views": [] },
   { "id": "show-conversations", "what": "The Conversations button in the Work plan view's title bar, and the status bar entry, N conversations need you (listed when you hover over it) or Conversations M, both showing the Conversations view",
