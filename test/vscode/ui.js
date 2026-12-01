@@ -2761,6 +2761,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await look('sessions-search', { expect: 'A search box under the chips holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: Review the archive sweep in Ungrouped, and Archived long ago in ARCHIVED.' }, sidebarBox());
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
+    const closed = await until(() => sl.evaluate(() => { const b = document.querySelector('.sl-search'); return !!b && b.classList.contains('sl-hidden') && !b.offsetParent; }), 5000, 200);
+    check(!!closed, 'the first Escape empties the search box, and the second closes it');
     await sl.locator('.sl-chip[data-chip="needs"]').click();
     const needsYou = await slWait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title).sort(); return sameList(s, [SLT.askrun, SLT.ask, SLT.perm].sort()); });
     await sl.locator('.sl-chip[data-chip="running"]').click();

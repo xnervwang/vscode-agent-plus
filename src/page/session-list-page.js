@@ -1118,7 +1118,9 @@
     if (e.key === 'Escape') {
       e.preventDefault();
       closeCtx();
-      if (ui.search) { ui.search = ''; keep(); filter(); } else if (selection.size) select([]); else highlight(null);
+      /* The first Escape in the search box empties it and hands the keys to the list, so this one closes the box. */
+      if (ui.search) { ui.search = ''; keep(); filter(); } else if (ui.searchOpen) { ui.searchOpen = false; keep(); filter(); }
+      else if (selection.size) select([]); else highlight(null);
       return;
     }
     /* Typing in the list starts a search, as in Claude Code's list. */
