@@ -12,7 +12,7 @@ The title appears in the editor tab and in the Agent Plus conversation list. You
 
 ## When to rename
 
-If a supervisor manages this conversation, the supervisor looks after its title. Rename it yourself only if the user asks in this turn.
+If a supervisor manages this conversation (its messages to you begin "Sent by the supervisor"), the supervisor looks after its title. Rename it yourself only if the user asks in this turn.
 
 Otherwise, rename only for one of these reasons:
 
@@ -24,9 +24,9 @@ Otherwise, rename only for one of these reasons:
 
 Do not rename more than once for the same reason. The agent or its extension may set or regenerate the title. That alone is no reason to change it back.
 
-If the user set the title by hand or asked for it, the window refuses to change it unless the user asks again. If a new title would help, record it as a suggestion first. Then suggest it once in your reply and say why. If the user agrees, mark the rename as one the user asked for.
+If the user set the title by hand or asked for it, the VS Code window that hosts this conversation refuses to change it unless the user asks again. If a new title would help, record it as a suggestion first (How to rename shows how). Then suggest it once in your reply and say why. If the user agrees, rename and mark it as asked for.
 
-Without a request from the user, you can change a title that this conversation or its supervisor set at most once a day. If the window refuses for this reason, its reply gives the earliest time you can rename again.
+Without a request from the user, you can change a title that this conversation or its supervisor set at most once in 24 hours. If the window refuses for this reason, its reply gives the earliest time you can rename again.
 
 ## What makes a good title
 
@@ -42,7 +42,7 @@ Leave out dates, percentages, progress words such as "done" or "WIP" in any lang
 
 If the user asked for this rename in this turn, mark it that way. The window honors that mark only if the user typed their latest message in this conversation no more than 30 minutes before the request. A message a supervisor sent for the user does not count. For a rename that meets these conditions, only the width limit applies.
 
-The VS Code window hosting this conversation checks that the request came from this conversation and renames it. It usually answers within about 15 seconds and takes at most about 25 seconds. A suggestion is only recorded; nothing is renamed.
+The VS Code window hosting this conversation checks that the request came from this conversation and renames it. It usually answers within about 15 seconds and takes at most about 25 seconds.
 
 ## What the answer means
 

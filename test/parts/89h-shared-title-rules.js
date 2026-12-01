@@ -18,7 +18,7 @@ const STALE = ['Release 2026-11-30', '修复构建 2026/1/5', '修复2026-11-30'
   'Parser rewrite 50%', 'Indexer ９０％', 'WIP parser', 'Parser (done)', '【进行中】修复构建', '修复构建（已完成）', 'Fix the build - done',
   'Done: fix build', 'Fix build — finished', '修复构建：已完成', 'Parser rewrite | in progress', '[completed] Parser', 'Parser (3/5)',
   'Step 2 of 5: parser', '✅ Parser', '百分之五十的测试'];
-/* None of these is refused: the same words name the work here. */
+/* Kept: here the same words name the work. */
 const KEPT = ['Show done rows', '隐藏已完成', '已完成的行归档', 'Rows in progress get a timer', 'Get it done', 'Make it work in May',
   'Parser v2.1.3', 'PG 18-19 upgrade', 'JetBrains 2024.1 plugin', 'Mark as done/undone', 'Follow-up done right', 'Sign-off flow',
   'Complete rewrite of the parser', 'Done button styling', 'Q4 roadmap', '进行中的行显示计时', 'Fix 3/4 layout', 'Top 10 tasks',

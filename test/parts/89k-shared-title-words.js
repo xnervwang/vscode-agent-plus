@@ -18,7 +18,7 @@ module.exports = async ({ eq, root }) => {
   const renaming = flat((steward.split(/^### Renaming$/m)[1] || '').split(/^## /m)[0]);
   const want = ['a notice about the conversation arrives', 'Do not look for titles to change', 'If you observe the conversation, do not rename it',
     'The title started out generic or as a placeholder', 'clearly turned to different work', 'sums up the conversation\'s work as a whole',
-    'width of 32', 'Leave a user-set title in place', '24 hours', 'within the past 30 minutes, ask the user in your reply before renaming',
+    'at most 32 wide', 'Leave a user-set title in place', '24 hours', 'within the past 30 minutes, ask the user in your reply before renaming',
     '--suggest-title <session id>', 'Suggest the title to the user once in your reply', '--said-at "<time>"', 'steward-peek.py --said <your own session id>',
     'only the width limit of 32 applies', 'OpenCode Agent Plus conversation'];
   eq([!!renaming.trim(), want.filter((x) => !renaming.includes(x)), /at most 200 characters/.test(steward), /It refuses `--rename`/.test(steward)], [true, [], false, false],
@@ -27,8 +27,8 @@ module.exports = async ({ eq, root }) => {
 
   const template = fs.readFileSync(path.join(plugin, 'skills', 'retitle', 'SKILL.md'), 'utf8');
   const body = flat(template);
-  const shared = ['If a supervisor manages this conversation, the supervisor looks after its title', 'still generic or a placeholder',
-    'clearly turned to different work', 'record it as a suggestion first', 'at most once a day', 'Sum up the work as a whole',
+  const shared = ['the supervisor looks after its title', 'still generic or a placeholder',
+    'clearly turned to different work', 'record it as a suggestion first', 'at most once in 24 hours', 'Sum up the work as a whole',
     'width at or below 32', 'refuses a wider title without cutting it', 'progress counts such as (3/5)', 'no more than 30 minutes',
     'Recorded as a suggestion'];
   eq([shared.filter((x) => !body.includes(x)), /80 characters|Fewer than 40|It may be shorter/.test(body), template.split(/^\{\{how\}\}$/m).length - 1],

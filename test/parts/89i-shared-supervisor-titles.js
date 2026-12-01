@@ -129,7 +129,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'a rename the user asked for still has the width limit; --said-at needs --rename and a time');
   }
 
-  /* Another agent's conversation: the rename goes to the window with the source; its title record is read where the table recorded its plan. */
+  /* Another agent's conversation: its title record is read where the table recorded its plan. */
   {
     const renamed = await relay(LEAD, ['--rename', O], { input: 'Docs pass, part two' });
     const req = renamed.asked[0] || {};

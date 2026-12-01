@@ -798,8 +798,8 @@ def read_titling(plan):
 
 
 def _change_titling(plan, change):
-    """Reads the titling record beside `plan`, lets `change` alter it, and writes it back whole when `change` returns
-    True. Returns what `change` returned. Raises OSError when it cannot be written."""
+    """Reads the titling record, lets `change` alter it, and writes it back whole when `change` returns True. Returns
+    what `change` returned. Raises OSError when it cannot be written."""
     path = side_file(plan, TITLING_SUFFIX)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with plan_lock(path):
@@ -935,7 +935,7 @@ def request_retitle(session_id, title, directory=None, via="command", wait=RETIT
     """Asks the extension to rename the conversation `session_id` to `title`, and waits for its answer.
 
     The title goes into the request as given, once check_title has passed it; the host cleans it of runs of white space
-    and of its own marks. `asked` says the user asked for this rename: the request then carries "asked": true, and the
+    and of its own marks. `asked` marks a rename the user asked for: the request then carries "asked": true, and the
     window renames only if the user typed a message there shortly before.
 
     Returns {"outcome", "reason", "title"}. When a window answers, the outcome is the host's: "done" with the title it

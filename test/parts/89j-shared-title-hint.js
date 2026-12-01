@@ -84,7 +84,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       inject(old);
       old.write(nodes().concat([{ title: 'Port the parser', state: 'todo' }]));
       eq([HINT.test(inject(young)), HINT.test(inject(old))], [false, true],
-        `${agent}: a new top-level row reminds only when the title was set a day ago or more`);
+        `${agent}: a new top-level row brings the reminder only when the title was set at least a day earlier`);
     }
     {
       const big = [];

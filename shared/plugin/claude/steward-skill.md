@@ -344,8 +344,8 @@ For each rename, close, or open request, say in your reply in one line what you 
 ### Renaming
 
 Consider changing a title on your own initiative only when a notice about the conversation arrives and you are reading
-its plan and latest reply. Do not look for titles to change. If you observe the conversation, do not rename it or
-suggest a title. The script refuses both.
+its plan and latest reply. Do not look for titles to change. If you observe the conversation, do not rename it or record
+a title suggestion. The script refuses both.
 
 Change it only for one of these reasons:
 
@@ -357,12 +357,13 @@ Choose a title that sums up the conversation's work as a whole.
 Read the first line of output from `steward-peek.py <session id>` for the title and who set it: the user, the
 conversation itself, a supervisor, or its agent or extension automatically.
 
-For a rename you initiate, keep the title within a width of 32. Count each CJK or full-width character, or emoji, as 2
-and each other character as 1. Leave out dates, percentages and progress words. Leave a user-set title in place, and
-wait at least 24 hours after the last rename by the conversation itself or a supervisor. The script refuses a rename
-that breaks any of these rules, though it refuses a progress word such as "done" only in brackets or when set off at the
-start or end of the title by a colon, a dash or a bar. It prints the reason and, for the 24-hour check, the earliest
-time you can rename again.
+For a rename you initiate, keep the title at most 32 wide. Count each CJK or full-width character, or emoji, as 2 and
+each other character as 1. Leave out dates, percentages and progress words. Leave a user-set title in place, and wait at
+least 24 hours after the last rename by the conversation itself or a supervisor.
+
+The script refuses a rename that breaks any of these rules, though it refuses a progress word such as "done" only in
+brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and, for the
+24-hour check, the earliest time you can rename again.
 
 If your last rename or title suggestion for any conversation was within the past 30 minutes, ask the user in your reply
 before renaming, and rename only once they agree. Within that interval, the script prints "Your last rename or title
@@ -398,11 +399,11 @@ python3 <this plugin>/hooks/steward-relay.py --rename <session id> --said-at "<t
 EOF
 ```
 
-The window checks the user's message as it does for `--transfer`. For a user-requested rename, only the width limit of
-32 applies. The rename does not count toward the 30-minute interval.
+The window checks the user's message as it does for `--transfer` (Moving conversations to another supervisor). For a
+user-requested rename, only the width limit of 32 applies. The rename does not count toward the 30-minute interval.
 
-Use the conversation key for an OpenCode Agent Plus conversation. Follow the same steps for renames and title
-suggestions. The rename goes through Agent Plus.
+Use the `opencode-plus:<session id>` key for an OpenCode Agent Plus conversation. Follow the same steps for renames and
+title suggestions. The rename goes through Agent Plus.
 
 ## Archiving conversations
 
@@ -663,14 +664,14 @@ says the message "was not sent" quotes the queued message and gives the reason: 
 has stopped trying to send it. Send it again if it still applies.
 
 If a notice says "it is unclear whether the message you sent" reached the conversation, check its latest messages with
-`steward-peek.py --said` and its session id. Send the message again only if it is missing.
+`steward-peek.py --said` and its session id, and send the message again only if it is missing.
 
 ### A conversation that has stopped
 
-In the "Conversations you manage changed:" list, a line that says a conversation "has been stopped for <N> minutes"
-lists its plan rows still in progress. It says the turn has ended, the conversation is not waiting for the user and it
-runs no background work. You get this notice once per stop, after those conditions have held for 20 minutes with no
-alarm set by the conversation.
+In the notice's list headed "Conversations you manage changed:", a line that says a conversation "has been stopped for
+<N> minutes" lists its plan rows still in progress. It says the turn has ended, the conversation is not waiting for the
+user and it runs no background work. You get this notice once per stop, after those conditions have held for 20 minutes
+with no alarm set by the conversation.
 
 Read its latest reply and plan with `steward-peek.py` to judge whether it is stuck or waiting for something else. If it
 is stuck, send it a message the usual way to carry on, or tell the user. Do not change its plan, close its rows, or
@@ -693,7 +694,7 @@ Windows it adds that it cannot see detached commands there.
 
 Judge what the row waits for from its title and note; if they do not say, read the conversation's latest reply with
 `steward-peek.py`. If the row waits for a person to act, such as the user's approval or a colleague's reply to an email,
-send nothing, do not tell the user and reply `[[quiet]]`.
+send nothing, do not tell the user and reply `[[quiet]]`, which Claude Code Plus does not show.
 
 Otherwise, send the conversation one message: if a command can detect the event, such as a CI run finishing, a job
 ending or a pull request getting a new comment, ask it to start one background command that exits when the event happens
@@ -715,12 +716,12 @@ with "This is the last notice about this row."
 In "Conversations you manage changed:", a line that says a Claude Code conversation "finished a turn the user started by
 typing in it directly, not through you" replaces that turn's "finished its turn." line. You get it only if a row of your
 own plan names the conversation or the conversation has a question waiting for the user. The line includes the first
-line the user typed. "Its plan says:" gives the conversation's doing, progress and next. If its plan has nothing newer,
-"Its reply began:" gives the first lines of its reply.
+line the user typed. "Its plan says:" gives the `doing`, `progress` and `next` of its plan. If its plan has nothing
+newer than that message, "Its reply began:" gives the first lines of its reply.
 
-Update the rows of your own plan that the message affects. Do not pass on a question the user answered there, and close
-any row of your plan that waits for its answer. If the user gave a new direction, follow it. Do not send the user's
-words to that conversation again.
+Update the rows of your own plan that the user's message affects. Do not pass on a question the user answered there, and
+close any row of your plan that waits for its answer. Follow any new direction the user gave there. Do not send the
+user's words to that conversation again.
 
 ### Two processes on one conversation
 
@@ -798,9 +799,9 @@ a point in time, or a long task elsewhere.
 ### Waiting with a background command
 
 If such a row waits on one definite result that a command can check, such as a single GitHub test run or release
-workflow finishing, do not use an alarm. Start one command with `run_in_background` that checks in a loop and exits as
-soon as the result is in. While it waits, no model runs and you take no turns. When the command exits, Claude Code wakes
-you. Give the loop a time limit, such as 30 minutes, and start it again if it ends before the result is in.
+workflow finishing, do not use an alarm. Start one Bash command with `run_in_background` that checks in a loop and exits
+as soon as the result is in. While it waits, no model runs and you take no turns. When the command exits, Claude Code
+wakes you. Give the loop a time limit, such as 30 minutes, and start it again if it ends before the result is in.
 
 ### Recurring alarms
 
@@ -819,5 +820,5 @@ on `build` or `other`. Keep this alarm until the user tells you to stop, then de
 or `other` are still open then and you cannot check them with a command, create the 15-to-30-minute alarm again.
 
 Keep one alarm at a time. Before you create one with `CronCreate`, check `CronList`. If the 15-to-30-minute alarm is
-running when the user leaves, delete it with `CronDelete` before you create the 5-minute alarm. In the prompt, say that
-this is an alarm, not a message from the user, and state what to check.
+running when the user leaves, delete it with `CronDelete` before you create the 5-minute alarm. In the alarm's prompt,
+say that this is an alarm, not a message from the user, and state what to check.
