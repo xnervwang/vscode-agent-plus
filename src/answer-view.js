@@ -353,6 +353,7 @@ class AnswerView {
     color: var(--vscode-input-foreground); background: var(--vscode-input-background);
     border: 1px solid var(--vscode-input-border, transparent); }
   textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+  textarea:disabled { opacity: 0.5; cursor: default; }
   /* The status keeps at least 60% of the bar's width, so in a narrow view it moves to a line of its own above the
      buttons, and the buttons wrap to the right instead of running out of the view. */
   #bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }

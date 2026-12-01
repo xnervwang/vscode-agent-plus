@@ -3126,6 +3126,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!s && s.status === 'Restricted Mode: this window does not send answers. Trust the workspace to send one.' && !s.box && !s.send
       && s.placeholder === '', 'the Answer view shows the question, says Restricted Mode sends no answer, and has its box and Send disabled, '
       + 'with no placeholder saying Ctrl+Enter sends', s);
+    const faded = f && await f.evaluate(() => Number(getComputedStyle(document.getElementById('text')).opacity));
+    check(faded > 0 && faded < 1, 'the disabled box is drawn faded, like the disabled Send, rather than as an empty box to type in', faded);
     const mine = (() => { try { return fs.readdirSync(path.join(profile.shared, 'attention')).filter((n) => fs.statSync(path.join(profile.shared, 'attention', n)).mtimeMs > launchedAt); } catch (_) { return []; } })();
     check(!mine.length, 'and the window writes nothing to the folder the windows share', mine);
     await showSessions('agentPlus.sessions');
