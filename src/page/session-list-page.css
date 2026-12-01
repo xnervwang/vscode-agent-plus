@@ -39,6 +39,9 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-tight .sl-new-half:not(.sl-primary) { flex: none; }
 .sl-tight .sl-new-half:not(.sl-primary) > :not(.sl-place) { display: none; }
 .sl-tight .sl-new-half:not(.sl-primary) > .sl-place { display: inline-flex; }
+.sl-tighter .sl-new-agent { padding: 0 6px; }
+.sl-tighter .sl-new-agent > svg.sl-icon { display: none; }
+.sl-tightest .sl-new-half.sl-primary { flex-shrink: 1; }
 .sl-new-half + .sl-new-half { border-left: 1px solid var(--vscode-sideBar-background); }
 .sl-new-half > span { overflow: hidden; text-overflow: ellipsis; }
 .sl-new-half.sl-primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }

@@ -1947,9 +1947,11 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       .map((r) => [r.querySelector('.sl-title').textContent, r.scrollWidth, r.clientWidth]));
     check(!over.length, 'in a narrow side bar every row still fits, its title cut short', over);
     const tight = await sl.evaluate(() => { const b = document.querySelector('.sl-new'), p = b.querySelector('.sl-new-half.sl-primary span'), o = b.querySelector('.sl-new-half:not(.sl-primary) .sl-place');
-      return { tight: b.classList.contains('sl-tight'), whole: !!p && p.scrollWidth <= p.clientWidth + 1, icon: !!o && getComputedStyle(o).display !== 'none' }; });
+      return { tight: b.classList.contains('sl-tight'), whole: !!p && p.scrollWidth <= p.clientWidth + 1, icon: !!o && getComputedStyle(o).display !== 'none',
+        bar: [b.scrollWidth, b.clientWidth] }; });
     check(tight.tight && tight.whole && tight.icon, 'and the New bar keeps New in tab whole, showing the other half as a side bar icon', tight);
-    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, and beside it a small side bar icon in place of New in sidebar.' }, sidebarBox());
+    check(tight.bar[0] <= tight.bar[1] + 1, 'and nothing in the New bar runs past its right end', tight);
+    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar, and at the right end the hourglass button whole inside the bar\'s border. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
     await sideBarWidth(420);
   });
 

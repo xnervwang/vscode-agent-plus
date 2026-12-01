@@ -104,12 +104,18 @@
   for (const b of [newAgent, newTab, newSide, newTemp]) b.removeAttribute('title');
   const nameButton = (b, text) => { if (b.getAttribute('aria-label') !== text) b.setAttribute('aria-label', text); };
   /* A bar too narrow for both labels keeps the default half's label and shows the other half as an icon, rather than
-     as a label cut down to a letter or two. */
+     as a label cut down to a letter or two. Narrower still, the agent's button drops its arrow and then the default
+     half's label is cut, as the bar hides what runs past its end and the temporary toggle is there. */
   function fitNew() {
-    newBar.classList.remove('sl-tight');
+    newBar.classList.remove('sl-tight', 'sl-tighter', 'sl-tightest');
     const other = [newTab, newSide].find((b) => !b.classList.contains('sl-primary'));
     const label = other && other.querySelector('span');
-    if (label && label.scrollWidth > label.clientWidth + 1) newBar.classList.add('sl-tight');
+    if (!label || label.scrollWidth <= label.clientWidth + 1) return;
+    newBar.classList.add('sl-tight');
+    for (const next of ['sl-tighter', 'sl-tightest']) {
+      if (newBar.scrollWidth <= newBar.clientWidth + 1) return;
+      newBar.classList.add(next);
+    }
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitNew()).observe(newBar);
   /*
