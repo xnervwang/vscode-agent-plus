@@ -347,7 +347,7 @@ Consider changing a title on your own initiative only when a notice about the co
 its plan and latest reply. Do not look for titles to change. If you observe the conversation, do not rename it or record
 a title suggestion (`--suggest-title`, below). The script refuses both.
 
-Even then, change it only for one of these reasons:
+When you lead the conversation and the user has not asked, change its title only for one of these reasons:
 
 - The title started out generic or as a placeholder, and the topic is now clear.
 - The discussion has clearly turned to different work.
@@ -806,10 +806,10 @@ result is in.
 
 ### Recurring alarms
 
-Use a recurring alarm only when you cannot write a command to check a row or while the user is away (below) and you need
-to check the conversations you lead at regular intervals. Each time the alarm fires, it wakes you for a whole turn. If
-you have nothing to do, you reply only "-", and your panel keeps a row of empty tool calls for that turn. Delete the
-alarm as soon as you no longer need it.
+Use a recurring alarm only when you cannot write a command to check what one of your `build` or `other` rows waits for,
+or while the user is away (below) and you need to check the conversations you lead at regular intervals. Each time the
+alarm fires, it wakes you for a whole turn. If you have nothing to do, you reply only "-", and your panel keeps a row of
+empty tool calls for that turn. Delete the alarm as soon as you no longer need it.
 
 While any row of your plan waiting on `build` or `other` is open and you cannot check it with a command, keep a
 recurring alarm that wakes you every 15 to 30 minutes. When it fires, check each of those rows and move it forward if
