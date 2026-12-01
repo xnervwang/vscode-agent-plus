@@ -151,7 +151,7 @@ module.exports = async ({ eq, root, tmp }) => {
       timing: fast, delayMs: 0, home });
     await l.putBack();
     l.dispose();
-    eq([r, ran, c.files[SW], control.state.said.some((m) => /another window is changing/.test(m.message))], ['locked', false, text(wl.NEW), true],
+    eq([r, ran, c.files[SW], control.state.said.some((m) => /Another window is changing/.test(m.message))], ['locked', false, text(wl.NEW), true],
       'while another window of this machine holds it, nothing runs, and a put-back here leaves the file alone and says why');
     fs.unlinkSync(held);
   }

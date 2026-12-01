@@ -1073,7 +1073,7 @@ function create(host, opts = {}) {
     refreshWorkPlan: () => { plans.clear(); workplan.signature = ''; refreshPlans(); refreshConversations(true); },
     openWorkPlanFile: async (element) => {
       const file = (element && element.plan && element.plan.file) || (workplan.shown() && workplan.shown().file);
-      if (!file) { noticeTime.info(vscode, 'Agent Plus: the conversation in front is not keeping a work plan.'); return; }
+      if (!file) { noticeTime.info(vscode, 'The conversation in front is not keeping a work plan.'); return; }
       await vscode.window.showTextDocument(vscode.Uri.file(file));
     },
     /* Modal, because the description is the thing being read. It shows the whole description, which is bounded where it
@@ -1158,7 +1158,7 @@ function create(host, opts = {}) {
       const c = conversationOf(t.sourceId, t.sessionId);
       const row = sources.get(target, 'row');
       const q = c && ((typeof row === 'string' && c.questions.find((x) => x.row === row)) || c.questions[0]);
-      if (!q) { noticeTime.info(vscode, 'Agent Plus: no question in that conversation\'s plan is waiting for your answer.'); return; }
+      if (!q) { noticeTime.info(vscode, 'No question in that conversation\'s plan is waiting for your answer.'); return; }
       await commands.answerQuestion(questionOf(c, q));
     },
     /* The conversations the status bar counts, then those that stopped with a reply not read yet. */

@@ -66,12 +66,12 @@ module.exports = async ({ eq, root, tmp }) => {
     control.state.config[KEY] = 'raise';
     const c = client({ [`${app}/product.json`]: '{"commit":"root-owned"}', [file]: text(32) }, { refuse: 'EACCES' });
     control.state.documents[file] = c.files[file];
-    if (pick) control.answer('could not change VS Code\'s request limit', pick);
+    if (pick) control.answer('Could not change VS Code\'s request limit', pick);
     const h = { vscode, context: { globalState: fake.memento() }, say: () => {}, trusted: () => true };
     const l = limit.create(h, { where: () => ({ fs: c.fs, at: c.at, local: false, appRoot: app, commit: 'root-owned' }), timing: fast, delayMs: 0, home });
     await l.check();
     l.dispose();
-    const warning = control.state.said.find((s) => /could not change/.test(s.message));
+    const warning = control.state.said.find((s) => /Could not change/.test(s.message));
     return { buttons: warning && warning.buttons, onDisk: c.files[file], inEditor: control.state.documents[file],
       shown: control.state.shown.map((e) => [e.document.uri.path === file, !!(e.options && e.options.preview === false), e.revealed.length]),
       told: control.state.said.filter((s) => /Retry as/.test(s.message)).length, clipboard: control.state.clipboard };

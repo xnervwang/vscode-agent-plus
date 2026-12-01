@@ -242,7 +242,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
   await b.control.state.handlers['agentPlus.answerQuestionOf']({ sourceId: 'codex', sessionId: D });
   await b.control.state.handlers['agentPlus.answerQuestionOf']({ sourceId: 7 });
-  eq(b.control.state.said.filter((m) => /no question in that conversation/.test(m.message)).length, 1,
+  eq(b.control.state.said.filter((m) => /No question in that conversation/.test(m.message)).length, 1,
     'a conversation with no question says so, and a target with unusable ids does nothing');
   b.close();
 };
