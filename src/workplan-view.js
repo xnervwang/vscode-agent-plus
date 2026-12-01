@@ -313,7 +313,9 @@ class WorkPlanProvider {
       item.id = element.key;
       item.description = this.problem.description || '';
       item.iconPath = new vscode.ThemeIcon('warning', new vscode.ThemeColor('charts.orange'));
-      item.tooltip = this.problem.detail || this.problem.title;
+      /* A narrow side bar cuts the title and drops the description, which is often what a click on the row does, so the
+         hover carries all three. */
+      item.tooltip = [...new Set([this.problem.title, this.problem.description, this.problem.detail].filter(Boolean))].join('\n\n');
       if (this.problem.command) item.command = { command: this.problem.command, title: this.problem.title, arguments: this.problem.arguments || [] };
       return item;
     }

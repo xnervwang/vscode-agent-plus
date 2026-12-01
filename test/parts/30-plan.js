@@ -71,8 +71,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     'a plan in a newer format gets a row saying so above its rows');
   tree.setProblem({ title: 'The work plan plugin is not installed', description: 'click to install', detail: 'why', command: 'x.install', arguments: [] });
   const withNotice = tree.getChildren().map((e) => tree.getTreeItem(e));
-  eq([withNotice[0].label, withNotice[0].command.command, withNotice[0].tooltip], ['The work plan plugin is not installed', 'x.install', 'why'],
-    'a source\'s notice is the first row');
+  eq([withNotice[0].label, withNotice[0].command.command, withNotice[0].tooltip], ['The work plan plugin is not installed', 'x.install',
+    'The work plan plugin is not installed\n\nclick to install\n\nwhy'], 'a source\'s notice is the first row, and its hover has the title, the description and the detail');
   eq(tree.setProblem({ title: 'The work plan plugin is not installed', description: 'click to install', detail: 'why', command: 'x.install', arguments: [] }), false,
     'the same notice again changes nothing');
   tree.setFocus('', 'other');

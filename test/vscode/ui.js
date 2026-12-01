@@ -1290,6 +1290,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!row && row.icon === 'codicon-warning' && row.description === 'click to install it', 'the agent\'s notice is the first row of the plan, with a warning icon', row || await planRows());
     await look('plan-notice', { expect: 'The Work plan view\'s first row is The work plan plugin is not installed, with an orange warning icon and click to install it beside it; the plan\'s rows follow.' },
       page.locator('#workbench\\.parts\\.sidebar'));
+    const hover = await hoverText(rowLoc('agentPlus.workPlan', 'The work plan plugin is not installed'));
+    check(hover.includes('click to install it') && hover.includes('could not install its plugin'),
+      'the row\'s hover has the description and the detail, which a narrow side bar cuts off the row', hover);
+    await unhover();
     await clickRow('agentPlus.workPlan', 'The work plan plugin is not installed');
     check(!!await until(async () => (await src('return src.state.ran;')).includes('installPlugin'), 10000, 300), 'a click on it runs the agent\'s command');
     await src('return src.setNotice(null);');
