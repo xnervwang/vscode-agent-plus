@@ -133,8 +133,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   fs.writeFileSync(path.join(plans, 'S.json'), JSON.stringify({ nodes: [{ title: 'row', state: 'waiting', waitingOn: 'user', question: 'Merge it?' }] }));
   let next = 'notReceived';
   const got = [];
+  let listed = [{ sessionId: 'S', title: 'Task', cwd: ws, state: 'idle' }];
   b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', planPath: (id) => path.join(plans, id + '.json'), planDir: () => plans,
-    listConversations: async () => [{ sessionId: 'S', title: 'Task', cwd: ws, state: 'idle' }],
+    listConversations: async () => listed,
     canDeliver: () => true, deliverAnswer: async (id, text, opts) => { got.push([text.split('\n').pop(), !!(opts && opts.deliveryId)]); return { outcome: next, reason: 'busy' }; } });
   await wait(80);
   const conv = control.state.views['agentPlus.conversations'].provider;
@@ -182,6 +183,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ['Merge it?', { running: false, gone: true }, sentAfter, false, 'Merge it, really?'],
     'a row that stopped asking takes no answer, and a row asking something else drops the last outcome');
   eq(key, 'codex/S/1', 'the question is keyed by source, session and row');
+
+  /* A conversation can leave the list while its plan still asks: it stopped long ago, its folder is closed, or its
+     source no longer lists it. */
+  await control.state.handlers['agentPlus.answerQuestion'](question);
+  listed = [];
+  await control.state.handlers['agentPlus.refreshWorkPlan']();
+  await wait(150);
+  const offList = { gone: !!view.current.gone, running: view.current.running, question: view.current.question, conversation: view.current.open.title };
+  fs.writeFileSync(path.join(plans, 'S.json'), JSON.stringify({ nodes: [{ title: 'row', state: 'done' }] }));
+  await control.state.handlers['agentPlus.refreshWorkPlan']();
+  await wait(150);
+  eq([offList, !!view.current.gone], [{ gone: false, running: false, question: 'Merge it?', conversation: 'Task' }, true],
+    'a question whose conversation left the list is read from its plan: answerable while its row asks, gone once it does not');
   b.close();
 
   /*

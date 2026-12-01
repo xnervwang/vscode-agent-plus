@@ -615,38 +615,46 @@ function create(host, opts = {}) {
     }
   };
 
-  /* The question named `key` as the latest list has it, or null when no row is asking it any more. A question opened
-     from a plan bar for a conversation the list leaves out is read from its plan. */
+  /* The question named `key` as the latest list has it, or null when no row is asking it any more. When the list leaves
+     out the conversation of a question the Answer view was given (one stopped for longer than the list keeps it,
+     outside this window's folders, or no longer listed by its source), the question is read from its plan: it stays
+     open to an answer while its row still asks it. */
   const questionNow = (data, key) => {
     for (const c of data.running.concat(data.stopped)) {
       for (const q of c.questions) if (questionKey(c.sourceId, c.sessionId, q.row) === key) return questionOf(c, q);
     }
     const aside = asideQuestions.get(key);
     if (!aside) return null;
-    const c = conversationOf(aside.sourceId, aside.sessionId);
+    const c = conversationOf(aside.sourceId, aside.sessionId, aside);
     const q = c && c.questions.find((x) => x.row === aside.row);
     return q ? questionOf(c, q) : null;
   };
 
+  /* The questions the Answer view was given, by key, with the title and folder their conversation had then; the 50
+     most recent are kept. */
+  const asideQuestions = new Map();
+  const remember = (q) => {
+    const key = questionKey(q.sourceId, q.sessionId, q.row);
+    const open = q.open || {};
+    asideQuestions.delete(key);
+    asideQuestions.set(key, { sourceId: q.sourceId, sessionId: q.sessionId, row: q.row,
+      title: String(open.title || q.conversation || ''), cwd: String(open.cwd || '') });
+    while (asideQuestions.size > 50) asideQuestions.delete(asideQuestions.keys().next().value);
+  };
   /*
    * One conversation in the shape the Conversations view gives it, with its questions and `doing` rows, from its plan
    * as it is now and its source's last list. The list alone will not do for a plan bar: it may be older than the plan,
    * or leave the conversation out for being outside this window's folders. A conversation its source has not listed
-   * counts as not running. Null when the source is not registered.
+   * counts as not running, under the title and folder in `known` when given. Null when the source is not registered.
    */
-  const asideQuestions = new Map();
-  const listedNow = (sourceId, sessionId) => {
-    const data = conversationsTree.data;
-    return data.running.concat(data.stopped).some((x) => x.sourceId === sourceId && x.sessionId === sessionId);
-  };
   const listedBy = (entry, sessionId) => {
     const st = listState(entry);
     return ((st.last && st.last.list) || []).find((x) => x.sessionId === sessionId) || null;
   };
-  const conversationOf = (sourceId, sessionId) => {
+  const conversationOf = (sourceId, sessionId, known = {}) => {
     const entry = registry.entry(sourceId);
     if (!entry) return null;
-    const raw = listedBy(entry, sessionId) || { sessionId, cwd: '', title: '', state: 'idle', running: false };
+    const raw = listedBy(entry, sessionId) || { sessionId, cwd: known.cwd || '', title: known.title || '', state: 'idle', running: false };
     const { plan, file } = planOf(sourceId, sessionId);
     return Object.assign(conversations.entry(raw, plan, !!file), { sourceId });
   };
@@ -906,11 +914,8 @@ function create(host, opts = {}) {
       const c = conversationOf(sourceId, sessionId);
       const q = c && c.questions.find((x) => x.row === row);
       if (!q) return end('notAsked', `row ${row} of that conversation's plan is not waiting for the user's answer`);
-      if (!listedNow(sourceId, sessionId)) {
-        asideQuestions.set(questionKey(sourceId, sessionId, q.row), { sourceId, sessionId, row: q.row });
-        while (asideQuestions.size > 50) asideQuestions.delete(asideQuestions.keys().next().value);
-      }
       const question = questionOf(c, q);
+      remember(question);
       const r = answerView.suggest(question, text, typeof from === 'string' ? from.slice(0, 200) : '');
       if (r.outcome === 'drafted') answerView.show(question);
       say(`suggested answer for row ${row} of ${sourceId}/${sessionId}: ${r.outcome}${r.reason ? ' (' + r.reason + ')' : ''}`);
@@ -1102,6 +1107,7 @@ function create(host, opts = {}) {
     },
     answerQuestion: async (q) => {
       if (!q) return;
+      if (q.sessionId && q.row) remember(q);
       answerView.show(q);
       await vscode.commands.executeCommand('agentPlus.answer.focus');
     },
@@ -1153,10 +1159,6 @@ function create(host, opts = {}) {
       const row = sources.get(target, 'row');
       const q = c && ((typeof row === 'string' && c.questions.find((x) => x.row === row)) || c.questions[0]);
       if (!q) { noticeTime.info(vscode, 'Agent Plus: no question in that conversation\'s plan is waiting for your answer.'); return; }
-      if (!listedNow(t.sourceId, t.sessionId)) {
-        asideQuestions.set(questionKey(t.sourceId, t.sessionId, q.row), { sourceId: t.sourceId, sessionId: t.sessionId, row: q.row });
-        while (asideQuestions.size > 50) asideQuestions.delete(asideQuestions.keys().next().value);
-      }
       await commands.answerQuestion(questionOf(c, q));
     },
     /* The conversations the status bar counts, then those that stopped with a reply not read yet. */

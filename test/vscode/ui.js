@@ -1349,6 +1349,13 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!drawn, 'with two agents registered, every conversation\'s row is drawn with its agent\'s logo', drawn || await convRows());
     const cc = await convRow('A Claude Code conversation');
     check(!!cc && /\nClaude Code\n/.test(cc.aria), 'and its tooltip names the agent', cc);
+    /* The list above leaves out Asked about the release branch, whose question the Answer view shows from the answer
+       steps; its plan still asks it. */
+    if (answer) {
+      const kept = await until(async () => { const s = await answerSays(answer).catch(() => null); return s && s.question === Q1 && s; }, 5000, 300);
+      check(!!kept && kept.box && !/no longer asking/.test(kept.status),
+        'a question whose conversation left the list stays open to an answer while its plan still asks it', kept);
+    }
     await look('several-agents', { expect: 'The Conversations view lists seven conversations, each with a small logo instead of a plain dot: a blue square with a white plus for the five Codex ones, an orange circle with a white star for the two Claude Code ones. The logos of running conversations carry a green dot at the top right (a hollow green ring on Only background work left), At a permission prompt carries a red one, and Claude Code, stopped has the logo alone.' },
       pane('agentPlus.conversations'));
     await src('return src.removeOther();');
