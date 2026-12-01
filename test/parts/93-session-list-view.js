@@ -52,6 +52,27 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([!!nonce && html.includes(`<script nonce="${nonce}" src="webview:/ext/src/page/session-list-page.js">`), html.includes('href="webview:/ext/src/page/session-list-page.css"'),
       view.webview.options.enableScripts, view.webview.options.localResourceRoots.map((u) => u.path)], [true, true, true, ['/ext/src/page']],
     'the page loads its script, with a nonce, and its style from this extension\'s page folder, and nothing else');
+    {
+      const again = viewOf(vscode);
+      new V.SessionListView(vscode, { list, extensionUri: vscode.Uri.file('/ext') }).resolveWebviewView(again);
+      const bootOf = (h) => (/data-boot="([0-9a-f]*)"/.exec(h) || [])[1];
+      const file = require.resolve(path.join(root, 'src', 'session-list-view.js'));
+      delete require.cache[file];
+      const fresh = require(file);
+      eq([/^[0-9a-f]{16}$/.test(V.BOOT), bootOf(html) === V.BOOT, bootOf(again.webview.html) === V.BOOT, fresh.BOOT !== V.BOOT && /^[0-9a-f]{16}$/.test(fresh.BOOT)],
+        [true, true, true, true],
+        'the page\'s root carries the id of this extension host, the same for every page it draws and new for a new one, as after a reload');
+    }
+    {
+      const vm = require('vm');
+      const page = vm.createContext({ document: { getElementById: () => null } });
+      vm.runInContext(fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8'), page);
+      const back = page.searchToRestore;
+      eq([back({ search: 'paper', boot: 'b1' }, 'b1'), back({ search: 'paper', boot: 'b0' }, 'b1'), back({ search: 'paper' }, 'b1'),
+        back({ search: 'paper', boot: '' }, ''), back({ search: 7, boot: 'b1' }, 'b1'), back(null, 'b1')],
+        ['paper', '', '', '', '', ''],
+        'a saved search comes back only on a page of the extension host that saved it, so a reload or a restart starts with no search');
+    }
     view.say({ kind: 'ready' });
     await wait(0);
     const first = view.sent.pop();

@@ -12,12 +12,17 @@
  * not load from. The view reads it once and sends it as a data: URI, with any script taken out.
  *
  * The view's badge counts the conversations that need the user, as Claude Code's own list does.
+ *
+ * BOOT names this extension host and goes on the page's root as data-boot. The page saves its search with it and puts
+ * the search back only under the same BOOT, so the search returns when VS Code redraws a hidden view but not after a
+ * reload or a restart, which start a new extension host.
  */
 const fs = require('fs');
 const crypto = require('crypto');
 
 const PAGE_FILES = ['session-list-page.js', 'session-list-page.css'];
 const MAX_LOGO_BYTES = 256 * 1024;
+const BOOT = crypto.randomBytes(8).toString('hex');
 
 const logos = new Map();
 /* Reads the SVG at `file` into a data: URI; '' when it cannot be read or is too large. */
@@ -59,7 +64,7 @@ class SessionListView {
     const [js, css] = PAGE_FILES.map((f) => view.webview.asWebviewUri(vscode.Uri.joinPath(dir, f)));
     /* html before options: setting options reloads the current page, which before any html is an empty one without a
        content security policy, and VS Code reports that. */
-    view.webview.html = pageHtml({ js: String(js), css: String(css), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex') });
+    view.webview.html = pageHtml({ js: String(js), css: String(css), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
     view.webview.options = { enableScripts: true, localResourceRoots: [dir] };
     const subs = [
       view.webview.onDidReceiveMessage((msg) => { this.receive(msg || {}).catch((e) => this.say(`session list: ${(e && e.message) || e}`)); }),
@@ -134,7 +139,7 @@ class SessionListView {
   dispose() { try { this.sub.dispose(); } catch (_) { /* gone */ } }
 }
 
-function pageHtml({ js, css, csp, nonce }) {
+function pageHtml({ js, css, csp, nonce, boot = '' }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -144,10 +149,10 @@ function pageHtml({ js, css, csp, nonce }) {
 <link rel="stylesheet" href="${css}">
 </head>
 <body>
-<div id="root" class="sl-root" tabindex="0" data-vscode-context='{"preventDefaultContextMenuItems":true}'></div>
+<div id="root" class="sl-root" tabindex="0" data-boot="${boot}" data-vscode-context='{"preventDefaultContextMenuItems":true}'></div>
 <script nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;
 }
 
-module.exports = { SessionListView, pageHtml, logoUri, PAGE_FILES, MAX_LOGO_BYTES };
+module.exports = { SessionListView, pageHtml, logoUri, PAGE_FILES, MAX_LOGO_BYTES, BOOT };

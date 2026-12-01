@@ -13,12 +13,20 @@
  * is hovered.
  *
  * Collapsed sections, the filter, the agents hidden and the search are saved with setState, so they survive VS Code
- * dropping the page while the view is hidden. Account & usage, Recently closed and Archived start collapsed.
+ * dropping the page while the view is hidden. VS Code also keeps that state across a reload or a restart; the search
+ * is restored only for a page drawn by the same extension host (searchToRestore()), so a reloaded or restarted window
+ * starts with it empty. Account & usage, Recently closed and Archived start collapsed.
  *
  * While the pointer is on the sections, a menu of the list is open, or the arrow keys are on a row, the rows of each
  * section keep the order they are drawn in, so that a row does not move away from under a click; the model's order is
  * drawn once none of these holds. A row new to a section still appears where the model puts it.
  */
+/* The search to put back from the page's saved state: only one saved under `boot`, the id of the extension host that
+   drew this page (data-boot on #root), and '' otherwise. */
+function searchToRestore(saved, boot) {
+  return saved && typeof saved.search === 'string' && typeof boot === 'string' && boot !== '' && saved.boot === boot ? saved.search : '';
+}
+
 (function () {
   'use strict';
   const host = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : { postMessage() {}, getState() { return null; }, setState() {} };
@@ -27,14 +35,16 @@
   const send = (msg) => { try { host.postMessage(msg); } catch (_) { /* the host is gone */ } };
 
   const saved = host.getState() || {};
+  const boot = root.dataset.boot || '';
+  const search = searchToRestore(saved, boot);
   const ui = {
     collapsed: Object.assign({ account: true, closed: true, archived: true }, saved.collapsed || {}),
     filter: ['all', 'open', 'running', 'needs', 'pinned'].includes(saved.filter) ? saved.filter : 'all',
     hidden: Object.assign({}, saved.hidden || {}),
-    search: typeof saved.search === 'string' ? saved.search : '',
-    searchOpen: typeof saved.search === 'string' && saved.search !== '',
+    search,
+    searchOpen: search !== '',
   };
-  const keep = () => { try { host.setState({ collapsed: ui.collapsed, filter: ui.filter, hidden: ui.hidden, search: ui.search }); } catch (_) { /* not kept */ } };
+  const keep = () => { try { host.setState({ collapsed: ui.collapsed, filter: ui.filter, hidden: ui.hidden, search: ui.search, boot }); } catch (_) { /* not kept */ } };
 
   /* ── building blocks ── */
   const SVG = 'http://www.w3.org/2000/svg';
