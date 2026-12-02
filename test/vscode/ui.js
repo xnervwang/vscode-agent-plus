@@ -1352,7 +1352,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const c = await until(async () => { const r = await convRow('Asked about the release branch'); return r && /1 in a state this version does not know/.test(r.description) && r; }, 15000, 300);
     check(!!c, 'and the conversation\'s row in Conversations says how many such rows it has', await convRow('Asked about the release branch'));
     await showPlanView();
-    await look('plan-unknown', { expect: 'The Work plan view has 4. Review the change with a grey question mark and "reviewing": this version of Agent Plus does not know this state beside it, after the other rows.' },
+    await look('plan-unknown', { expect: 'The Work plan view has 4. Review the change with a grey question mark and "reviewing": this version of Agent Plus does not know this state beside it, after the other rows; a side bar this narrow may cut that text short after "reviewing".' },
       page.locator('#workbench\\.parts\\.sidebar'));
     writePlan('asks-new', Object.assign({}, plan, { format: 2 }));
     check(!!await until(async () => { const r = await planRows(); return r && r[0] && r[0].title === 'This plan is in a newer format' && /^format 2; this version reads 1$/.test(r[0].description); }, 15000, 300),
