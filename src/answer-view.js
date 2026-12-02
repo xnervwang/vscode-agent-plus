@@ -297,8 +297,8 @@ class AnswerView {
     if (!this.view) return;
     const t = textFor(this.lang);
     const q = this.current;
-    /* undefined gives the view back its name from package.json. The view's own title is what is compared: a view VS
-       Code resolves again starts with the title last set on it, not with that name. */
+    /* undefined gives the view back its name from package.json. The check reads the view's own title, since a view
+       VS Code resolves again starts with the title last set on it, not with that name. */
     const title = q && q.mode === 'brief' ? t.briefTitle : undefined;
     if (this.view.title !== title) this.view.title = title;
     if (!q) { this.view.webview.postMessage({ type: 'empty', text: t.answerEmpty }); return; }
