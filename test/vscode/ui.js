@@ -447,7 +447,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const want = linux ? ['Raise it this time', 'Leave it'] : ['Raise it, now and after updates', 'Raise it this time', 'Leave it'];
     check(!!lim && sameList(lim.buttons, want), `with agentPlus.webviewRequestLimit at ask, a notice asks whether to raise VS Code's request limit, with ${want.join(', ')}`, lim || await toasts());
     if (lim && linux) check(/too many open files can crash a window/.test(lim.text), 'on Linux it says why VS Code has the limit there', lim.text);
-    await look('request-limit-notice', { toasts: true, expect: `A notification asking whether to raise the limit on requests in flight for webview tabs to 1000000 in VS Code's own files, with the buttons ${want.join(', ')}. ${linux ? 'It also says VS Code added the limit for Linux, where too many open files can crash a window. ' : ''}No text cut off.` },
+    check(!!lim && /^\[[^\]]+\] /.test(lim.text) && !/^\[[^\]]+\] Agent Plus:/.test(lim.text),
+      'its text starts with the time and then the question, with no Agent Plus: before it, as VS Code names the source below', lim && lim.text);
+    await look('request-limit-notice', { toasts: true, expect: `A notification asking whether to raise the limit on requests in flight for webview tabs to 1000000 in VS Code's own files, with the buttons ${want.join(', ')}. ${linux ? 'It also says VS Code added the limit for Linux, where too many open files can crash a window. ' : ''}The text starts with the time in brackets followed by Across all windows, with no Agent Plus: in front, and Source: Agent Plus is written at the bottom left. No text cut off.` },
       toastLoc(ASK_LIMIT));
     await press(ASK_LIMIT, 'Raise it this time');
     check(!!await until(() => swLimit() === 1000000, 20000, 250), 'Raise it this time raises the limit to 1000000 in VS Code\'s service-worker.js', swLimit());
@@ -1184,7 +1186,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       check(fits.scroll <= fits.width && !fits.out, 'beside the side bar the Answer view\'s page fits its width: nothing scrolls sideways, no button runs past its edge', { fits, where });
       check(where.edge !== null && where.shown !== null && where.edge <= where.shown + 0.5, 'and the box and the buttons end inside what the panel shows', where);
     }
-    await look('plan-summary-answer', { expect: 'The Answer view shows Asked about the release branch with Row 1: Pick the release branch, the question Release from main or from the hotfix branch?, and a box to answer in.' },
+    await look('plan-summary-answer', { expect: 'The Answer view shows Asked about the release branch with Row 1: Pick the release branch, the question Release from main or from the hotfix branch?, and a box to answer in. The box and the buttons end a little inside the right edge of the panel, none of them cut off there.' },
       pane('agentPlus.answer'));
     await openNotes();
   });
@@ -1376,6 +1378,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   });
 
   await step('several-agents', async () => {
+    /* The answer steps leave the question of Asked about the release branch in the Answer view; the list here leaves
+       that conversation out. */
+    needs('answer-sent');
     await conversations(DOTS.slice(0, 5).map(([id, title, state, activity, unseen]) => conv(id, title, state, activity, unseen)));
     await src('return src.addOther(arg);', [conv('cc-1', 'A Claude Code conversation', 'working', 'working'), conv('cc-2', 'Claude Code, stopped', 'idle', 'stopped')]);
     await showConversations();
@@ -1387,13 +1392,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!drawn, 'with two agents registered, every conversation\'s row is drawn with its agent\'s logo', drawn || await convRows());
     const cc = await convRow('A Claude Code conversation');
     check(!!cc && /\nClaude Code\n/.test(cc.aria), 'and its tooltip names the agent', cc);
-    /* The list above leaves out Asked about the release branch, whose question the Answer view shows from the answer
-       steps; its plan still asks it. */
-    if (answer) {
-      const kept = await until(async () => { const s = await answerSays(answer).catch(() => null); return s && s.question === Q1 && s; }, 5000, 300);
-      check(!!kept && kept.box && !/no longer asking/.test(kept.status),
-        'a question whose conversation left the list can still be answered while its plan row asks it', kept);
-    }
+    /* Its plan still asks the question. */
+    const kept = answer && await until(async () => { const s = await answerSays(answer).catch(() => null); return s && s.question === Q1 && s; }, 5000, 300);
+    check(!!kept && kept.box && !/no longer asking/.test(kept.status),
+      'a question whose conversation left the list can still be answered while its plan row asks it', kept);
     await look('several-agents', { expect: 'The Conversations view lists seven conversations, each with a small logo instead of a plain dot: a blue square with a white plus for the five Codex ones, an orange circle with a white star for the two Claude Code ones. The logos of running conversations carry a green dot at the top right (a hollow green ring on Only background work left), At a permission prompt carries a red one, and Claude Code, stopped has the logo alone.' },
       pane('agentPlus.conversations'));
     await src('return src.removeOther();');
@@ -1406,6 +1408,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const settle = () => sleep(2500);
   const startWorking = async (list) => { await conversations(list); await settle(); };
   const NWAIT = 'Waits for permission', NFIN = 'Finished a turn', NENV = 'Envelope only', NQUEUE = 'Followed by a queued message', NFRONT = 'In front';
+  const NHELD = 'Holds a message back', NTIMER = 'Turn started by a timer';
+  /* Adds a conversation to the stand-in's list as it is now, and takes it out again, leaving the others as they are. */
+  const addConv = async (c) => { await conversations([...await src('return src.conversations();'), c]); await settle(); };
+  const dropConv = async (id) => { await conversations((await src('return src.conversations();')).filter((c) => c.sessionId !== id)); await settle(); };
   let base = [];
   await step('notify-waiting', async () => {
     /* The request limit's notice comes up on the first start; the request-limit step answers it. */
@@ -1482,6 +1488,34 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await patch('n-queue', { state: 'working', activity: 'working' });
     check(await noToast(NQUEUE, 9000), 'a conversation that stops and starts working again within five seconds, as it does with a queued message, is not announced');
     check((await bell()) === before, 'and, working again, is not counted', { before, now: await bell() });
+  });
+
+  await step('notify-held', async () => {
+    needs('notify-waiting');
+    await addConv(conv('n-held', NHELD, 'working', 'working'));
+    const before = await bell();
+    await patch('n-held', { state: 'prompt', activity: 'waiting', waitingFor: { kind: 'heldMessage' } });
+    check(!!await until(async () => (await bell()) === before + 1, 10000, 300),
+      'a conversation holding back a message another conversation sent, for the user to review, is counted as waiting', { before, now: await bell() });
+    const said = `"${NHELD}" has a message from another conversation for you to review.`;
+    if (!canFocus) check(await noToast(NHELD, 6000), `with no window focused (this ${process.platform} runner gave the window none), no notification is shown`);
+    else {
+      const t = await toastWith(said, 10000);
+      check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), 'its notification says it has a message from another conversation to review, with Open and Dismiss', t || await toasts());
+      await look('notify-held', { toasts: true, expect: `A notification at the bottom right with the buttons Open and Dismiss, reading ${said}` }, toastLoc(said));
+      await press(said, 'Dismiss');
+    }
+    await dropConv('n-held');
+  });
+
+  await step('notify-not-user-turn', async () => {
+    needs('notify-waiting');
+    await addConv(conv('n-timer', NTIMER, 'working', 'working', false, { lastTurnByUser: false }));
+    const before = await bell();
+    await patch('n-timer', { state: 'unread', activity: 'stopped', unseen: true });
+    check(await noToast(NTIMER, 9000), 'a conversation whose turn neither the user nor a supervisor for the user started, stopping with a reply not read, is not announced');
+    check((await bell()) === before, 'nor counted in the status bar', { before, now: await bell() });
+    await dropConv('n-timer');
   });
 
   await step('notify-front', async () => {
@@ -3217,6 +3251,33 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const newTitle = () => sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'); return b ? b.getAttribute('aria-label') : null; });
     const title = await until(async () => { const t = await newTitle(); return /start in Codex\b/.test(t || '') && t; }, 15000, 300);
     check(!!title, 'after a reload the New bar still starts with Codex, the agent picked last', title || await newTitle());
+  });
+
+  await step('sessions-search-reload', async () => {
+    needs('sessions-rows');
+    await showSessions('agentPlus.sessions');
+    const searchNow = () => sl.evaluate(() => { const b = document.querySelector('.sl-search'), i = b && b.querySelector('input');
+      return { open: !!b && !b.classList.contains('sl-hidden') && !!b.offsetParent, text: i ? i.value : null }; });
+    await exec('agentPlus.searchSessions');
+    await until(() => sl.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT'), 5000, 200);
+    await page.keyboard.type('archive');
+    await until(async () => (await searchNow()).text === 'archive', 5000, 200);
+    /* The session list's page is not kept while hidden, so showing it again draws it afresh in the same extension host. */
+    await exec('workbench.view.explorer');
+    await sleep(800);
+    await showSessions('agentPlus.sessions');
+    const redrawn = await until(async () => { const s = await searchNow(); return s.open && s.text === 'archive' && s; }, 10000, 300);
+    check(!!redrawn, 'hidden and shown again in the same window, the session list keeps its search', redrawn || await searchNow());
+    const before = Date.now();
+    await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+    await sleep(2000);
+    await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+    await w.hostUp(before);
+    await src('return src.addOther(arg);', []);
+    await showSessions('agentPlus.sessions');
+    await slWait((r) => r.some((x) => x.shown && /archive/i.test(x.title)) && r.some((x) => x.shown && !/archive/i.test(x.title)));
+    const after = await searchNow();
+    check(!after.open && after.text === '', 'after a reload it starts with no search, the box closed and every conversation shown', after);
   });
   await shut();
 
