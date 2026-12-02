@@ -66,13 +66,16 @@ function entry(c, plan, located) {
   /* The dot, as the session list draws it (src/session-rules.js). */
   const own = c.running === false ? 'stopped' : ACTIVITIES.includes(c.activity) ? c.activity : activityOfState(c.state);
   const asks = c.lastUserAt > 0 && questions.some((q) => q.since > c.lastUserAt);
-  let state = c.running ? c.state : 'idle';
+  /* `turn` keeps what the turn itself is doing, since a question put after the user last wrote turns `state` into needs
+     while the turn may still be running. */
+  const turn = c.running ? c.state : 'idle';
+  let state = turn;
   if (asks && state !== 'prompt') state = 'needs';
   const dot = dotOf({ activity: own, waitingFor: own === 'waiting' ? c.waitingFor || null : null, asks });
   const top = nodes && nodes.find((n) => OPEN_STATES.includes(n.state));
   const activity = activityOf(c, questions);
   return {
-    sessionId: c.sessionId, cwd: c.cwd, running: c.running, state, questions,
+    sessionId: c.sessionId, cwd: c.cwd, running: c.running, state, turn, questions,
     activity, unseen: c.unseen === true,
     /* As withPlan() gives it. */
     waitingFor: activity !== 'waiting' ? null : own === 'waiting' ? c.waitingFor || null : { kind: 'planQuestion' },

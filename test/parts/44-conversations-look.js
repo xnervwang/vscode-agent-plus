@@ -92,6 +92,16 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       + 'a dialog waiting is red like a question');
     const q = tree.getTreeItem(tree.getChildren(top[4])[0]);
     eq([q.iconPath.id, q.iconPath.color.id], ['question', 'charts.yellow'], 'a question row keeps its question mark, drawn in amber');
+    const put = conversations.entry({ sessionId: 'x', cwd: '/w', running: true, state: 'working', activity: 'working', lastUserAt: now - 60e3 }, asked, true);
+    eq([put.state, put.turn], ['needs', 'working'], 'a question put after the user last wrote makes a running conversation need the user, and its turn stays working');
+    const draw = { row: '2', title: 'draw', since: now - 60e3 };
+    const turns = new cv.ConversationsProvider();
+    turns.set({ running: [row('qt', 'working', false, { state: 'needs', turn: 'working', questions: [question], doing: [draw], dot: 'redRing' }),
+      row('qi', 'waiting', false, { state: 'needs', turn: 'idle', questions: [question], doing: [draw], dot: 'red' })], stopped: [] }, '', 'en');
+    const [busy, idle] = turns.getChildren().filter((e) => e.kind === 'conversation')
+      .map((e) => turns.getTreeItem(turns.getChildren(e).find((k) => k.kind === 'doing')));
+    eq([busy.iconPath.id, /^doing for /.test(busy.description), idle.iconPath.id, /conversation idle/.test(idle.description)], ['play', true, 'debug-pause', true],
+      'a doing row is drawn at work while its conversation\'s turn runs, even with a new question, and paused once the turn is over');
     tree.set(data, '', 'zh-cn');
     const zh = tree.getTreeItem(tree.getChildren().filter((e) => e.kind === 'conversation')[1]);
     eq(deco.provideFileDecoration(zh.resourceUri).tooltip === d.tooltip, false, 'the badge\'s tooltip follows the view\'s language');
