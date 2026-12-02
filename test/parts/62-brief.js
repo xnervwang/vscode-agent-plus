@@ -117,6 +117,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       false, false, false],
     'with no brief, the page is put together from the top rows, the doing rows with their notes and the last activity, and says so; '
       + 'the questions are left to the tree, which lists them under the conversation already');
+    a.v.showBrief(conv.briefOf(C({ state: 'needs', turn: 'working', doing: [{ row: '2', title: 'Brief view', since: now - 12 * MIN }], questions: [q] })));
+    eq(a.last().live, 'Now: working · 2. Brief view (doing for 12m)',
+      'a turn still running after the conversation put a new question keeps its Now line');
     a.v.showBrief(conv.briefOf(C({ brief: written })));
     a.send({ type: 'open', key: a.last().key });
     eq(a.opened, [{ sourceId: 'codex', sessionId: T, cwd: '/w', title: 'Ship the brief' }], 'the page\'s button goes to the conversation');

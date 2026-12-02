@@ -57,7 +57,7 @@ const briefKey = (sourceId, sessionId) => 'brief:' + keyPart(sourceId || '') + '
    revised on a later pass have the same shape. */
 function briefOf(c, from = (c.source && c.source.id) || c.sourceId || '') {
   return {
-    key: briefKey(from, c.sessionId), sourceId: from, sessionId: c.sessionId, title: c.title, state: c.state,
+    key: briefKey(from, c.sessionId), sourceId: from, sessionId: c.sessionId, title: c.title, state: c.state, turn: c.turn,
     running: c.running, lastActiveAt: c.since, hasPlan: c.hasPlan, brief: c.brief || null, top: c.top || [],
     doing: c.doing, questions: c.questions.map((q) => questionOf(c, q, from)),
     open: { sourceId: from, sessionId: c.sessionId, cwd: c.cwd, title: c.title },
@@ -192,7 +192,7 @@ class ConversationsProvider {
     const d = element.d;
     const item = new vscode.TreeItem(`${d.row}. ${d.title}`);
     item.id = `conversations/${where}/>${d.row}`;
-    const busy = c.state === 'working';
+    const busy = (c.turn || c.state) === 'working';
     item.iconPath = busy ? new vscode.ThemeIcon('play', new vscode.ThemeColor('charts.blue'))
       : new vscode.ThemeIcon('debug-pause', new vscode.ThemeColor('descriptionForeground'));
     item.description = busy ? t.doing(ageSince(d.since)) : t.lastWorked(ageSince(c.since));

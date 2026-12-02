@@ -52,9 +52,10 @@ function page(b, t, age) {
   }
   /* While a turn is running, a line with its state and the `doing` rows. */
   let live = '';
-  if (b.running && (b.state === 'working' || b.state === 'prompt')) {
+  const turn = b.turn || b.state;
+  if (b.running && (turn === 'working' || turn === 'prompt')) {
     const rows = (b.doing || []).map((d) => { const a = age(d.since); return `${d.row}. ${d.title}${a ? ` (${t.doing(a)})` : ''}`; });
-    live = t.briefLive(t.state[b.state], rows.join('; '));
+    live = t.briefLive(t.state[turn], rows.join('; '));
   }
   return {
     type: 'brief', key: b.key, title: b.title || b.sessionId || '', sections, live, gone: b.gone ? t.briefGone : '',
