@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A turn started by a notice Claude Code Plus sends a steward conversation, in the shared Python: the injection marks
- * the turn, and the end-of-turn and no-doing reminders keep quiet for it. A notice begins "Supervisor notice" or, from
- * other builds, "Steward notice".
+ * A turn started by a notice Claude Code Plus or OpenCode Agent Plus sends a steward conversation, in the shared Python:
+ * the injection marks the turn, and the end-of-turn and no-doing reminders keep quiet for it. A notice begins
+ * "Supervisor notice" or, from older builds of Claude Code Plus, "Steward notice".
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -16,6 +16,9 @@ const AGENTS = ['claude', 'codex'];
 const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const NOTICE = 'Supervisor notice from Claude Code Plus, not a message from the user: "Fix the build" is waiting for you.';
 const OLD_NOTICE = 'Steward notice from Claude Code Plus, not a message from the user: "Fix the build" is waiting for you.';
+/* As OpenCode Agent Plus begins the notice it sends a lead under its own name (its src/host/unwatched.js). */
+const OPENCODE_NOTICE = 'Supervisor notice from OpenCode Agent Plus, not a message from the user. Conversations you manage changed:\n'
+  + '- "Fix the build" (ses_1): has waited 30 minutes for the build with nothing of its own watching';
 /* The three lines Claude Code 2.1.322 puts before a message from another session, each with and without the tag. */
 const LEADS = ['Another Claude session sent a message:', 'Another Claude session sent a message while you were working:',
   'A peer session sent a message while you were working:'];
@@ -94,7 +97,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([plain.notice, plain.reminded, /status/i.test(plain.stopped)], [false, 1, true],
       `${agent}: an ordinary turn that works without a doing row is reminded once and asked for its status at the end`);
     for (const [i, [label, prompt]] of [['on its own', NOTICE], ...DELIVERED, ['that begins "Steward notice"', OLD_NOTICE],
-      ['that begins "Steward notice", after lead 1 and the tag', `${LEADS[0]}\n${TAG}\n${OLD_NOTICE}\n</cross-session-message>`]].entries()) {
+      ['that begins "Steward notice", after lead 1 and the tag', `${LEADS[0]}\n${TAG}\n${OLD_NOTICE}\n</cross-session-message>`],
+      ['from OpenCode Agent Plus', OPENCODE_NOTICE],
+      ['from OpenCode Agent Plus, after lead 1 and the tag', `${LEADS[0]}\n${TAG}\n${OPENCODE_NOTICE}\n</cross-session-message>`]].entries()) {
       const n = turn(agent, `notice-${i}`, prompt);
       eq([n.notice, n.reminded, n.stopped], [true, 0, ''],
         `${agent}: a turn begun by a supervisor notice ${label} is marked so, and neither reminder speaks in it`);
