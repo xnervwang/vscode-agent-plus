@@ -13,12 +13,13 @@
  *   plan           a plan the agent made, for the user to review
  *   choice         a choice in a box the agent's interface shows, other than the above
  *   planQuestion   a question in the conversation's work plan, put after the user's last message
+ *   heldMessage    a message another conversation sent this one, which the agent holds back for the user to review
  *
  * Anything else reads as no reason, and the conversation is then only said to be waiting for the user.
  *
  * No editor API here: the tests load this file directly.
  */
-const KINDS = ['permission', 'question', 'plan', 'choice', 'planQuestion'];
+const KINDS = ['permission', 'question', 'plan', 'choice', 'planQuestion', 'heldMessage'];
 const MAX_TOOL = 80;
 
 const clip = (s) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, MAX_TOOL) : '');
@@ -49,6 +50,7 @@ function predicate(r) {
     case 'plan': return 'has a plan for you to review';
     case 'choice': return 'is waiting for you to choose';
     case 'planQuestion': return 'has a question for you in its plan';
+    case 'heldMessage': return 'has a message from another conversation for you to review';
     default: return 'is waiting for you';
   }
 }
@@ -65,6 +67,7 @@ function brief(r) {
     case 'plan': return 'a plan to review';
     case 'choice': return 'a choice';
     case 'planQuestion': return 'a question in its plan';
+    case 'heldMessage': return 'a message to review';
     default: return '';
   }
 }

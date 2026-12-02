@@ -42,11 +42,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* The words for each reason. */
   const one = (r) => at.message({ kind: 'waiting', title: 'Fix the build', source: 'Claude Code', waitingFor: r }, { several: false });
   eq([one({ kind: 'permission', tool: 'Bash' }), one({ kind: 'permission' }), one({ kind: 'question' }), one({ kind: 'plan' }), one({ kind: 'choice' }),
-    one({ kind: 'planQuestion' }), one(null), one({ kind: 'nap' })],
+    one({ kind: 'planQuestion' }), one({ kind: 'heldMessage' }), one(null), one({ kind: 'nap' })],
   ['"Fix the build" is waiting for you to approve Bash.', '"Fix the build" is waiting for your approval.', '"Fix the build" has a question for you.',
     '"Fix the build" has a plan for you to review.', '"Fix the build" is waiting for you to choose.', '"Fix the build" has a question for you in its plan.',
-    '"Fix the build" is waiting for you.', '"Fix the build" is waiting for you.'],
+    '"Fix the build" has a message from another conversation for you to review.', '"Fix the build" is waiting for you.', '"Fix the build" is waiting for you.'],
   'a notice says what the conversation waits for, and without a reason says only that it is waiting');
+  eq([reason.brief({ kind: 'heldMessage' }), src.FEATURES.includes('heldMessage')], ['a message to review', true],
+    'a held message is a few words in a list too, and the core lists heldMessage among its features');
   eq([at.message({ kind: 'waiting', title: 'A', source: 'Claude Code', waitingFor: { kind: 'permission', tool: 'Edit' } }, { several: true }),
     at.message({ kind: 'finished', title: 'C', source: 'Codex' }, { several: true })],
   ['Claude Code: "A" is waiting for you to approve Edit.', 'Codex: "C" finished.'],
