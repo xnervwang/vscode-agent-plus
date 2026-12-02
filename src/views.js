@@ -630,8 +630,8 @@ function create(host, opts = {}) {
     return q ? questionOf(c, q) : null;
   };
 
-  /* The questions the Answer view was given, by key, with the title and folder their conversation had then; the 50
-     most recent are kept. */
+  /* The last 50 questions given to the Answer view, by key, each with the title and folder its conversation had
+     then. */
   const asideQuestions = new Map();
   const remember = (q) => {
     const key = questionKey(q.sourceId, q.sessionId, q.row);
@@ -1158,7 +1158,7 @@ function create(host, opts = {}) {
       const c = conversationOf(t.sourceId, t.sessionId);
       const row = sources.get(target, 'row');
       const q = c && ((typeof row === 'string' && c.questions.find((x) => x.row === row)) || c.questions[0]);
-      if (!q) { noticeTime.info(vscode, 'No question in that conversation\'s plan is waiting for your answer.'); return; }
+      if (!q) { noticeTime.info(vscode, 'That conversation\'s plan has no question waiting for your answer.'); return; }
       await commands.answerQuestion(questionOf(c, q));
     },
     /* The conversations the status bar counts, then those that stopped with a reply not read yet. */

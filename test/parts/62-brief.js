@@ -182,8 +182,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.v.reviseBrief(() => null);
     seen.push(a.shown());
     eq([named, seen], ['Answer', ['Answer', 'Brief', 'Answer', 'Brief']],
-      'the Answer view is titled Brief while it shows a brief, including one whose conversation has left the list, and Answer '
-        + 'when it is empty or shows a question');
+      'the Answer view is titled Answer when it is empty or shows a question, and Brief while it shows a brief, even one '
+        + 'whose conversation has left the list');
     const again = titled('en', 'Brief');
     again.v.show(q);
     again.resolve();

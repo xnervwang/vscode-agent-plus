@@ -69,9 +69,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await w.step(conv('x', 'stopped', true, 'Fix the build'), conv('y', 'working', true));
   eq(w.texts().slice(2), ['"Fix the build" finished.'], 'a conversation whose background work ends with a reply not seen is announced too');
 
-  /* A turn that neither the user nor a supervisor for the user started, such as one a timer started: its unread reply
-     is counted but not announced, here or in another window that reads this window's file; the next turn the user
-     starts is announced as before. */
+  /* A turn a timer started, and not the user or a supervisor writing for them: its unread reply is counted but not
+     announced, here or in another window that reads this window's file; the next turn the user starts is announced as
+     before. */
   {
     const timed = (id, activity, unseen, title) => Object.assign(conv(id, activity, unseen, title), { lastTurnByUser: false });
     const td = path.join(tmp('timer'), 'attention');
