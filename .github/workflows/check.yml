@@ -28,7 +28,7 @@ jobs:
           node-version: ${{ matrix.node }}
       # Python 3.12's Unicode is the version shared/host/text-width.js was built from, so with it
       # test/parts/89g-shared-text-width.js compares that table with plan_common.width over every code point. The other
-      # leg keeps the runner's own Python, the newest one the shared scripts meet.
+      # leg keeps the runner's own Python, which is newer, so the shared scripts also run on a recent release.
       - if: matrix.node == '22'
         uses: actions/setup-python@v7
         with:

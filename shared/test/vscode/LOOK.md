@@ -45,7 +45,7 @@ Open `image`, `full` and, when there is one, `previous`, and look at the whole o
 2. Does what `unchanged` names look the same in `full` as in `previous`?
 
 A Claude Code Plus run in Claude Code's new look has its own `expect` for each step where that look draws the marks,
-counts or rows differently; judge each step against its `expect` as written.
+counts or rows differently.
 
 Give one verdict: **ok**, **wrong** (what is wrong, and where), or **unsure** (why). A step with a `note` is never ok.
 

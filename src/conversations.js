@@ -66,8 +66,8 @@ function entry(c, plan, located) {
   /* The dot, as the session list draws it (src/session-rules.js). */
   const own = c.running === false ? 'stopped' : ACTIVITIES.includes(c.activity) ? c.activity : activityOfState(c.state);
   const asks = c.lastUserAt > 0 && questions.some((q) => q.since > c.lastUserAt);
-  /* `turn` keeps what the turn itself is doing, since a question put after the user last wrote turns `state` into needs
-     while the turn may still be running. */
+  /* A question put after the user last wrote makes `state` needs even while the turn still runs, so `turn` keeps the
+     state as it would be without that question. */
   const turn = c.running ? c.state : 'idle';
   let state = turn;
   if (asks && state !== 'prompt') state = 'needs';
