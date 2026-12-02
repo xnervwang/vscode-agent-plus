@@ -155,6 +155,53 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       [{ type: 'open', key: a.last().key }], 'none', 'flex'],
     'the page draws the brief with no list of questions, its button asks for the conversation, and a question replaces it');
   }
+  {
+    /* A stand-in view that titles itself as VS Code does: what the extension last set, or the name package.json gives
+       the view when that is not a string. */
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const named = pkg.contributes.views.agentPlusPanel.find((v) => v.id === 'agentPlus.answer').name;
+    const titled = (lang, start) => {
+      const { AnswerView } = require(path.join(root, 'src', 'answer-view.js'));
+      const v = new AnswerView({ send() {}, open() {}, age: () => '', clock: () => '10:00' });
+      v.setLanguage(lang);
+      let set = start;
+      const view = { webview: { options: {}, html: '', postMessage() {}, onDidReceiveMessage() {} }, onDidDispose() {},
+        get title() { return set; }, set title(x) { set = x; } };
+      const shown = () => (typeof set === 'string' ? set : named);
+      return { v, shown, resolve: () => v.resolveWebviewView(view) };
+    };
+    const q = { sourceId: 'codex', sessionId: T, row: '3', rowTitle: 'Pick', question: 'Merge now?', since: now - 4 * MIN, running: true };
+    const a = titled('en');
+    a.resolve();
+    const seen = [a.shown()];
+    a.v.showBrief(conv.briefOf(C({ brief: written })));
+    seen.push(a.shown());
+    a.v.show(q);
+    seen.push(a.shown());
+    a.v.showBrief(conv.briefOf(C({ brief: written })));
+    a.v.reviseBrief(() => null);
+    seen.push(a.shown());
+    eq([named, seen], ['Answer', ['Answer', 'Brief', 'Answer', 'Brief']],
+      'the Answer view is titled Brief while it shows a brief, including one whose conversation has left the list, and Answer '
+        + 'when it is empty or shows a question');
+    const again = titled('en', 'Brief');
+    again.v.show(q);
+    again.resolve();
+    eq(again.shown(), 'Answer', 'a view VS Code resolves again, still titled Brief, is titled Answer when it shows a question');
+    const z = titled('zh-cn');
+    z.resolve();
+    z.v.showBrief(conv.briefOf(C({ brief: written })));
+    const zBrief = z.shown();
+    z.v.show(q);
+    const zQuestion = z.shown();
+    const back = titled('en');
+    back.resolve();
+    back.v.showBrief(conv.briefOf(C({ brief: written })));
+    back.v.setLanguage('zh-cn');
+    eq([zBrief, zQuestion, back.shown()], ['\u7b80\u62a5', 'Answer', '\u7b80\u62a5'],
+      'in Chinese the brief\'s title is the Chinese one, a question keeps the name from package.json, and a brief already up '
+        + 'is titled again when the language changes');
+  }
 
   undo();
 

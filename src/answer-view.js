@@ -21,6 +21,7 @@
  *
  * When a conversation's row is clicked and its source supports briefs, it shows that conversation instead (showBrief),
  * on a page src/brief.js builds. reviseBrief() updates it on each pass of the tree, as revise() does for a question.
+ * While a brief is up, the view is titled Brief; otherwise it has the name package.json gives it.
  *
  * A supervisor can suggest an answer (suggest()): it becomes the question's draft unless the reader has typed or cleared
  * one, and the reader may change it and send it as their own.
@@ -296,6 +297,10 @@ class AnswerView {
     if (!this.view) return;
     const t = textFor(this.lang);
     const q = this.current;
+    /* undefined gives the view back its name from package.json. The view's own title is what is compared: a view VS
+       Code resolves again starts with the title last set on it, not with that name. */
+    const title = q && q.mode === 'brief' ? t.briefTitle : undefined;
+    if (this.view.title !== title) this.view.title = title;
     if (!q) { this.view.webview.postMessage({ type: 'empty', text: t.answerEmpty }); return; }
     if (q.mode === 'brief') {
       const shown = page(q, t, this.age);

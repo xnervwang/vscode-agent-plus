@@ -211,7 +211,13 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   /* The part of the window each view is in, as the session list's view in the side bar is titled Conversations too. */
   const SCOPES = { 'agentPlus.workPlan': '[id="workbench.view.extension.agentPlus"]', 'agentPlus.conversations': '[id="workbench.parts.panel"]',
     'agentPlus.answer': '[id="workbench.parts.panel"]' };
-  const pane = (view) => page.locator(`${SCOPES[view] || ''} .pane:has(> .pane-header[aria-label^="${HEADERS[view]}"])`).first();
+  /* The Answer view is titled Brief while it shows a brief, and VS Code names its pane header after the title. */
+  const RETITLED = { 'agentPlus.answer': ['Brief Section'] };
+  const pane = (view) => page.locator([HEADERS[view], ...(RETITLED[view] || [])]
+    .map((h) => `${SCOPES[view] || ''} .pane:has(> .pane-header[aria-label^="${h}"])`).join(', ')).first();
+  /* The title VS Code draws in the Answer view's pane header. */
+  const answerTitle = () => pane('agentPlus.answer').locator('.pane-header .title').first().textContent({ timeout: 5000 })
+    .then((t) => t.trim()).catch(() => null);
   const rowLoc = (view, title) => pane(view).locator('.monaco-list-row').filter({ has: page.locator('.label-name', { hasText: new RegExp(`^${escapeRe(title)}$`) }) }).first();
   /* A window that opens small, as on the macOS and Windows runners, has a panel too short for every row: the tree draws
      only the rows in view, so the panel is maximized there. */
@@ -884,10 +890,14 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     writePlan('built', { nodes: [{ title: 'Read the old importer', state: 'done' }, { title: 'Sketch the new one', state: 'doing', since: iso(at - 60e3), note: 'half done' }] });
     await showConversations();
     await until(async () => !!await convRow('Keeps a brief'), 15000, 300);
+    const named = await answerTitle();
     await viaUi('agentPlus.showBrief', () => clickRow('agentPlus.conversations', 'Keeps a brief'));
     const f = await answerFrame({ brief: true, title: 'Keeps a brief' });
     check(!!f, 'a click on a conversation whose agent keeps a brief shows the brief in the Answer view');
     if (!f) return;
+    const retitled = await until(async () => { const t = await answerTitle(); return t === 'Brief' && t; }, 10000, 300);
+    check(named === 'Answer' && retitled === 'Brief', 'the view, titled Answer before, is titled Brief while it shows the brief',
+      { before: named, now: retitled || await answerTitle() });
     const text = await f.evaluate(() => ({ sections: document.getElementById('bsections').innerText, live: document.getElementById('blive').innerText }));
     check(/Summary\s*written 2m ago/.test(text.sections) && text.sections.includes('Porting the importer to the new storage API')
       && /Where it stands\s*written 2m ago/.test(text.sections) && /Doing\s*Porting the batch writer/.test(text.sections) && /Latest\s*The reader is ported/.test(text.sections)
@@ -897,7 +907,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const head = await f.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
       title: Math.round(document.getElementById('btitle').getBoundingClientRect().width) }));
     check(head.scroll <= head.width && head.title * 3 >= head.width, 'its title keeps at least a third of the view, the button beside it or under it, and nothing scrolls sideways', head);
-    await look('brief-page', { expect: 'The Answer view shows the brief of Keeps a brief: its title with a Go to the conversation button beside it, or under it at the right where the view is narrow (the title is not squeezed into a narrow column), a blue line Now: working · 1. Port the importer (doing for 5m), a Summary section written 2m ago with one sentence about porting the importer, and Where it stands written 2m ago with Doing, Latest and Next lines. Nothing says it may be out of date.' },
+    await look('brief-page', { expect: 'The Answer view, whose header reads Brief rather than Answer, shows the brief of Keeps a brief: its title with a Go to the conversation button beside it, or under it at the right where the view is narrow (the title is not squeezed into a narrow column), a blue line Now: working · 1. Port the importer (doing for 5m), a Summary section written 2m ago with one sentence about porting the importer, and Where it stands written 2m ago with Doing, Latest and Next lines. Nothing says it may be out of date.' },
       pane('agentPlus.answer'));
     const plan = JSON.parse(fs.readFileSync(path.join(profile.plans, 'briefed.json'), 'utf8'));
     plan.brief.statusAt = iso(at - 900e3);
@@ -909,13 +919,20 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
 
   await step('brief-built', async () => {
     needs('brief-page');
+    needs('question-rows');
+    await viaUi('agentPlus.answerQuestion', () => clickRow('agentPlus.conversations', `1. ${Q1}`));
+    const q = await answerFrame({ title: 'Asked about the release branch' });
+    const asked = q && await until(async () => { const t = await answerTitle(); return t === 'Answer' && t; }, 10000, 300);
+    check(!!q && asked === 'Answer', 'a question shown after a brief titles the view Answer again', { shown: !!q, title: asked || await answerTitle() });
     await viaUi('agentPlus.showBrief', () => clickRow('agentPlus.conversations', 'Keeps no brief'));
     const f = await answerFrame({ brief: true, title: 'Keeps no brief' });
+    const titled = f && await until(async () => { const t = await answerTitle(); return t === 'Brief' && t; }, 10000, 300);
+    check(titled === 'Brief', 'and the next brief titles it Brief', titled || await answerTitle());
     const text = f && await f.evaluate(() => document.getElementById('bsections').innerText);
     check(!!text && (text.match(/Put together from the work plan, not written by the conversation\./g) || []).length === 2 && /2\.\s*Sketch the new one \(doing\)/.test(text)
       && /Doing\s*2\. Sketch the new one · half done/.test(text) && /Last active\s*3m ago/.test(text),
     'for a plan with no brief, the page is put together from the plan\'s rows and marked so in both sections', text);
-    await look('brief-built', { expect: 'The Answer view shows Keeps no brief. Its Summary lists the plan\'s rows (2. Sketch the new one (doing) first, then 1. Read the old importer (done)), and Where it stands has Doing 2. Sketch the new one · half done and Last active 3m ago; each section says in italics that it was put together from the work plan, not written by the conversation.' },
+    await look('brief-built', { expect: 'The Answer view, its header reading Brief, shows Keeps no brief. Its Summary lists the plan\'s rows (2. Sketch the new one (doing) first, then 1. Read the old importer (done)), and Where it stands has Doing 2. Sketch the new one · half done and Last active 3m ago; each section says in italics that it was put together from the work plan, not written by the conversation.' },
       pane('agentPlus.answer'));
   });
 

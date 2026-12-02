@@ -57,6 +57,7 @@ module.exports = {
     uncertain: `${time} 已交出，但不知道对方收到没有。再发之前先去对话里看看；回答留在这里。`,
   }[kind] || '没发：没能交出去。已复制到剪贴板。'),
   answerMessage: (row, question, answer) => `第 ${row} 行的问题「${question}」，我的回答：\n${answer}`,
+  briefTitle: '简报',
   briefSummary: '总结',
   briefStatus: '当前状态',
   briefDoing: '在做',
