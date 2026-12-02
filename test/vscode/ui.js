@@ -1989,7 +1989,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         bar: [b.scrollWidth, b.clientWidth] }; });
     check(tight.tight && tight.whole && tight.icon, 'and the New bar keeps New in tab whole, showing the other half as a side bar icon', tight);
     check(tight.bar[0] <= tight.bar[1] + 1, 'and nothing in the New bar runs past its right end', tight);
-    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar, and at the right end the hourglass button, not cut off by the bar\'s border. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
+    const rowFit = await sl.evaluate(() => { const r = document.querySelector('.sl-new-row').getBoundingClientRect(), t = document.querySelector('.sl-new-temp').getBoundingClientRect();
+      return { row: Math.round(r.right), toggle: Math.round(t.right), width: Math.round(t.width) }; });
+    check(rowFit.toggle <= rowFit.row + 1 && rowFit.width >= 26, 'and the temporary toggle beside it keeps its whole width inside the side bar', rowFit);
+    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the hourglass toggle in a square frame of its own, whole. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
     await sideBarWidth(420);
   });
 
@@ -3049,10 +3052,44 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }
     const inTab = sl.locator('.sl-new-half[data-where="tab"]');
     check(await toggle.isEnabled(), 'the New bar has a temporary toggle for an agent that starts temporary conversations');
+    /* The toggle stands apart from the bar, so that it does not read as part of New in sidebar, and on and off differ
+       in fill and border. */
+    const toggleLook = () => sl.evaluate(() => {
+      const t = document.querySelector('.sl-new-temp'), bar = document.querySelector('.sl-new'), cs = getComputedStyle(t);
+      return { inBar: bar.contains(t), gap: Math.round(t.getBoundingClientRect().left - bar.getBoundingClientRect().right), border: cs.borderTopWidth,
+        fill: cs.backgroundColor, edge: cs.borderTopColor, height: Math.round(t.getBoundingClientRect().height), barHeight: Math.round(bar.getBoundingClientRect().height) };
+    });
+    await theme(THEMES.dark);
+    await sleep(500);
+    await slAway();
+    const offDark = await toggleLook();
+    check(!offDark.inBar && offDark.gap >= 4 && offDark.border === '1px' && offDark.height === offDark.barHeight,
+      'the temporary toggle sits beside the New bar in a frame of its own, a gap away and as tall as the bar', offDark);
+    await look('sessions-temp-toggle-off', { expect: 'The top of the Conversations list: the New bar (the agent, New in tab, New in sidebar) in one frame and, a small gap to its right, the hourglass toggle in a square frame of its own, not pressed: no fill, only a thin border.' },
+      sl.locator('.sl-top'));
     await toggle.click();
     check(await toggle.getAttribute('aria-pressed') === 'true', 'clicking the toggle turns it on');
-    await look('sessions-temp-toggle', { expect: 'The New bar with its hourglass toggle at the right end pressed: drawn like VS Code\'s option toggles, with a highlighted background and a thin border, next to New in tab and New in sidebar.' },
+    await slAway();
+    const onDark = await toggleLook();
+    check(onDark.fill !== offDark.fill && onDark.edge !== offDark.edge, 'pressed, the toggle has a fill and a border of another colour than when it is off', { offDark, onDark });
+    await look('sessions-temp-toggle', { expect: 'The same top of the list with the hourglass toggle pressed: its square frame now filled with a blue tint and edged in blue, as VS Code draws a pressed option toggle, clearly unlike the unpressed look; the New bar beside it unchanged.' },
       sl.locator('.sl-top'));
+    await theme(THEMES.light);
+    await sleep(800);
+    await slAway();
+    const onLight = await toggleLook();
+    await look('sessions-temp-toggle-light', { expect: 'In a light theme, the top of the list with the hourglass toggle pressed: its own square frame, filled with a light blue tint and edged in blue, a gap to the right of the New bar.' },
+      sl.locator('.sl-top'));
+    await toggle.click();
+    await slAway();
+    const offLight = await toggleLook();
+    check(onLight.fill !== offLight.fill && onLight.edge !== offLight.edge, 'in a light theme too, on and off differ in fill and border', { onLight, offLight });
+    await look('sessions-temp-toggle-light-off', { expect: 'In a light theme, the same with the hourglass toggle not pressed: its square frame has no fill, only a thin border.' },
+      sl.locator('.sl-top'));
+    await toggle.click();
+    await theme(THEMES.dark);
+    await sleep(800);
+    check(await toggle.getAttribute('aria-pressed') === 'true', 'turned on again, the toggle stays on across a theme change');
     const startTemp = async () => {
       const n = (await calls('codex')).filter((c) => c[0] === 'create').length;
       await inTab.click();
@@ -3219,7 +3256,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const note = await until(() => sl.evaluate(() => { const n = document.querySelector('.sl-notice'); return n && n.innerText; }), 10000, 300);
     check(!!note && /Restricted Mode/.test(note) && /Manage Workspace Trust/.test(note) && !!await slWait((r) => r.some((x) => x.title === 'Asked about the release branch')),
       'the session list still shows the conversations, says it changes nothing in Restricted Mode, and offers Manage Workspace Trust', note);
-    check(await sl.evaluate(() => document.querySelector('.sl-new').classList.contains('sl-hidden')), 'and has no New bar');
+    check(await sl.evaluate(() => document.querySelector('.sl-new-row').classList.contains('sl-hidden')), 'and has no New bar or temporary toggle');
     const wrote = (() => { try { const d = path.join(profile.shared, 'session-list'); return fs.readdirSync(d).filter((n) => fs.statSync(path.join(d, n)).mtimeMs > launchedAt); } catch (_) { return []; } })();
     check(!wrote.length, 'and writes none of its own data to the folder the windows share', wrote);
     await look('sessions-restricted', { expect: 'The Conversations side bar in Restricted Mode: no New bar, a note saying Restricted Mode: the list shows conversations and changes nothing, with a Manage Workspace Trust button, and the conversations listed below.' }, sidebarBox());

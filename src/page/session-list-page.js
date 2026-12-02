@@ -92,6 +92,8 @@ function searchToRestore(saved, boot) {
 
   /* ── the parts above the sections ── */
   const top = el('div', 'sl-top');
+  /* The New bar, and beside it the temporary toggle in a frame of its own, so that it does not read as part of the bar. */
+  const newRow = el('div', 'sl-new-row');
   const newBar = el('div', 'sl-new');
   const newAgent = button('sl-new-agent', 'Choose the agent of a new conversation');
   const newLogo = el('img', 'sl-logo-img');
@@ -107,14 +109,15 @@ function searchToRestore(saved, boot) {
   newTemp.setAttribute('aria-pressed', 'false');
   let tempOn = false;
   const setTempOn = (on) => { tempOn = !!on && !newTemp.disabled; newTemp.classList.toggle('sl-on', tempOn); newTemp.setAttribute('aria-pressed', String(tempOn)); };
-  newBar.append(newAgent, newTab, newSide, newTemp);
+  newBar.append(newAgent, newTab, newSide);
+  newRow.append(newBar, newTemp);
   /* A webview's native tooltip does not show in every VS Code, and where it does it would be drawn over the list's
      hover box, so these buttons name themselves in that box. */
   for (const b of [newAgent, newTab, newSide, newTemp]) b.removeAttribute('title');
   const nameButton = (b, text) => { if (b.getAttribute('aria-label') !== text) b.setAttribute('aria-label', text); };
   /* A bar too narrow for both labels keeps the default half's label and shows the other half as an icon, rather than
      as a label cut down to a letter or two. Narrower still, the agent's button drops its arrow, and then the default
-     half's label is cut: the bar hides whatever runs past its end, which is where the temporary toggle sits. */
+     half's label is cut, as the bar hides whatever runs past its end. */
   function fitNew() {
     newBar.classList.remove('sl-tight', 'sl-tighter', 'sl-tightest');
     const other = [newTab, newSide].find((b) => !b.classList.contains('sl-primary'));
@@ -174,7 +177,7 @@ function searchToRestore(saved, boot) {
   clearBtn.dataset.tool = 'clear';
   searchBox.append(icon('search'), searchInput, clearBtn);
   const notes = el('div', 'sl-notes');
-  top.append(newBar, chips, searchBox, notes);
+  top.append(newRow, chips, searchBox, notes);
   const body = el('div', 'sl-body');
   const nullText = el('div', 'sl-empty sl-hidden', 'No conversations yet');
   const noneText = el('div', 'sl-empty sl-hidden', 'No conversations match');
@@ -381,7 +384,7 @@ function searchToRestore(saved, boot) {
   function drawTop() {
     const srcs = (model.sources || []).filter((s) => (s.create || []).length);
     const cur = srcs.find((s) => s.id === model.newSource) || srcs[0];
-    newBar.classList.toggle('sl-hidden', !cur || !!model.restricted);
+    newRow.classList.toggle('sl-hidden', !cur || !!model.restricted);
     if (cur) {
       setLogo(newLogo, cur.id);
       nameButton(newAgent, `New conversations start in ${cur.label}. Click to choose another agent`);
@@ -1098,7 +1101,7 @@ function searchToRestore(saved, boot) {
   });
   root.addEventListener('wheel', (e) => { if (cm && (e.deltaX || e.deltaY) && !inCtx(e.target)) closeCtx(); }, { passive: true });
   root.addEventListener('mouseover', (e) => {
-    const act = e.target.closest('.sl-row .sl-act, .sl-new > button');
+    const act = e.target.closest('.sl-row .sl-act, .sl-new > button, .sl-new-row > button');
     if (act) { if (act !== hoverRow) showTip(act); return; }
     const r = e.target.closest('.sl-row');
     if (r && r !== hoverRow && !r._editing) showHover(r);
