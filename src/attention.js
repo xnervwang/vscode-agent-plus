@@ -16,9 +16,9 @@
  * its background work, once it has stayed that way for STABLE_MS: a turn followed at once by another, as a queued
  * message makes it, is not announced. A turn that ran between two reads counts as work when the conversation's
  * lastActiveAt is newer than any read before. An unread reply turning up on a conversation that had already stopped,
- * with nothing newer, is not announced. A turn a timer or an extension's notice started, and not the user or a
- * supervisor writing for them, has `lastTurnByUser` false, and its reply is not announced either. The reply stays
- * unread; a conversation that needs the user asks in its plan, which is announced as a wait.
+ * with nothing newer, is not announced. A turn a timer or an extension's notice started, in which the user wrote
+ * nothing, has `lastTurnByUser` false, and its reply is not announced either. The reply stays unread; a conversation
+ * that needs the user asks in its plan, which is announced as a wait.
  *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many
  * windows are open. Changes that come within BATCH_MS of each other are shown together, one notification for each
