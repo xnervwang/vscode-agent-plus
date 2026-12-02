@@ -26,8 +26,9 @@ const ACCEPTS = [1];
    methods of those names. 'stewards' adds stewardOf() and onDidChangeStewards; a source that answers them lists it
    too. 'stewardList' adds stewardsOf(); the same onDidChangeStewards serves it. With 'stewardLead' the core keeps the
    `lead` mark of a source's stewardsOf() answer and puts the marked entry first. Sources
-   mark their lead either way: a core without the feature drops the mark and keeps the order. */
-const FEATURES = ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill'];
+   mark their lead either way: a core without the feature drops the mark and keeps the order. With 'heldMessage' the
+   notices name a wait of kind heldMessage, so a source can leave its agent's own notice of a held message to the core. */
+const FEATURES = ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage'];
 /* A source never reports `needs`; the host derives it from the questions in the plan. */
 const STATES = ['prompt', 'working', 'unread', 'idle'];
 /* What a conversation is doing; whether it has an unread reply is separate. A source that gives no activity has one
