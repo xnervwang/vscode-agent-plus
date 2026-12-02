@@ -1396,7 +1396,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const kept = answer && await until(async () => { const s = await answerSays(answer).catch(() => null); return s && s.question === Q1 && s; }, 5000, 300);
     check(!!kept && kept.box && !/no longer asking/.test(kept.status),
       'a question whose conversation left the list can still be answered while its plan row asks it', kept);
-    await look('several-agents', { expect: 'The Conversations view lists seven conversations, each with a small logo instead of a plain dot: a blue square with a white plus for the five Codex ones, an orange circle with a white star for the two Claude Code ones. The logos of running conversations carry a green dot at the top right (a hollow green ring on Only background work left), At a permission prompt carries a red one, and Claude Code, stopped has the logo alone.' },
+    await look('several-agents', { expect: 'The Conversations view lists seven conversations, each with a small logo instead of a plain dot: a blue square with a white plus for the five Codex ones, an orange circle with a white star for the two Claude Code ones. The logos of running conversations carry a green dot at the top right (a hollow green ring on Only background work left and on Background work, reply not read), At a permission prompt carries a red one, and Claude Code, stopped has the logo alone.' },
       pane('agentPlus.conversations'));
     await src('return src.removeOther();');
     check(!!await until(async () => { const r = await convRow('Running a turn'); return r && r.icon === 'codicon-circle-filled' && !/conversation-icons/.test(r.image); }, 15000, 300),
@@ -1492,6 +1492,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
 
   await step('notify-held', async () => {
     needs('notify-waiting');
+    await clearToasts();
     await addConv(conv('n-held', NHELD, 'working', 'working'));
     const before = await bell();
     await patch('n-held', { state: 'prompt', activity: 'waiting', waitingFor: { kind: 'heldMessage' } });
