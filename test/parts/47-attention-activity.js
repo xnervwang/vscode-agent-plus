@@ -69,6 +69,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await w.step(conv('x', 'stopped', true, 'Fix the build'), conv('y', 'working', true));
   eq(w.texts().slice(2), ['"Fix the build" finished.'], 'a conversation whose background work ends with a reply not seen is announced too');
 
+  /* A turn that neither the user nor a supervisor for the user started, such as one a timer started: its unread reply
+     is counted but not announced, here or in another window that reads this window's file; the next turn the user
+     starts is announced as before. */
+  {
+    const timed = (id, activity, unseen, title) => Object.assign(conv(id, activity, unseen, title), { lastTurnByUser: false });
+    const td = path.join(tmp('timer'), 'attention');
+    const tw = win(td, 't');
+    const stops = async (make) => {
+      await tw.step(make('n', 'working'));
+      await tw.step(make('n', 'stopped', true, 'Nightly check'));
+      clock += 5000;
+      await tw.step(make('n', 'stopped', true, 'Nightly check'));
+    };
+    await stops(timed);
+    let file = null;
+    try { file = JSON.parse(fs.readFileSync(path.join(td, 't-00000000.json'), 'utf8')); } catch (_) { file = null; }
+    const item = file && file.items.find((x) => x.sessionId === 'n');
+    const read = at.readAll(td, clock).merged.get(at.keyOf('claude-code', 'n'));
+    eq([tw.texts(), tw.painted, item && item.lastTurnByUser, read && read.lastTurnByUser, read && read.kind],
+      [[], ['n:finished'], false, false, 'finished'],
+      'a reply left unread by a turn a timer started is counted but not announced, and the window\'s file says who started that turn');
+    await stops(conv);
+    eq(tw.texts(), ['"Nightly check" finished.'], 'the next turn, which the user started, is announced');
+  }
+
   const quiet = win(path.join(tmp('envelope'), 'attention'), 'e');
   await quiet.step(conv('p', 'working'), conv('q', 'working'));
   await quiet.step(conv('p', 'working'));

@@ -16,7 +16,9 @@
  * its background work, once it has stayed that way for STABLE_MS: a turn followed at once by another, as a queued
  * message makes it, is not announced. A turn that ran between two reads counts as work when the conversation's
  * lastActiveAt is newer than any read before. An unread reply turning up on a conversation that had already stopped,
- * with nothing newer, is not announced.
+ * with nothing newer, is not announced. Nor is the reply of a turn that neither the user nor a supervisor for the user
+ * started, such as one a timer or an extension's notice started (`lastTurnByUser` false): its reply stays unread, and
+ * a conversation that needs the user then asks in its plan, which is announced as a wait.
  *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many
  * windows are open. Changes that come within BATCH_MS of each other are shown together, one notification for each
@@ -120,6 +122,8 @@ function itemsOf(lists, shown = () => false) {
         state: STATES.includes(c.state) ? c.state : 'idle', activity, unseen, steward: c.steward === true, lastActiveAt: activeAt(c),
         title: clip(c.title, MAX_TITLE) || String(c.sessionId), cwd: typeof c.cwd === 'string' ? c.cwd : '',
         waitingFor: activity === 'waiting' ? waitReason.reasonOf(c.waitingFor) : null };
+      // Written only when false: a file without it reads as a turn the user started, as every older window's does.
+      if (c.lastTurnByUser === false) it.lastTurnByUser = false;
       let here = false;
       try { here = shown(it) === true; } catch (_) { here = false; }
       if (unwritten(activity, unseen) && !here) continue;
@@ -197,7 +201,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
       const it = { key: k, from: new Set([n]), sourceId: raw.sourceId, sessionId: raw.sessionId, source: clip(raw.source, 40) || raw.sourceId,
         title: titleMarks.withMarks(title, { steward }) || raw.sessionId, steward, cwd: typeof raw.cwd === 'string' ? raw.cwd : '', activity,
         unseen, legacy, here: raw.here === true, lastActiveAt: Number.isFinite(raw.lastActiveAt) ? raw.lastActiveAt : 0,
-        waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor) : null };
+        lastTurnByUser: raw.lastTurnByUser !== false, waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor) : null };
       const had = merged.get(k);
       if (!had) { merged.set(k, it); continue; }
       const one = it.here !== had.here;
@@ -436,7 +440,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
         const worked = (!!was && (was.activity === 'working' || was.activity === 'background')) || it.lastActiveAt > seenActive;
         if (was && was.stoppedAt) rec.stoppedAt = was.stoppedAt;
         else if (warm && (!was || was.kind !== 'finished') && (worked || it.legacy)) rec.stoppedAt = t;
-        if (rec.stoppedAt && t - rec.stoppedAt >= stableMs) { rec.stoppedAt = 0; queue(k, it); }
+        if (rec.stoppedAt && t - rec.stoppedAt >= stableMs) { rec.stoppedAt = 0; if (it.lastTurnByUser !== false) queue(k, it); }
       }
       last.set(k, rec);
       seeActive(k, it.lastActiveAt);

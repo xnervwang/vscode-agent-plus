@@ -263,6 +263,7 @@ function conversation(raw) {
     lastActiveAt: moment(get(raw, 'lastActiveAt')),
     lastReplyAt: moment(get(raw, 'lastReplyAt')),
     lastUserAt: moment(get(raw, 'lastUserAt')),
+    lastTurnByUser: get(raw, 'lastTurnByUser') !== false,
     hasPlan: hasPlan === true,
   };
 }
