@@ -215,7 +215,6 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const RETITLED = { 'agentPlus.answer': ['Brief Section'] };
   const pane = (view) => page.locator([HEADERS[view], ...(RETITLED[view] || [])]
     .map((h) => `${SCOPES[view] || ''} .pane:has(> .pane-header[aria-label^="${h}"])`).join(', ')).first();
-  /* The title VS Code draws in the Answer view's pane header. */
   const answerTitle = () => pane('agentPlus.answer').locator('.pane-header .title').first().textContent({ timeout: 5000 })
     .then((t) => t.trim()).catch(() => null);
   const rowLoc = (view, title) => pane(view).locator('.monaco-list-row').filter({ has: page.locator('.label-name', { hasText: new RegExp(`^${escapeRe(title)}$`) }) }).first();
@@ -927,7 +926,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await viaUi('agentPlus.showBrief', () => clickRow('agentPlus.conversations', 'Keeps no brief'));
     const f = await answerFrame({ brief: true, title: 'Keeps no brief' });
     const titled = f && await until(async () => { const t = await answerTitle(); return t === 'Brief' && t; }, 10000, 300);
-    check(titled === 'Brief', 'and the next brief titles it Brief', titled || await answerTitle());
+    check(titled === 'Brief', 'and the next brief sets the title back to Brief', titled || await answerTitle());
     const text = f && await f.evaluate(() => document.getElementById('bsections').innerText);
     check(!!text && (text.match(/Put together from the work plan, not written by the conversation\./g) || []).length === 2 && /2\.\s*Sketch the new one \(doing\)/.test(text)
       && /Doing\s*2\. Sketch the new one · half done/.test(text) && /Last active\s*3m ago/.test(text),

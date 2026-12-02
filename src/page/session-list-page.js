@@ -14,8 +14,8 @@
  *
  * Collapsed sections, the filter, the agents hidden and the search are saved with setState, so they survive VS Code
  * dropping the page while the view is hidden. VS Code also keeps that state across a reload or a restart; the search
- * is restored only for a page drawn by the same extension host (searchToRestore()), so a reloaded or restarted window
- * starts with it empty. Account & usage, Recently closed and Archived start collapsed.
+ * is restored only for a page drawn by the same extension host (searchToRestore()), so after either it starts empty.
+ * Account & usage, Recently closed and Archived start collapsed.
  *
  * While the pointer is on the sections, a menu of the list is open, or the arrow keys are on a row, the rows of each
  * section keep the order they are drawn in, so that a row does not move away from under a click; the model's order is

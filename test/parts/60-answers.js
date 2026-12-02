@@ -184,8 +184,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'a row that stopped asking takes no answer, and a row asking something else drops the last outcome');
   eq(key, 'codex/S/1', 'the question is keyed by source, session and row');
 
-  /* A conversation can leave the list while its plan still asks: it stopped long ago, its folder is closed, or its
-     source no longer lists it. */
+  /* A conversation can leave the list while its plan still asks: its plan was last written long ago, its folder is
+     closed, or its source no longer lists it. */
   await control.state.handlers['agentPlus.answerQuestion'](question);
   listed = [];
   await control.state.handlers['agentPlus.refreshWorkPlan']();

@@ -616,9 +616,9 @@ function create(host, opts = {}) {
   };
 
   /* The question named `key` as the latest list has it, or null when no row is asking it any more. A question the
-     Answer view was given whose conversation the list leaves out (stopped for longer than the list keeps it, outside
-     this window's folders, or no longer listed by its source) is read from its plan, and stays open to an answer while
-     its row still asks it. */
+     Answer view was given whose conversation the list leaves out (its plan last written longer ago than the list keeps
+     a stopped one, outside this window's folders, or no longer listed by its source) is read from its plan, and stays
+     open to an answer while its row still asks it. */
   const questionNow = (data, key) => {
     for (const c of data.running.concat(data.stopped)) {
       for (const q of c.questions) if (questionKey(c.sourceId, c.sessionId, q.row) === key) return questionOf(c, q);
