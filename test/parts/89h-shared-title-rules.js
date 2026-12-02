@@ -147,7 +147,7 @@ print(json.dumps(out, ensure_ascii=False))
 
   eq(got.stale, [], 'a date, a percentage, or a word about progress in brackets or set off by a colon, a dash or a bar is refused');
   eq(got.kept, [], 'titles that use these words in other places are kept: inside the title, after a space, or in a version or a range');
-  eq(got.years, YEARS, 'a numeric date is refused only with a year from 1900 to 2099, so 1899-12-30, 2100-01-01, a longer number and a dotted version are kept');
+  eq(got.years, YEARS, 'a numeric date is refused only when its year is from 1900 to 2099 and its parts are not joined by dots');
   eq(got.staleAsked, [], 'the word list does not apply to a rename the user asked for');
   eq(got.staleSays, 'the title has "2026-11-30", a date, which goes stale; name the work instead', 'a stale part is named in the refusal');
   eq(got.percentSays, ['the title has "50%", a percentage, which goes stale; name the work instead',

@@ -1497,7 +1497,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const before = await bell();
     await patch('n-held', { state: 'prompt', activity: 'waiting', waitingFor: { kind: 'heldMessage' } });
     check(!!await until(async () => (await bell()) === before + 1, 10000, 300),
-      'a conversation holding back a message another conversation sent, for the user to review, is counted as waiting', { before, now: await bell() });
+      'a conversation holding back another conversation\'s message for the user to review is counted as waiting', { before, now: await bell() });
     const said = `"${NHELD}" has a message from another conversation for you to review.`;
     if (!canFocus) check(await noToast(NHELD, 6000), `with no window focused (this ${process.platform} runner gave the window none), no notification is shown`);
     else {
@@ -1514,7 +1514,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await addConv(conv('n-timer', NTIMER, 'working', 'working', false, { lastTurnByUser: false }));
     const before = await bell();
     await patch('n-timer', { state: 'unread', activity: 'stopped', unseen: true });
-    check(await noToast(NTIMER, 9000), 'a reply left unread by a turn neither the user nor a supervisor for the user started is not announced');
+    check(await noToast(NTIMER, 9000), 'a reply left unread by a turn neither the user nor a supervisor writing for the user started is not announced');
     check((await bell()) === before, 'nor counted in the status bar', { before, now: await bell() });
     await dropConv('n-timer');
   });
@@ -3263,7 +3263,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await until(() => sl.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT'), 5000, 200);
     await page.keyboard.type('archive');
     await until(async () => (await searchNow()).text === 'archive', 5000, 200);
-    /* The session list's page is not kept while hidden, so showing it again draws it afresh in the same extension host. */
+    /* The session list's page is not kept while hidden, so showing it again builds a new page in the same extension host. */
     await exec('workbench.view.explorer');
     await sleep(800);
     await showSessions('agentPlus.sessions');
