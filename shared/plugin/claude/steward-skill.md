@@ -723,6 +723,16 @@ Update the rows of your own plan that the user's message affects. Do not pass on
 close any row of your plan that waits for its answer. Follow any new direction the user gave there. Do not send the
 user's words to that conversation again.
 
+### A conversation closes plan rows on its own
+
+In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan while woken by something other
+than you or the user, such as its background work or a subagent: <num> "<title>" (<done or dropped>); ...` means a
+Claude Code conversation you lead finished a piece of work on its own. Neither the user nor a supervisor started the
+turn. You get the notice after the turn ends, when the conversation is idle, unread, or has only background work left
+running. Each row is reported once; if delivery fails, the rows are retried at the next check. For a turn you started,
+you still get the "finished its turn." line. Before telling the user, you can check the conversation's latest reply with
+`steward-peek.py --said` and its session id.
+
 ### Two processes on one conversation
 
 A notice also says when two Claude Code processes run one conversation you lead, with each one's pid, start time and
