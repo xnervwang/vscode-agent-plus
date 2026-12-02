@@ -93,7 +93,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const q = tree.getTreeItem(tree.getChildren(top[4])[0]);
     eq([q.iconPath.id, q.iconPath.color.id], ['question', 'charts.yellow'], 'a question row keeps its question mark, drawn in amber');
     const put = conversations.entry({ sessionId: 'x', cwd: '/w', running: true, state: 'working', activity: 'working', lastUserAt: now - 60e3 }, asked, true);
-    eq([put.state, put.turn], ['needs', 'working'], 'a question put after the user last wrote makes a running conversation need the user, and its turn stays working');
+    eq([put.state, put.turn], ['needs', 'working'], 'a question put after the user last wrote sets a running conversation\'s state to needs, and its turn is still working');
     const draw = { row: '2', title: 'draw', since: now - 60e3 };
     const turns = new cv.ConversationsProvider();
     turns.set({ running: [row('qt', 'working', false, { state: 'needs', turn: 'working', questions: [question], doing: [draw], dot: 'redRing' }),

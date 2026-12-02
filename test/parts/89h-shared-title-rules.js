@@ -24,7 +24,6 @@ const KEPT = ['Show done rows', '隐藏已完成', '已完成的行归档', 'Row
   'Complete rewrite of the parser', 'Done button styling', 'Q4 roadmap', '进行中的行显示计时', 'Fix 3/4 layout', 'Top 10 tasks',
   'May 2x speed', 'TODO: cache', 'Unblocked queue', 'Pending requests', 'Fix build — blocked', 'may 5 retries', 'Plan for 2026-11',
   'Parser 3/5 split'];
-/* A numeric date counts only with a year from 1900 to 2099; outside that, or with dots, the digits name the work. */
 const YEARS = [['Release 2099-12-31', true], ['Backfill from 1900-1-1', true], ['Excel epoch 1899-12-30', false],
   ['Sentinel 2100-01-01 rows', false], ['Ticket 12026-11-30', false], ['Ver 2024.1.2 bump', false]];
 

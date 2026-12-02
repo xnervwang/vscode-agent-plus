@@ -1186,7 +1186,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       check(fits.scroll <= fits.width && !fits.out, 'beside the side bar the Answer view\'s page fits its width: nothing scrolls sideways, no button runs past its edge', { fits, where });
       check(where.edge !== null && where.shown !== null && where.edge <= where.shown + 0.5, 'and the box and the buttons end inside what the panel shows', where);
     }
-    await look('plan-summary-answer', { expect: 'The Answer view shows Asked about the release branch with Row 1: Pick the release branch, the question Release from main or from the hotfix branch?, and a box to answer in. The box and the buttons end a little inside the right edge of the panel, none of them cut off there.' },
+    await look('plan-summary-answer', { expect: 'The Answer view shows Asked about the release branch with Row 1: Pick the release branch, the question Release from main or from the hotfix branch?, and a box to answer in. The box and the buttons end a little inside the right edge of the panel.' },
       pane('agentPlus.answer'));
     await openNotes();
   });
@@ -1378,7 +1378,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   });
 
   await step('several-agents', async () => {
-    /* The answer steps leave the question of Asked about the release branch in the Answer view; the list here leaves
+    /* The answer steps leave the question of "Asked about the release branch" in the Answer view; the list here leaves
        that conversation out. */
     needs('answer-sent');
     await conversations(DOTS.slice(0, 5).map(([id, title, state, activity, unseen]) => conv(id, title, state, activity, unseen)));
@@ -1409,7 +1409,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   const startWorking = async (list) => { await conversations(list); await settle(); };
   const NWAIT = 'Waits for permission', NFIN = 'Finished a turn', NENV = 'Envelope only', NQUEUE = 'Followed by a queued message', NFRONT = 'In front';
   const NHELD = 'Holds a message back', NTIMER = 'Turn started by a timer';
-  /* Adds a conversation to the stand-in's list as it is now, and takes it out again, leaving the others as they are. */
+  /* Adds one conversation to the stand-in's list or takes one out, keeping the rest. */
   const addConv = async (c) => { await conversations([...await src('return src.conversations();'), c]); await settle(); };
   const dropConv = async (id) => { await conversations((await src('return src.conversations();')).filter((c) => c.sessionId !== id)); await settle(); };
   let base = [];
@@ -1514,7 +1514,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await addConv(conv('n-timer', NTIMER, 'working', 'working', false, { lastTurnByUser: false }));
     const before = await bell();
     await patch('n-timer', { state: 'unread', activity: 'stopped', unseen: true });
-    check(await noToast(NTIMER, 9000), 'a conversation whose turn neither the user nor a supervisor for the user started, stopping with a reply not read, is not announced');
+    check(await noToast(NTIMER, 9000), 'a reply left unread by a turn neither the user nor a supervisor for the user started is not announced');
     check((await bell()) === before, 'nor counted in the status bar', { before, now: await bell() });
     await dropConv('n-timer');
   });

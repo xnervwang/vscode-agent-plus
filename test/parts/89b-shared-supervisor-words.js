@@ -71,7 +71,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const by = ` (sent by the supervisor "Lead" (${LEAD}), not typed by the user there):`;
     eq([out.includes('Fix the build.'), /notice from (Claude Code Plus|OpenCode Agent Plus)/.test(out), out.split(by).length - 1, out.includes('(sent by the steward')],
       [true, false, 2, false],
-      '--said leaves out notices whether they begin "Supervisor notice" or "Steward notice" and whether Claude Code Plus or OpenCode Agent Plus sent them, and marks a message signed "supervisor" or "steward" as sent by the supervisor');
+      '--said leaves out notices from Claude Code Plus, beginning "Supervisor notice" or "Steward notice", and from OpenCode Agent Plus, and marks a message signed "supervisor" or "steward" as sent by the supervisor');
   }
 
   {
