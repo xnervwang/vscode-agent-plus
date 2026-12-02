@@ -726,14 +726,13 @@ user's words to that conversation again.
 ### A conversation closes plan rows on its own
 
 In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan while woken by something other
-than you or the user, such as its background work or a subagent: <num> "<title>" (<done or dropped>); ...` means a
-Claude Code conversation you lead marked the listed top-level rows of its work plan as done or dropped. Neither the
-user nor a supervisor started the turn.
+than you or the user, such as its background work or a subagent: <num> "<title>" (<done or dropped>); ...` refers to a
+Claude Code conversation you lead.
 
-You get the notice after the turn ends, when the conversation is idle, unread, or has only background work left
-running. Each row is reported once; if delivery fails, the rows are retried at the next check. For a turn you started,
-you still get the "finished its turn." line. Before telling the user, you can check the conversation's latest reply with
-`steward-peek.py --said` and its session id.
+You get the notice after the turn ends, when the conversation is idle or unread, or has only background work left
+running. Claude Code Plus reports each closed row once, retrying at its next check if the notice does not reach your
+inbox. For a turn you started, you still get the "finished its turn." line. `steward-peek.py` with the conversation's
+session id shows its latest reply.
 
 ### Two processes on one conversation
 

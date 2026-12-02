@@ -98,9 +98,8 @@ function create({ version = '1.145.0', trusted = true } = {}) {
   });
   /* A notification's text is recorded without the time src/notice-time.js puts before it, so that the parts match it as
      it is written; the time is kept as `stamp`. One shown without that time is also listed in `unstamped`, and one whose
-     text starts with "Agent Plus:" in `prefixed`, as VS Code names the extension under each notification; both are
-     checked by test/parts/99-notice-times.js once every other part has run. A modal dialog is not a notification and
-     carries no time. */
+     text starts with "Agent Plus:" in `prefixed`; both are checked by test/parts/99-notice-times.js once every other
+     part has run. A modal dialog is not a notification and carries no time. */
   const answer = (kind) => async (raw, ...rest) => {
     const buttons = rest.filter((b) => typeof b === 'string');
     const modal = rest.some((x) => !!x && typeof x === 'object' && x.modal === true);

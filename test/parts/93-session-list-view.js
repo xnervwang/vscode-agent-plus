@@ -177,7 +177,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const nowhere = await s.commands.newTemporaryConversation();
     const told = control.state.said.find((x) => /can start temporary conversations/.test(x.message));
     eq([nowhere, !!told && told.stamp !== ''], ['nowhere', true],
-      'with no agent here that starts temporary conversations, New Temporary Conversation says so in a notification that starts with its time');
+      'when no agent here can start a temporary conversation, New Temporary Conversation says so in a notification beginning with the time');
     control.state.commands.length = 0;
     await s.commands.reopenClosedConversation();
     eq(control.state.commands.filter((c) => c[0] !== 'setContext'), [['workbench.action.reopenClosedEditor']],

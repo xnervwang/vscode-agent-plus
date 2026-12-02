@@ -101,7 +101,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const [busy, idle] = turns.getChildren().filter((e) => e.kind === 'conversation')
       .map((e) => turns.getTreeItem(turns.getChildren(e).find((k) => k.kind === 'doing')));
     eq([busy.iconPath.id, /^doing for /.test(busy.description), idle.iconPath.id, /conversation idle/.test(idle.description)], ['play', true, 'debug-pause', true],
-      'a doing row is drawn at work while its conversation\'s turn runs, even with a new question, and paused once the turn is over');
+      'a new question does not pause a doing row while its conversation\'s turn runs; the row pauses once the turn is over');
     tree.set(data, '', 'zh-cn');
     const zh = tree.getTreeItem(tree.getChildren().filter((e) => e.kind === 'conversation')[1]);
     eq(deco.provideFileDecoration(zh.resourceUri).tooltip === d.tooltip, false, 'the badge\'s tooltip follows the view\'s language');

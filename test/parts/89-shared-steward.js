@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A turn started by a notice Claude Code Plus or OpenCode Agent Plus sends a steward conversation, in the shared Python:
- * the injection marks the turn, and the end-of-turn and no-doing reminders keep quiet for it. A notice begins
- * "Supervisor notice" or, from older builds of Claude Code Plus, "Steward notice".
+ * Checks the shared Python on a turn that a notice from Claude Code Plus or OpenCode Agent Plus starts in a steward
+ * conversation: the injection marks the turn, and the end-of-turn and no-doing reminders keep quiet for it. A notice
+ * begins "Supervisor notice" or, from older builds of Claude Code Plus, "Steward notice".
  */
 const cp = require('child_process');
 const fs = require('fs');
