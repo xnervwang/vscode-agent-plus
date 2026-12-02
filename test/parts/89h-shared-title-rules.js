@@ -24,6 +24,9 @@ const KEPT = ['Show done rows', '隐藏已完成', '已完成的行归档', 'Row
   'Complete rewrite of the parser', 'Done button styling', 'Q4 roadmap', '进行中的行显示计时', 'Fix 3/4 layout', 'Top 10 tasks',
   'May 2x speed', 'TODO: cache', 'Unblocked queue', 'Pending requests', 'Fix build — blocked', 'may 5 retries', 'Plan for 2026-11',
   'Parser 3/5 split'];
+/* A numeric date counts only with a year from 1900 to 2099; outside that, or with dots, the digits name the work. */
+const YEARS = [['Release 2099-12-31', true], ['Backfill from 1900-1-1', true], ['Excel epoch 1899-12-30', false],
+  ['Sentinel 2100-01-01 rows', false], ['Ticket 12026-11-30', false], ['Ver 2024.1.2 bump', false]];
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
@@ -134,6 +137,7 @@ out['noteOtherKey'] = C.note_suggestion(other, 'k2', 'Old', 'New', 'why', now_ms
 C.note_renamed(other, 'k3', now_ms=now + 3)
 out['noted'] = C.read_titling(other)
 out['recent'] = [C.recent_titling(other, now_ms=now + 3 + 12 * 60000), C.recent_titling(other, now_ms=now + 3 + 30 * 60000)]
+out['years'] = [[t, C.stale_in(t) is not None] for t in ${JSON.stringify(YEARS.map(([t]) => t))}]
 print(json.dumps(out, ensure_ascii=False))
 `;
   const r = cp.spawnSync(python, ['-B', '-c', script, hooks, base, SID, JSON.stringify(STALE), JSON.stringify(KEPT)],
@@ -144,6 +148,7 @@ print(json.dumps(out, ensure_ascii=False))
 
   eq(got.stale, [], 'a date, a percentage, or a word about progress in brackets or set off by a colon, a dash or a bar is refused');
   eq(got.kept, [], 'titles that use these words in other places are kept: inside the title, after a space, or in a version or a range');
+  eq(got.years, YEARS, 'a numeric date is refused only with a year from 1900 to 2099, so 1899-12-30, 2100-01-01, a longer number and a dotted version are kept');
   eq(got.staleAsked, [], 'the word list does not apply to a rename the user asked for');
   eq(got.staleSays, 'the title has "2026-11-30", a date, which goes stale; name the work instead', 'a stale part is named in the refusal');
   eq(got.percentSays, ['the title has "50%", a percentage, which goes stale; name the work instead',

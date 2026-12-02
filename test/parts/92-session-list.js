@@ -404,6 +404,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.rename(k('a'), 'Renamed while archived');
     eq([codex.calls.pop(), rec('a').archived, (list.model().menu.find((x) => x.name === 'rename') || {}).when], [['rename', ['a'], { title: 'Renamed while archived', by: 'user' }], true, 'row && renamable'],
       'renaming an archived conversation keeps it archived, and the menu offers Rename on archived rows too');
+    const colour = list.model().menu.find((x) => x.name === 'color') || {};
+    eq([colour.title, colour.submenu, colour.when], ['Title Color', 'color', 'row'],
+      'a row\'s menu names its colour item Title Color, since it colours the title in the list, with the colours in a submenu');
     await list.rename(k('a'), 'A');
     eq(codex.calls.pop(), ['rename', ['a'], { title: 'A', by: 'user' }], 'a rename back to the old title before the next listing still goes to the source');
     await list.act('unarchive', [k('a')]);
