@@ -2042,7 +2042,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         return { here: here && st(here).backgroundColor, away: away && st(away).borderTopColor, awayFill: away && st(away).backgroundColor, awayWidth: away && st(away).borderTopWidth,
           dot: dot && st(dot).backgroundColor, body: st(document.body).backgroundColor, cursorTerm: row(term) && st(row(term)).cursor,
           cursorWindow: row(other) && st(row(other)).cursor, termColor: title && title.style.color, termOpacity: title && st(title).opacity,
-          otherOpacity: row(other) && st(row(other).querySelector('.sl-title')).opacity };
+          otherOpacity: row(other) && st(row(other).querySelector('.sl-title')).opacity,
+          termLogo: row(term) && st(row(term).querySelector('.sl-logo-img')).opacity, termTime: row(term) && st(row(term).querySelector('.sl-time')).opacity };
       }, [SLT.other, SLT.ocTerm]);
       const cur = await pixelOf(sl.locator('.sl-section[data-key="ungrouped"] .sl-row.sl-current').first(), 0.6, 3);
       const head = await pixelOf(sl.locator('.sl-section[data-key="ungrouped"] > .sl-head'), 0.6, 0.5);
@@ -2063,18 +2064,58 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       const h = await sl.locator('.sl-section[data-key="ungrouped"] > .sl-head').boundingBox().catch(() => null);
       return h ? { x: h.x, y: h.y - 4, width: h.width, height: h.height + 12 * 29 + 8 } : sidebarBox();
     };
+    /* The colours the Title Color submenu offers, each with the theme colour its swatch is painted with. */
+    let swatches = [];
+    /* Each of those colours as the title of OpenCode in a terminal, a row open somewhere else, would draw it: the
+       theme's colour at that title's opacity over what lies under the row (its own background, then each element's up
+       to the page's), with its contrast against that at full strength and as drawn. Logged for the record. */
+    const tints = async (which) => {
+      const t = await sl.evaluate(([term, list]) => {
+        const row = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((r) => r.querySelector('.sl-title').textContent === term);
+        const title = row && row.querySelector('.sl-title');
+        const layers = [];
+        for (let e = row; e; e = e.parentElement) layers.push(getComputedStyle(e).backgroundColor);
+        const probe = document.createElement('span');
+        document.body.appendChild(probe);
+        const colors = list.map((s) => { probe.style.color = s.swatch; return { name: s.name, color: getComputedStyle(probe).color }; });
+        probe.remove();
+        return { opacity: title ? Number(getComputedStyle(title).opacity) : null, tinted: !!title && title.classList.contains('sl-tinted'), layers, colors };
+      }, [SLT.ocTerm, swatches]);
+      const over = (top, under) => top.slice(0, 3).map((v, i) => v * top[3] + under[i] * (1 - top[3]));
+      const under = t.layers.map(rgbaOf).filter(Boolean).reverse().reduce((acc, c) => (acc ? over(c, acc) : (c[3] === 1 ? c.slice(0, 3) : null)), null);
+      const rows = t.colors.map((c) => {
+        const fg = rgbaOf(c.color);
+        if (!fg || !under || t.opacity === null) return { name: c.name, color: c.color, full: null, drawn: null };
+        return { name: c.name, color: c.color, full: contrast(fg, under), drawn: contrast(over([...fg.slice(0, 3), t.opacity], under), under) };
+      });
+      console.log(`  tints ${which} ${JSON.stringify({ opacity: t.opacity, under: rgbOf(under), rows: rows.map((r) => `${r.name} ${r.color} ${r.full}:1 drawn ${r.drawn}:1`) })}`);
+      return Object.assign(t, { under, rows });
+    };
     /* A title colour on a row open somewhere else stays, dimmed with the row. */
     await slRowLoc(SLT.ocTerm).click({ button: 'right' });
     await slMenu();
     await slItem('Title Color').hover({ position: { x: 10, y: 8 } });
+    swatches = await until(() => sl.evaluate(() => {
+      const items = [...document.querySelectorAll('.sl-ctx-sub .sl-ctx-item')].map((x) => {
+        const s = x.querySelector('.sl-swatch:not(.sl-swatch-none)');
+        return s ? { name: x.textContent.replace('✓', '').trim(), swatch: s.style.background } : null;
+      }).filter(Boolean);
+      return items.length ? items : null;
+    }), 5000, 200) || [];
+    check(swatches.length === 8 && swatches.every((s) => /^var\(--vscode-/.test(s.swatch)), 'the Title Color submenu offers eight colours, each a theme colour', swatches);
     await slItem('Purple', true).click();
     await slWait((r) => /charts-purple/.test((slFind(r, SLT.ocTerm) || {}).color || ''));
     let d = await drawn();
     judge('dark', d);
     check(d.css.cursorTerm === 'not-allowed' && d.css.cursorWindow === 'pointer',
       'over a row open in a terminal the pointer is the not-allowed cursor; over one open in another VS Code window it is the usual hand', d.css);
-    check(/charts-purple/.test(d.css.termColor || '') && Number(d.css.termOpacity) === 0.45, 'a row open somewhere else keeps its title colour, faded with the rest of the row', d.css);
-    await look('sessions-stripes-dark', { expect: 'A close view of the UNGROUPED band and the rows under it, in a dark theme. The band is grey. The first row under it, Fix the sessions page filter, is the conversation in front: its background has a dark blue tint that stands out from the grey band, and it has a solid deep blue stripe at its start. Right under it, OpenCode in a terminal and then Open in another window have a hollow stripe outlined in that same deep blue and dimmed titles; the title of OpenCode in a terminal is purple, only fainter. Further down, the logo of Waits for a permission has a red dot, not a blue one. The row titled An OpenCode conversation may have a solid grey stripe (closed here lately). No other row has a stripe.' },
+    check(/charts-purple/.test(d.css.termColor || '') && Number(d.css.termOpacity) === 0.75 && Number(d.css.otherOpacity) === 0.45,
+      'a row open somewhere else keeps its title colour, faded less than a title with none', d.css);
+    check(Number(d.css.termLogo) === 0.45 && Number(d.css.termTime) === 0.45, 'and its logo and time are faded as on any row open somewhere else', d.css);
+    let tinted = await tints('dark');
+    check(tinted.tinted && tinted.rows.length === 8 && tinted.rows.every((r) => r.drawn >= 3),
+      'dark: each of the eight title colours, faded on a row open somewhere else, keeps at least 3:1 against the list', tinted.rows);
+    await look('sessions-stripes-dark', { expect: 'A close view of the UNGROUPED band and the rows under it, in a dark theme. The band is grey. The first row under it, Fix the sessions page filter, is the conversation in front: its background has a dark blue tint that stands out from the grey band, and it has a solid deep blue stripe at its start. Right under it, OpenCode in a terminal and then Open in another window have a hollow stripe outlined in that same deep blue and dimmed titles; the title of OpenCode in a terminal is purple, a little fainter than full strength yet plainly purple and easy to read, while the grey title of Open in another window is fainter still. Further down, the logo of Waits for a permission has a red dot, not a blue one. The row titled An OpenCode conversation may have a solid grey stripe (closed here lately). No other row has a stripe.' },
       await box());
     await slRowLoc(SLT.ocTerm).click();
     const told = await toastWith('Close it there first', 12000);
@@ -2083,20 +2124,26 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slTheme(THEMES.light);
     d = await drawn();
     judge('light', d);
-    check(Number(d.css.termOpacity) === 0.6, 'in a light theme the title of a row open somewhere else is dimmed a little less', d.css);
-    await look('sessions-stripes-light', { expect: 'The same close view in a light theme: a light grey UNGROUPED band, then Fix the sessions page filter on a pale blue background, clearly apart from the band\'s grey, with a solid deep blue stripe; Waits for a permission has a red dot. OpenCode in a terminal and Open in another window have hollow stripes outlined in that blue and faded titles, the first of them in purple.' },
+    check(Number(d.css.otherOpacity) === 0.6 && Number(d.css.termLogo) === 0.6 && Number(d.css.termTime) === 0.6 && Number(d.css.termOpacity) === 1,
+      'in a light theme a row open somewhere else is dimmed a little less, and a title colour on it not at all', d.css);
+    tinted = await tints('light');
+    check(tinted.tinted && tinted.rows.length === 8 && tinted.rows.every((r) => r.drawn !== null && r.drawn === r.full),
+      'light: each of the eight title colours on a row open somewhere else has the contrast it has at full strength', tinted.rows);
+    await look('sessions-stripes-light', { expect: 'The same close view in a light theme: a light grey UNGROUPED band, then Fix the sessions page filter on a pale blue background, clearly apart from the band\'s grey, with a solid deep blue stripe; Waits for a permission has a red dot. OpenCode in a terminal and Open in another window have hollow stripes outlined in that blue; the grey title of Open in another window is faded, the purple title of OpenCode in a terminal is not, though its logo and time are.' },
       await box());
     await slTheme(THEMES.hcDark);
     d = await drawn();
     judge('hcDark', d, { tint: false });
     check(Number(d.css.otherOpacity) === 0.7 && Number(d.css.termOpacity) === 1,
       'hcDark: in a high contrast theme the title of a row open somewhere else is faded less, and one with a title colour not at all, so that it stays readable', d.css);
+    await tints('hcDark');
     await look('sessions-stripes-hc-dark', { expect: 'The same close view in the dark high contrast theme, on black: the stripe of Fix the sessions page filter is a solid blue that is easy to see, the hollow stripes of OpenCode in a terminal and Open in another window are outlined in the same blue, the title of Open in another window is fainter than the other titles yet still easy to read, the purple title of OpenCode in a terminal is not faded and is easy to read against the black, and the UNGROUPED band has the theme\'s lines above and below it; the row in front has a dark blue tint.' },
       await box());
     await slTheme(THEMES.hcLight);
     d = await drawn();
     judge('hcLight', d, { tint: false });
     check(Number(d.css.otherOpacity) === 0.7 && Number(d.css.termOpacity) === 1, 'hcLight: the light high contrast theme does the same', d.css);
+    await tints('hcLight');
     await look('sessions-stripes-hc-light', { expect: 'In the light high contrast theme, on white: a solid dark blue stripe on Fix the sessions page filter, easy to see, hollow stripes of the same blue on OpenCode in a terminal and Open in another window.' },
       await box());
     await slTheme(THEMES.dark);
