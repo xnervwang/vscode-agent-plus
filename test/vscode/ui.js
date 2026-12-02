@@ -1992,7 +1992,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const rowFit = await sl.evaluate(() => { const r = document.querySelector('.sl-new-row').getBoundingClientRect(), t = document.querySelector('.sl-new-temp').getBoundingClientRect();
       return { row: Math.round(r.right), toggle: Math.round(t.right), width: Math.round(t.width) }; });
     check(rowFit.toggle <= rowFit.row + 1 && rowFit.width >= 26, 'and the temporary toggle beside it keeps its whole width inside the side bar', rowFit);
-    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the hourglass toggle in a square frame of its own, whole. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
+    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the whole hourglass toggle in a square frame of its own. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
     await sideBarWidth(420);
   });
 
@@ -3052,8 +3052,6 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }
     const inTab = sl.locator('.sl-new-half[data-where="tab"]');
     check(await toggle.isEnabled(), 'the New bar has a temporary toggle for an agent that starts temporary conversations');
-    /* The toggle stands apart from the bar, so that it does not read as part of New in sidebar, and on and off differ
-       in fill and border. */
     const toggleLook = () => sl.evaluate(() => {
       const t = document.querySelector('.sl-new-temp'), bar = document.querySelector('.sl-new'), cs = getComputedStyle(t);
       return { inBar: bar.contains(t), gap: Math.round(t.getBoundingClientRect().left - bar.getBoundingClientRect().right), border: cs.borderTopWidth,
@@ -3072,7 +3070,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slAway();
     const onDark = await toggleLook();
     check(onDark.fill !== offDark.fill && onDark.edge !== offDark.edge, 'pressed, the toggle has a fill and a border of another colour than when it is off', { offDark, onDark });
-    await look('sessions-temp-toggle', { expect: 'The same top of the list with the hourglass toggle pressed: its square frame now filled with a blue tint and edged in blue, as VS Code draws a pressed option toggle, clearly unlike the unpressed look; the New bar beside it unchanged.' },
+    await look('sessions-temp-toggle', { expect: 'The same top of the list with the hourglass toggle pressed: its square frame now filled with a blue tint and edged in blue.' },
       sl.locator('.sl-top'));
     await theme(THEMES.light);
     await sleep(800);

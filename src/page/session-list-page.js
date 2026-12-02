@@ -92,7 +92,7 @@ function searchToRestore(saved, boot) {
 
   /* ── the parts above the sections ── */
   const top = el('div', 'sl-top');
-  /* The New bar, and beside it the temporary toggle in a frame of its own, so that it does not read as part of the bar. */
+  /* The temporary toggle sits outside the New bar's frame, so that it does not read as one of the bar's halves. */
   const newRow = el('div', 'sl-new-row');
   const newBar = el('div', 'sl-new');
   const newAgent = button('sl-new-agent', 'Choose the agent of a new conversation');
@@ -117,7 +117,7 @@ function searchToRestore(saved, boot) {
   const nameButton = (b, text) => { if (b.getAttribute('aria-label') !== text) b.setAttribute('aria-label', text); };
   /* A bar too narrow for both labels keeps the default half's label and shows the other half as an icon, rather than
      as a label cut down to a letter or two. Narrower still, the agent's button drops its arrow, and then the default
-     half's label is cut, as the bar hides whatever runs past its end. */
+     half's label is cut. */
   function fitNew() {
     newBar.classList.remove('sl-tight', 'sl-tighter', 'sl-tightest');
     const other = [newTab, newSide].find((b) => !b.classList.contains('sl-primary'));

@@ -22,7 +22,7 @@ body { background: var(--vscode-sideBar-background); color: var(--vscode-foregro
 svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .sl-logo-img { width: 16px; height: 16px; flex-shrink: 0; object-fit: contain; }
 
-/* The New bar: the agent, then the two halves; the temporary toggle stands apart from it. */
+/* The New bar: the agent, then the two halves. */
 .sl-top { padding: 8px 8px 6px; display: flex; flex-direction: column; gap: 6px; }
 .sl-new-row { display: flex; gap: 6px; }
 .sl-new { flex: 1 1 auto; min-width: 0; display: flex; height: 26px; border: 1px solid var(--vscode-button-border, var(--vscode-widget-border, transparent)); border-radius: 4px; overflow: hidden; }
@@ -50,8 +50,7 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-new-half.sl-primary:hover { background: var(--sl-primary-hover, var(--vscode-button-hoverBackground)); }
 .sl-new-half:disabled { opacity: .45; cursor: default; }
 .sl-new-agent:focus-visible, .sl-new-half:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
-/* The temporary toggle, as tall as the bar, drawn as VS Code draws an option toggle (the input's Match Case, for one):
-   off it has no fill, on it takes the option's tinted fill and border. */
+/* The temporary toggle, as tall as the bar and styled like VS Code's option toggles (the input's Match Case, for one). */
 .sl-new-temp {
   flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
   border: 1px solid var(--vscode-button-border, var(--vscode-widget-border, var(--vscode-contrastBorder, transparent))); border-radius: 4px;
