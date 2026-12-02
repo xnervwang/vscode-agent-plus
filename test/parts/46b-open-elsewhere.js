@@ -45,4 +45,44 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a window whose source shows the conversation outside a tab takes another window\'s request to open it, and reveals it in that window');
     b.close();
   }
+  {
+    const windows = require(path.join(root, 'src', 'session-windows.js'));
+    const b = boot(root, tmp, { viewOptions: Object.assign({}, viewOptions, { openWaitMs: 5000 }) });
+    const plan = tmp('windowless-plan');
+    const own = path.join(plan, windows.WINDOWS_DIR, `${process.pid}.json`);
+    fs.mkdirSync(path.dirname(own), { recursive: true });
+    const entry = (pageAt) => fs.writeFileSync(own, JSON.stringify({ pid: process.pid, at: Date.now(), name: 'here', sessions: [S], pageAt }));
+    entry(Date.now() - windows.NO_PAGE_MS - 60000);
+    const revealed = [];
+    b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['shows'], listConversations: async () => [], planDir: () => plan,
+      shows: (id) => id === S, reveal: async (id) => { revealed.push(id); return true; } });
+    await wait(60);
+    const dir = path.join(b.home, 'open');
+    fs.mkdirSync(dir, { recursive: true });
+    const id = `${Date.now().toString(36)}-0badf00d`;
+    fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify({ format: 1, at: Date.now(), from: 'other-00000000', sourceId: 'codex',
+      sessionId: S, title: 'Galaxy', cwd: '/w' }));
+    await wait(600);
+    eq([fs.existsSync(path.join(dir, id + '.json')), fs.existsSync(path.join(dir, id + '.done')), revealed], [true, false, []],
+      'a window whose own entry says no page of the source has reported in for NO_PAGE_MS does not take a request to open that source\'s conversation');
+    entry(Date.now());
+    const again = `${Date.now().toString(36)}-0badbeef`;
+    fs.writeFileSync(path.join(dir, again + '.json'), JSON.stringify({ format: 1, at: Date.now(), from: 'other-00000000', sourceId: 'codex',
+      sessionId: S, title: 'Galaxy', cwd: '/w' }));
+    const done = (n) => fs.existsSync(path.join(dir, n + '.done'));
+    for (let i = 0; i < 200 && !(done(id) && done(again)); i++) await wait(20);
+    eq([done(id), done(again), revealed], [true, true, [S, S]],
+      'once its page reports in again, the window takes the requests still waiting, the earlier one too, and reveals the conversation for each');
+    b.close();
+    const elsewhere = (now) => [...windows.elsewhere([{ sourceId: 'codex', planDir: plan }], { self: -1, now, alive: () => true }).keys()];
+    entry(Date.now() - windows.NO_PAGE_MS - 60000);
+    eq([elsewhere(Date.now()), windows.drawnHere(plan, { pid: process.pid })], [[], false],
+      'the session list counts no conversation as open in a window whose page has not reported in for NO_PAGE_MS, and that window knows it is not drawn');
+    entry(Date.now());
+    eq([elsewhere(Date.now()), windows.drawnHere(plan, { pid: process.pid })], [[JSON.stringify(['codex', S])], true],
+      'with its page reporting in, the same window shows the conversation to the others again');
+    fs.writeFileSync(own, JSON.stringify({ pid: process.pid, at: Date.now(), name: 'older build', sessions: [S] }));
+    eq([elsewhere(Date.now()), windows.drawnHere(plan, { pid: process.pid })], [[JSON.stringify(['codex', S])], true],
+      'an entry without pageAt, as older builds write, counts as drawn');
+  }
 };

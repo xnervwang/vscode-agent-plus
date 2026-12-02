@@ -259,4 +259,25 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     withdraw(plan, 4242);
     eq(others(plan, { self: 1, now: t0 + 2000, alive: () => true }).length, 0, 'an entry its window withdraws is gone for the other windows');
   }
+
+  {
+    const { publisher, others, shownElsewhere, NO_PAGE_MS } = mod('window-entries.js');
+    const plan = tmp('windows-paged');
+    const A = '019a6a10-0000-7000-8000-0000000000c3';
+    const t0 = Date.now();
+    let pageAt = t0;
+    publisher(plan, () => ({ name: 'slept', sessions: [A], pageAt }), { pid: 5151 })(t0);
+    publisher(plan, () => ({ name: 'older build', sessions: [A] }), { pid: 6161 })(t0);
+    const alive = () => true;
+    const at = t0 + NO_PAGE_MS + 1000;
+    eq([others(plan, { self: 1, now: t0 + 1000, alive }).map((w) => [w.pid, w.drawn]).sort(), [...shownElsewhere(plan, { self: 1, now: t0 + 1000, alive }).entries()]],
+      [[[5151, true], [6161, true]], [[A, ['slept', 'older build']]]],
+      'a window whose page reported in lately, and one whose entry has no pageAt, both show their conversations to the other windows');
+    pageAt = t0 - NO_PAGE_MS;
+    publisher(plan, () => ({ name: 'slept', sessions: [A], pageAt }), { pid: 5151 })(at - 60000);
+    publisher(plan, () => ({ name: 'older build', sessions: [A] }), { pid: 6161 })(at - 60000);
+    eq([others(plan, { self: 1, now: at, alive }).map((w) => [w.pid, w.drawn]).sort(), [...shownElsewhere(plan, { self: 1, now: at, alive }).entries()]],
+      [[[5151, false], [6161, true]], [[A, ['older build']]]],
+      'a window whose page has not reported in for NO_PAGE_MS is marked as not drawn, and the conversations it lists are not shown elsewhere');
+  }
 };

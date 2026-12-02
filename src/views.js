@@ -15,6 +15,7 @@ const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 const sources = require('./sources');
+const sessionWindows = require('./session-windows');
 const { readPlanAt, closedFileOf, countOpen, countUnknown, MAX_PLAN_BYTES } = require('./workplan');
 const { WorkPlanProvider, ageSince } = require('./workplan-view');
 const { ConversationsProvider, questionOf, briefOf, briefKey } = require('./conversations-view');
@@ -321,9 +322,23 @@ function create(host, opts = {}) {
     paint: paintAttention, several: () => registry.size > 1, log: say,
     warmupMs: Number.isFinite(opts.attentionWarmupMs) ? opts.attentionWarmupMs : attention.WARMUP_MS,
     batchMs: Number.isFinite(opts.attentionBatchMs) ? opts.attentionBatchMs : attention.BATCH_MS }));
+  /* A window whose source says no page of its own has reported in for a while has nothing on the screen (an extension
+     host kept alive after its computer slept, while a new window took over): it does not claim the source's
+     conversations, so it neither takes another window's request to open one nor opens one where nobody sees it. Read at
+     most every OPEN_MS per source. */
+  const OPEN_MS = 2000;
+  const drawnFor = new Map();
+  const drawnHere = (sourceId, source) => {
+    const had = drawnFor.get(sourceId);
+    if (had && Date.now() - had.at < OPEN_MS) return had.drawn;
+    const drawn = sessionWindows.drawnHere(sources.planDirOf(source));
+    drawnFor.set(sourceId, { at: Date.now(), drawn });
+    return drawn;
+  };
   const showsHere = (sourceId, sessionId) => {
     const source = registry.get(sourceId);
     if (!source) return false;
+    if (!drawnHere(sourceId, source)) return false;
     if (sources.call(source, 'isFocused', [sessionId], false) === true) return true;
     const shows = sources.optional(source, 'shows');
     if (shows) { try { if (shows(sessionId) === true) return true; } catch (_) { /* not shown */ } }
