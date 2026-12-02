@@ -174,6 +174,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await wait(0);
     eq([first, typed, qp.hidden], [['answered', 'asks', 'old'].sort((a, b) => (a === 'old') - (b === 'old')), [['answered', 'Codex', 'answered']], true],
       'Find Conversation shows the conversations newest first, narrows them to titles or ids holding what is typed, and closes when one is picked');
+    const nowhere = await s.commands.newTemporaryConversation();
+    const told = control.state.said.find((x) => /can start temporary conversations/.test(x.message));
+    eq([nowhere, !!told && told.stamp !== ''], ['nowhere', true],
+      'with no agent here that starts temporary conversations, New Temporary Conversation says so in a notification that starts with its time');
     control.state.commands.length = 0;
     await s.commands.reopenClosedConversation();
     eq(control.state.commands.filter((c) => c[0] !== 'setContext'), [['workbench.action.reopenClosedEditor']],
