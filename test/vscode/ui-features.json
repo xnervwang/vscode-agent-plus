@@ -23,7 +23,7 @@
     "steps": ["answer-sent", "answer-drafted", "answer-not-received", "answer-suggested", "answer-not-running"], "looks": ["answer-question", "answer-sent", "answer-drafted", "answer-not-received", "answer-suggested", "answer-not-running", "answer-not-running-sent"],
     "settings": [], "commands": ["agentPlus.answerQuestion"], "views": ["agentPlus.answer"] },
   { "id": "brief", "what": "A click on a conversation whose agent keeps a brief shows that brief in the Answer view, retitling the view Brief: its summary and where it stands, when each was written and whether it may be out of date, or a brief put together from the plan and marked as such; its button and the row's arrow go to the conversation",
-    "steps": ["brief-page", "brief-built", "go-to-conversation"], "looks": ["brief-page", "brief-built"],
+    "steps": ["brief-page", "brief-built", "go-to-conversation"], "looks": ["brief-page", "brief-new-question", "brief-built"],
     "settings": [], "commands": ["agentPlus.showBrief", "agentPlus.goToConversation"], "views": [] },
   { "id": "open-conversation", "what": "A doing row under a conversation, which goes to that conversation when clicked",
     "steps": ["doing-row"], "looks": ["doing-row"], "settings": [], "commands": ["agentPlus.openConversation"], "views": [] },

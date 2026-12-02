@@ -638,11 +638,12 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   });
 
   await step('problem-row', async () => {
+    await showConversations();
     await src('return src.setProblem(arg);', 'the made-up agent could not read its sessions folder');
     const row = await until(async () => { const r = await convRows(); return r && r[0] && r[0].title === 'Could not list the running conversations' && r[0]; }, 15000, 300);
     check(!!row && row.icon === 'codicon-warning' && row.aria.includes('could not read its sessions folder'),
       'a source that says what went wrong with its list gets a warning row at the top, with what it said in the tooltip', row || await convRows());
-    await look('problem-row', { expect: 'The Conversations view\'s first row is Could not list the running conversations, with an orange warning icon; the conversations follow it.' }, pane('agentPlus.conversations'));
+    await look('problem-row', { expect: 'The Conversations view\'s first row is Could not list the running conversations, with an orange warning icon; a view this narrow may cut that title short. Any conversations listed follow it.' }, pane('agentPlus.conversations'));
     await src('return src.setProblem("");');
     check(!!await until(async () => { const r = await convRows(); return r && !r.some((x) => x.title === 'Could not list the running conversations'); }, 15000, 300),
       'and the row goes once the list comes back without one');
@@ -910,6 +911,31 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(head.scroll <= head.width && head.title * 3 >= head.width, 'its title keeps at least a third of the view, the button beside it or under it, and nothing scrolls sideways', head);
     await look('brief-page', { expect: 'The Answer view, headed Brief, shows the brief of Keeps a brief: its title with a Go to the conversation button beside it, or under it at the right where the view is narrow (the title is not squeezed into a narrow column), a blue line Now: working · 1. Port the importer (doing for 5m), a Summary section written 2m ago with one sentence about porting the importer, and Where it stands written 2m ago with Doing, Latest and Next lines. Nothing says it may be out of date.' },
       pane('agentPlus.answer'));
+    /* A question put while the turn runs makes the conversation need the user, and the turn goes on. */
+    const plain = JSON.parse(fs.readFileSync(path.join(profile.plans, 'briefed.json'), 'utf8'));
+    const putAt = Date.now() - 30e3;
+    writePlan('briefed', Object.assign({}, plain, { nodes: [...plain.nodes, { title: 'Pick the storage', state: 'waiting', waitingOn: 'user',
+      question: 'Keep the old storage readable?', asked: iso(putAt), since: iso(putAt), opened: iso(putAt) }] }));
+    await exec('agentPlus.refreshWorkPlan');
+    const busy = await until(async () => {
+      const r = await convRows() || [];
+      const c = r.find((x) => x.title === 'Keeps a brief'), d = r.find((x) => x.title === '1. Port the importer');
+      return c && d && / · needs you$/.test(c.description) && r.some((x) => x.title === '3. Keep the old storage readable?') && { c, d };
+    }, 15000, 300);
+    const blue = await themeColor('charts.blue'), red = await themeColor('charts.red');
+    check(!!busy && busy.c.icon === 'codicon-circle' && busy.c.color === red, 'a running conversation that puts a new question needs the user, with a red ring', busy || await convRows());
+    check(!!busy && busy.d.icon === 'codicon-play' && busy.d.color === blue && /^doing for \d+m$/.test(busy.d.description),
+      'and its doing row is still drawn at work, in blue with how long it has been doing', busy || await convRows());
+    const still = await until(() => f.evaluate(() => document.getElementById('blive').innerText)
+      .then((s) => /^Now: working · 1\. Port the importer \(doing for 5m\)$/.test(s) && s), 15000, 300);
+    check(!!still, 'and its brief keeps the line for what runs now', still || await f.evaluate(() => document.getElementById('blive').innerText));
+    await look('brief-new-question', { expect: 'The panel with the Conversations view and the brief of Keeps a brief beside it. Keeps a brief, the selected row, has a hollow ring, drawn in the row\'s text colour as VS Code draws the icon of a selected row, and says 1 question; under it are the question 3. Keep the old storage readable? with an amber question mark and the doing row 1. Port the importer with a blue triangle (not a grey pause) and doing for 5m, which may be cut short. The brief still has the blue line Now: working · 1. Port the importer (doing for 5m).' },
+      page.locator('#workbench\\.parts\\.panel'));
+    writePlan('briefed', plain);
+    await exec('agentPlus.refreshWorkPlan');
+    check(!!await until(async () => { const r = await convRows() || []; const c = r.find((x) => x.title === 'Keeps a brief');
+      return c && !/needs you/.test(c.description) && !r.some((x) => x.title === '3. Keep the old storage readable?'); }, 15000, 300),
+    'with the question gone again it no longer needs the user', await convRows());
     const plan = JSON.parse(fs.readFileSync(path.join(profile.plans, 'briefed.json'), 'utf8'));
     plan.brief.statusAt = iso(at - 900e3);
     writePlan('briefed', plan);
@@ -1249,6 +1275,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       const drew = await until(() => src('return src.showPlanBar(arg);', 'bar'), 15000, 500);
       check(!!drew, 'the stand-in conversation draws the plan bar of shared/page/plan-bar.js from Agent Plus\'s plan summary', drew);
       const BODY = { [THEMES.dark]: 'vscode-dark', [THEMES.light]: 'vscode-light', [THEMES.hcDark]: 'vscode-high-contrast', [THEMES.hcLight]: 'vscode-high-contrast-light' };
+      /* Whether the bar last checked is narrow, as it marks itself; its picture's expect says so. */
+      let narrow = null;
       /* Checks the bar in theme `name` with its hover list open, and returns the box around the bar and its list, for
          the picture. */
       const barIn = async (name) => {
@@ -1257,6 +1285,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         if (!f) { check(false, `${name}: the plan bar is drawn`); return null; }
         await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
         await sleep(500);
+        narrow = await f.evaluate(() => { const b = document.querySelector('[data-agent-plus-plan-bar]'); return b ? b.getAttribute('data-compact') === '1' : null; }).catch(() => null);
         /* The list icon at the bar's start: the word Plan is left out of a narrow bar. */
         await f.locator('[data-agent-plus-plan-bar] > .apb-icon').first().hover();
         await until(() => f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
@@ -1281,14 +1310,26 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         return bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
           height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
       };
-      const barLook = (name) => ({ pointer: true, expect: `The plan bar in the ${name} theme, one line: a list icon (and the word Plan where the bar is wide enough), then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), a grey clock (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar), its words easy to read. The four bubbles are easy to tell apart by colour, the grey clock reads as quiet next to the others, and only the discussing bubble and to decide share the amber. Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is grey, the pause of Port to Windows a fainter grey, and Pick the grey has an amber question mark.` });
-      await look('plan-bar-dark', barLook(THEMES.dark), await barIn(THEMES.dark));
+      /* Light Modern gives descriptionForeground, the colour of waiting, the text's own colour. */
+      const clockOf = (name) => (name === THEMES.light ? 'a clock as dark as the text, the theme\'s description colour' : 'a grey clock');
+      const barLook = (name) => {
+        const light = name === THEMES.light;
+        const start = narrow === true ? 'a list icon, without the word Plan since this bar is narrow' : narrow === false ? 'a list icon and the word Plan' : 'a list icon (and the word Plan where the bar is wide enough)';
+        const ask = narrow === true ? 'a solid amber pill with a question mark and 1, without to decide since the bar is narrow'
+          : narrow === false ? 'a solid amber pill with a question mark and 1 to decide' : 'a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar)';
+        return { pointer: true, expect: `The plan bar in the ${name} theme, one line: ${start}, then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), ${clockOf(name)} (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right ${ask}, its words easy to read. The four bubbles are easy to tell apart by colour, ${light ? '' : 'the grey clock reads as quiet next to the others, '}and only the discussing bubble and the question pill share the amber. Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is ${light ? 'as dark as the row titles' : 'grey'}, the pause of Port to Windows a fainter grey, and Pick the grey has an amber question mark.` };
+      };
+      let box = await barIn(THEMES.dark);
+      await look('plan-bar-dark', barLook(THEMES.dark), box);
       await unhover();
-      await look('plan-bar-light', barLook(THEMES.light), await barIn(THEMES.light));
+      box = await barIn(THEMES.light);
+      await look('plan-bar-light', barLook(THEMES.light), box);
       await unhover();
-      await look('plan-bar-hc-dark', barLook(THEMES.hcDark), await barIn(THEMES.hcDark));
+      box = await barIn(THEMES.hcDark);
+      await look('plan-bar-hc-dark', barLook(THEMES.hcDark), box);
       await unhover();
-      await look('plan-bar-hc-light', barLook(THEMES.hcLight), await barIn(THEMES.hcLight));
+      box = await barIn(THEMES.hcLight);
+      await look('plan-bar-hc-light', barLook(THEMES.hcLight), box);
       await unhover();
       /* The Work plan view's icons say the same as the bar. */
       await theme(THEMES.dark);
@@ -1305,7 +1346,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         check(!!rows && !wrong.length && of('Pick the grey').icon === 'codicon-question',
           `${name}: in the Work plan view, doing is blue, waiting on someone else grey, discussing and the question for the user amber, to do purple and parked a fainter grey`, wrong.length ? wrong : rows);
       };
-      const statesLook = (name) => ({ expect: `The Work plan of the conversation Plan bar colours, in the Agent Plus side bar in the ${name} theme: Draw the bubbles with a blue triangle, Wait for the CI run with a grey clock, Talk over the palette with an amber speech bubble, Write the docs with a purple ring, Port to Windows with a fainter grey pause, Pick the grey with an amber question mark, and List the states done. Waiting and parked can be told apart, and nothing but the question and the discussing row is amber.` });
+      const statesLook = (name) => ({ expect: `The Work plan of the conversation Plan bar colours, in the Agent Plus side bar in the ${name} theme: Draw the bubbles with a blue triangle, Wait for the CI run with ${clockOf(name)}, Talk over the palette with an amber speech bubble, Write the docs with a purple ring, Port to Windows with a fainter grey pause, Pick the grey with an amber question mark, and List the states done. Waiting and parked can be told apart, and nothing but the question and the discussing row is amber.` });
       await statesIn(THEMES.dark);
       await look('plan-states-dark', statesLook(THEMES.dark), page.locator('#workbench\\.parts\\.sidebar'));
       await statesIn(THEMES.light);
@@ -1435,7 +1476,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }
     const t = await toastWith(`"${NWAIT}" is waiting for you.`, 10000);
     check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), 'the focused window shows a notification that it is waiting for you, with Open and Dismiss', t || await toasts());
-    await look('notify-waiting', { toasts: true, expect: 'A notification at the bottom right with the buttons Open and Dismiss, reading "Waits for permission" is waiting for you. In the status bar, in its own colours, N conversations need you.' },
+    await look('notify-waiting', { toasts: true, expect: 'A notification at the bottom right with the buttons Open and Dismiss, reading "Waits for permission" is waiting for you. In the status bar, N conversations need you, in the status bar\'s own colours with no yellow or red behind it.' },
       toastLoc(`"${NWAIT}" is waiting for you.`));
     await press(`"${NWAIT}" is waiting for you.`, 'Dismiss');
     check(await until(async () => !(await toasts()).some((x) => x.text.includes(NWAIT)), 5000, 200) && (await bell()) === before + 1,
@@ -1993,7 +2034,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       .map((r) => [r.querySelector('.sl-title').textContent, r.querySelector('.sl-away').dataset.away]).sort());
     check(sameList(away.map((x) => x.join(':')), [`${SLT.other}:window`, `${SLT.ocTerm}:terminal`].sort()),
       'a row open in another VS Code window ends in a windows icon and one open in a terminal ends in a terminal icon; no other row has one', away);
-    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Plus in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), chips All, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon after its title. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
+    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Plus in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), chips All with the count of every conversation, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon after its title. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-row[data-stripe="elsewhere"]')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
