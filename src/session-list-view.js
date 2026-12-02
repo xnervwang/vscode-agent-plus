@@ -13,9 +13,9 @@
  *
  * The view's badge counts the conversations that need the user, as Claude Code's own list does.
  *
- * BOOT names this extension host and goes on the page's root as data-boot. The page saves its search with it and puts
- * the search back only under the same BOOT, so the search returns when VS Code redraws a hidden view but not after a
- * reload or a restart, which start a new extension host.
+ * BOOT names this extension host and goes on the page's root as data-boot. The page puts a saved search back only
+ * under the BOOT it was saved with, so a hidden view VS Code draws again keeps its search, and a reloaded or restarted
+ * window, with a new extension host, starts without one.
  */
 const fs = require('fs');
 const crypto = require('crypto');

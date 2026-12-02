@@ -21,8 +21,7 @@
  * section keep the order they are drawn in, so that a row does not move away from under a click; the model's order is
  * drawn once none of these holds. A row new to a section still appears where the model puts it.
  */
-/* The search to put back from the page's saved state: only one saved under `boot`, the id of the extension host that
-   drew this page (data-boot on #root), and '' otherwise. */
+/* `boot` is the id of the extension host that drew this page, from data-boot on #root. */
 function searchToRestore(saved, boot) {
   return saved && typeof saved.search === 'string' && typeof boot === 'string' && boot !== '' && saved.boot === boot ? saved.search : '';
 }
@@ -114,8 +113,8 @@ function searchToRestore(saved, boot) {
   for (const b of [newAgent, newTab, newSide, newTemp]) b.removeAttribute('title');
   const nameButton = (b, text) => { if (b.getAttribute('aria-label') !== text) b.setAttribute('aria-label', text); };
   /* A bar too narrow for both labels keeps the default half's label and shows the other half as an icon, rather than
-     as a label cut down to a letter or two. Narrower still, the agent's button drops its arrow and then the default
-     half's label is cut, as the bar hides what runs past its end and the temporary toggle is there. */
+     as a label cut down to a letter or two. Narrower still, the agent's button drops its arrow, and then the default
+     half's label is cut: the bar hides whatever runs past its end, which is where the temporary toggle sits. */
   function fitNew() {
     newBar.classList.remove('sl-tight', 'sl-tighter', 'sl-tightest');
     const other = [newTab, newSide].find((b) => !b.classList.contains('sl-primary'));
@@ -646,8 +645,8 @@ function searchToRestore(saved, boot) {
     box.addEventListener('mouseover', (e) => { const b = e.target.closest('.sl-ctx-item'); if (b && document.activeElement !== b) b.focus({ preventScroll: true }); });
     return { box, buttons };
   }
-  /* The item a menu opens on: the ticked one of a menu that marks a single choice, as the focus is drawn like a choice
-     and two marked items would disagree; otherwise the first. */
+  /* A menu that marks a single choice opens on its ticked item, because the focus is drawn like a choice too and two
+     items would look chosen; any other menu opens on its first item. */
   const startOf = (items, buttons) => buttons[items.findIndex((it) => it.checked && !it.checkbox)] || buttons[0];
   const rectOf = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.left + b.width, top: b.top, bottom: b.top + b.height }; };
   /* A menu given `rebuild` stays open after a pick and is drawn again from it, as the agents' checkboxes are. */

@@ -89,7 +89,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const read = at.readAll(td, clock).merged.get(at.keyOf('claude-code', 'n'));
     eq([tw.texts(), tw.painted, item && item.lastTurnByUser, read && read.lastTurnByUser, read && read.kind],
       [[], ['n:finished'], false, false, 'finished'],
-      'a reply left unread by a turn a timer started is counted but not announced, and the window\'s file says who started that turn');
+      'the reply of a turn a timer started is counted but not announced, and the window\'s file marks that turn as not the user\'s');
     await stops(conv);
     eq(tw.texts(), ['"Nightly check" finished.'], 'the next turn, which the user started, is announced');
   }

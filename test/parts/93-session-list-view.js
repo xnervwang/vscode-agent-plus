@@ -61,7 +61,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const fresh = require(file);
       eq([/^[0-9a-f]{16}$/.test(V.BOOT), bootOf(html) === V.BOOT, bootOf(again.webview.html) === V.BOOT, fresh.BOOT !== V.BOOT && /^[0-9a-f]{16}$/.test(fresh.BOOT)],
         [true, true, true, true],
-        'the page\'s root carries the id of this extension host, the same for every page it draws and new for a new one, as after a reload');
+        'the page\'s root carries the id of this extension host: every page it draws has the same id, and a new host, as after a reload, has a new one');
     }
     {
       const vm = require('vm');

@@ -207,7 +207,8 @@ function create(host, opts = {}) {
       const was = `${webviewLimit.NAME}=${from},`;
       const at = text.indexOf(was);
       if (at < 0 || text.indexOf(was, at + 1) >= 0) {
-        noticeTime.warning(vscode, `The file no longer names the request limit ${from} once, so nothing was changed.`);
+        noticeTime.warning(vscode, `The file no longer names the request limit ${from} exactly once, `
+          + 'so nothing was changed.');
         return;
       }
       const range = new vscode.Range(doc.positionAt(at), doc.positionAt(at + was.length));
@@ -262,8 +263,8 @@ function create(host, opts = {}) {
       await context.globalState.update(ASKED_KEY, asked);
       const always = 'Raise it, now and after updates', once = 'Raise it this time', no = 'Leave it';
       const pick = await noticeTime.info(vscode, 
-        'VS Code lets webview tabs, Claude Code\'s and Codex\'s among them, have 32 requests in flight at once '
-        + 'across all windows, and a tab can stay blank waiting for one. Raise the limit to 1000000 in VS Code\'s own files?'
+        'Across all windows, VS Code lets webview tabs such as Claude Code\'s and Codex\'s have 32 requests in flight '
+        + 'at once, and a tab can stay blank waiting for one. Raise the limit to 1000000 in VS Code\'s own files?'
         + (linux ? ' VS Code added the limit for Linux, where too many open files can crash a window.' : ''),
         ...(linux ? [once, no] : [always, once, no]));
       if (pick === no) { cancelRaise(); await cfg().update(SETTING, 'leave', vscode.ConfigurationTarget.Global); return; }

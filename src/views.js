@@ -615,10 +615,10 @@ function create(host, opts = {}) {
     }
   };
 
-  /* The question named `key` as the latest list has it, or null when no row is asking it any more. When the list leaves
-     out the conversation of a question the Answer view was given (one stopped for longer than the list keeps it,
-     outside this window's folders, or no longer listed by its source), the question is read from its plan: it stays
-     open to an answer while its row still asks it. */
+  /* The question named `key` as the latest list has it, or null when no row is asking it any more. A question the
+     Answer view was given whose conversation the list leaves out (stopped for longer than the list keeps it, outside
+     this window's folders, or no longer listed by its source) is read from its plan, and stays open to an answer while
+     its row still asks it. */
   const questionNow = (data, key) => {
     for (const c of data.running.concat(data.stopped)) {
       for (const q of c.questions) if (questionKey(c.sourceId, c.sessionId, q.row) === key) return questionOf(c, q);
@@ -1073,7 +1073,7 @@ function create(host, opts = {}) {
     refreshWorkPlan: () => { plans.clear(); workplan.signature = ''; refreshPlans(); refreshConversations(true); },
     openWorkPlanFile: async (element) => {
       const file = (element && element.plan && element.plan.file) || (workplan.shown() && workplan.shown().file);
-      if (!file) { noticeTime.info(vscode, 'The conversation in front is not keeping a work plan.'); return; }
+      if (!file) { noticeTime.info(vscode, 'The conversation in front has no work plan.'); return; }
       await vscode.window.showTextDocument(vscode.Uri.file(file));
     },
     /* Modal, because the description is the thing being read. It shows the whole description, which is bounded where it

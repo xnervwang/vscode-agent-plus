@@ -65,7 +65,7 @@ const TEXT = {
         + 'the answer is kept here.',
     }[kind] || 'Not sent: it could not be handed over. Copied to the clipboard.'),
     answerMessage: (row, question, answer) => `My answer to row ${row} ("${question}"):\n${answer}`,
-    /* The page a conversation's row opens in the Answer view (src/brief.js), and the view's title while it shows one. */
+    /* The page a conversation's row opens in the Answer view (src/brief.js); briefTitle is the view's title then. */
     briefTitle: 'Brief',
     briefSummary: 'Summary',
     briefStatus: 'Where it stands',

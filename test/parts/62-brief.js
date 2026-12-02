@@ -187,7 +187,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const again = titled('en', 'Brief');
     again.v.show(q);
     again.resolve();
-    eq(again.shown(), 'Answer', 'a view VS Code resolves again, still titled Brief, is titled Answer when it shows a question');
+    eq(again.shown(), 'Answer', 'a view VS Code resolves again with Brief still as its title goes back to Answer for a question');
     const z = titled('zh-cn');
     z.resolve();
     z.v.showBrief(conv.briefOf(C({ brief: written })));
@@ -199,8 +199,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     back.v.showBrief(conv.briefOf(C({ brief: written })));
     back.v.setLanguage('zh-cn');
     eq([zBrief, zQuestion, back.shown()], ['\u7b80\u62a5', 'Answer', '\u7b80\u62a5'],
-      'in Chinese the brief\'s title is the Chinese one, a question keeps the name from package.json, and a brief already up '
-        + 'is titled again when the language changes');
+      'with the Chinese strings a brief gets the Chinese title and a question keeps the name from package.json; a brief '
+        + 'already up is titled again when the language changes');
   }
 
   undo();

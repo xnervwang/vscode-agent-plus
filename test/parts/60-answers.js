@@ -195,7 +195,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await control.state.handlers['agentPlus.refreshWorkPlan']();
   await wait(150);
   eq([offList, !!view.current.gone], [{ gone: false, running: false, question: 'Merge it?', conversation: 'Task' }, true],
-    'a question whose conversation left the list is read from its plan: answerable while its row asks, gone once it does not');
+    'a question whose conversation left the list is read from its plan, and takes an answer until its row stops asking it');
   b.close();
 
   /*

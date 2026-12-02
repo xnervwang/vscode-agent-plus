@@ -633,7 +633,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const seen = { group: (read.find((r) => r.title === '1 not running, with open rows') || {}).shown || '', child: (read.find((r) => r.title === 'Paused for the night') || {}).shown || '' };
     check(seen.group.startsWith('1 not running') && /Paused for the night 1 open/.test(seen.child),
       'in the panel\'s half width neither the group\'s count nor the conversation\'s 1 open is cut off', seen);
-    await look('stopped-group', { expect: 'The Conversations view: Running a turn with a green dot, then a row 1 not running, with open rows with a history icon, unfolded (the end of its label may be cut off), and under it Paused for the night with no dot and 1 open beside it, then · idle, which a narrow view may cut off; the 1 at the start of the group row and the 1 open are not cut off.' }, pane('agentPlus.conversations'));
+    await look('stopped-group', { expect: 'The Conversations view: Running a turn with a green dot, then a row 1 not running, with open rows with a history icon, unfolded (the end of its label may be cut off), and under it Paused for the night with no dot and 1 open · idle beside it. A narrow view may cut off the · idle, but not the 1 at the start of the group row or the 1 open.' }, pane('agentPlus.conversations'));
   });
 
   await step('problem-row', async () => {
@@ -896,7 +896,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!f, 'a click on a conversation whose agent keeps a brief shows the brief in the Answer view');
     if (!f) return;
     const retitled = await until(async () => { const t = await answerTitle(); return t === 'Brief' && t; }, 10000, 300);
-    check(named === 'Answer' && retitled === 'Brief', 'the view, titled Answer before, is titled Brief while it shows the brief',
+    check(named === 'Answer' && retitled === 'Brief', 'the view\'s title changes from Answer to Brief while it shows the brief',
       { before: named, now: retitled || await answerTitle() });
     const text = await f.evaluate(() => ({ sections: document.getElementById('bsections').innerText, live: document.getElementById('blive').innerText }));
     check(/Summary\s*written 2m ago/.test(text.sections) && text.sections.includes('Porting the importer to the new storage API')
@@ -1329,8 +1329,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       page.locator('#workbench\\.parts\\.sidebar'));
     const hover = await hoverText(rowLoc('agentPlus.workPlan', 'The work plan plugin is not installed'));
     check(hover.includes('click to install it') && hover.includes('could not install its plugin'),
-      'the row\'s hover has the description and the detail, which a narrow side bar cuts off the row', hover);
-    await look('plan-notice-hover', { pointer: true, toasts: true, expect: 'A hover box beside the row The work plan plugin is not installed in the Work plan view, reading the title The work plan plugin is not installed, then click to install it, then The made-up agent could not install its plugin., each on a line of its own.' },
+      'the row\'s hover shows the description and the detail, which a narrow side bar cuts off', hover);
+    await look('plan-notice-hover', { pointer: true, toasts: true, expect: 'A hover box beside the row The work plan plugin is not installed in the Work plan view, with three lines: the title The work plan plugin is not installed, then click to install it, then The made-up agent could not install its plugin.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
     await clickRow('agentPlus.workPlan', 'The work plan plugin is not installed');
@@ -1393,7 +1393,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     if (answer) {
       const kept = await until(async () => { const s = await answerSays(answer).catch(() => null); return s && s.question === Q1 && s; }, 5000, 300);
       check(!!kept && kept.box && !/no longer asking/.test(kept.status),
-        'a question whose conversation left the list stays open to an answer while its plan still asks it', kept);
+        'a question whose conversation left the list can still be answered while its plan row asks it', kept);
     }
     await look('several-agents', { expect: 'The Conversations view lists seven conversations, each with a small logo instead of a plain dot: a blue square with a white plus for the five Codex ones, an orange circle with a white star for the two Claude Code ones. The logos of running conversations carry a green dot at the top right (a hollow green ring on Only background work left), At a permission prompt carries a red one, and Claude Code, stopped has the logo alone.' },
       pane('agentPlus.conversations'));
@@ -1990,7 +1990,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         bar: [b.scrollWidth, b.clientWidth] }; });
     check(tight.tight && tight.whole && tight.icon, 'and the New bar keeps New in tab whole, showing the other half as a side bar icon', tight);
     check(tight.bar[0] <= tight.bar[1] + 1, 'and nothing in the New bar runs past its right end', tight);
-    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar, and at the right end the hourglass button whole inside the bar\'s border. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
+    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar, and at the right end the hourglass button, not cut off by the bar\'s border. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
     await sideBarWidth(420);
   });
 
@@ -2137,7 +2137,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(Number(d.css.otherOpacity) === 0.7 && Number(d.css.termOpacity) === 1,
       'hcDark: in a high contrast theme the title of a row open somewhere else is faded less, and one with a title colour not at all, so that it stays readable', d.css);
     await tints('hcDark');
-    await look('sessions-stripes-hc-dark', { expect: 'The same close view in the dark high contrast theme, on black: the stripe of Fix the sessions page filter is a solid blue that is easy to see, the hollow stripes of OpenCode in a terminal and Open in another window are outlined in the same blue, the title of Open in another window is fainter than the other titles yet still easy to read, the purple title of OpenCode in a terminal is not faded and is easy to read against the black, and the UNGROUPED band has the theme\'s lines above and below it; the row in front has a dark blue tint.' },
+    await look('sessions-stripes-hc-dark', { expect: 'The same close view in the dark high contrast theme, on black: the stripe of Fix the sessions page filter is a solid blue that is easy to see, the hollow stripes of OpenCode in a terminal and Open in another window are outlined in the same blue, the title of Open in another window is fainter than the other titles and the purple title of OpenCode in a terminal is not faded, both easy to read against the black; the UNGROUPED band has the theme\'s lines above and below it, and the row in front has a dark blue tint.' },
       await box());
     await slTheme(THEMES.hcLight);
     d = await drawn();
@@ -3015,8 +3015,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const m = await slMenu();
     check(!!m && sameList(m, ['Codex', 'Claude Code', 'OpenCode']), 'the New bar\'s logo opens a list of the agents', m);
     const onTick = await sl.evaluate(() => { const f = document.activeElement; return f && f.classList.contains('sl-ctx-item') ? [f.textContent.trim(), !!f.querySelector('.sl-checked')] : null; });
-    check(!!onTick && onTick[0] === 'Claude Code' && onTick[1], 'it opens with the ticked agent focused, so the highlight and the tick are on one item', onTick);
-    await look('sessions-new-menu', { pointer: true, expect: 'Under the New bar\'s logo, a small menu listing Codex, Claude Code and OpenCode, each with its logo, with a tick in a column before Claude Code\'s logo only, as the agents filter marks its choices. The highlighted item is Claude Code, the ticked one.' }, sidebarBox());
+    check(!!onTick && onTick[0] === 'Claude Code' && onTick[1], 'it opens with the ticked agent focused', onTick);
+    await look('sessions-new-menu', { pointer: true, expect: 'Under the New bar\'s logo, a small menu listing Codex, Claude Code and OpenCode, each with its logo, with a tick in a column before Claude Code\'s logo only, as the agents filter marks its choices. The highlighted item is Claude Code.' }, sidebarBox());
     await slItem('Claude Code').click();
     await until(() => sl.evaluate(() => /Claude Code/.test(document.querySelector('.sl-new-agent').getAttribute('aria-label'))), 5000, 200);
     await sl.locator('.sl-new-half[data-where="sidebar"]').click();

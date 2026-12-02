@@ -191,10 +191,10 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .vscode-high-contrast .sl-row.sl-elsewhere .sl-title, .vscode-high-contrast .sl-row.sl-elsewhere .sl-logo-img, .vscode-high-contrast .sl-row.sl-elsewhere .sl-time,
 .vscode-high-contrast-light .sl-row.sl-elsewhere .sl-title, .vscode-high-contrast-light .sl-row.sl-elsewhere .sl-logo-img,
 .vscode-high-contrast-light .sl-row.sl-elsewhere .sl-time { opacity: .7; }
-/* A title colour stands out from the list less than the theme's text does, and faded as much it drops below a
-   readable 3:1. In a dark theme it is faded less: at .75 each of Dark Modern's eight title colours keeps 3:1, red, the
-   faintest, about 3.3. On a light background, where Light Modern's colours have less contrast to begin with, and in a
-   high contrast theme, it keeps its strength. The logo, the time and the hollow stripe still mark the row. */
+/* A title colour stands out from the list less than the theme's text does, and faded as much as the text it drops
+   below a readable 3:1. In a dark theme it is faded less: at .75 each of Dark Modern's eight title colours keeps 3:1,
+   red, the faintest, about 3.3. On a light background, where Light Modern's colours have less contrast to begin with,
+   and in a high contrast theme, it keeps its strength. The logo, the time and the hollow stripe still mark the row. */
 .sl-row.sl-elsewhere .sl-title.sl-tinted { opacity: .75; }
 .vscode-light .sl-row.sl-elsewhere .sl-title.sl-tinted, .vscode-high-contrast .sl-row.sl-elsewhere .sl-title.sl-tinted,
 .vscode-high-contrast-light .sl-row.sl-elsewhere .sl-title.sl-tinted { opacity: 1; }

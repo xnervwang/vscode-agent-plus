@@ -16,9 +16,9 @@
  * its background work, once it has stayed that way for STABLE_MS: a turn followed at once by another, as a queued
  * message makes it, is not announced. A turn that ran between two reads counts as work when the conversation's
  * lastActiveAt is newer than any read before. An unread reply turning up on a conversation that had already stopped,
- * with nothing newer, is not announced. Nor is the reply of a turn that neither the user nor a supervisor for the user
- * started, such as one a timer or an extension's notice started (`lastTurnByUser` false): its reply stays unread, and
- * a conversation that needs the user then asks in its plan, which is announced as a wait.
+ * with nothing newer, is not announced. A turn a timer or an extension's notice started, and not the user or a
+ * supervisor writing for them, has `lastTurnByUser` false, and its reply is not announced either. The reply stays
+ * unread; a conversation that needs the user asks in its plan, which is announced as a wait.
  *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many
  * windows are open. Changes that come within BATCH_MS of each other are shown together, one notification for each
@@ -122,7 +122,7 @@ function itemsOf(lists, shown = () => false) {
         state: STATES.includes(c.state) ? c.state : 'idle', activity, unseen, steward: c.steward === true, lastActiveAt: activeAt(c),
         title: clip(c.title, MAX_TITLE) || String(c.sessionId), cwd: typeof c.cwd === 'string' ? c.cwd : '',
         waitingFor: activity === 'waiting' ? waitReason.reasonOf(c.waitingFor) : null };
-      // Written only when false: a file without it reads as a turn the user started, as every older window's does.
+      // Written only when false, so a file without it, such as an older window's, reads as a turn the user started.
       if (c.lastTurnByUser === false) it.lastTurnByUser = false;
       let here = false;
       try { here = shown(it) === true; } catch (_) { here = false; }

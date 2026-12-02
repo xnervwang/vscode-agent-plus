@@ -38,5 +38,5 @@ module.exports = ({ eq, tmp, root }) => {
   eq([/schedule:\n(\s+#.*\n)?\s+- cron: '\d+ \d+ \* \* \*'/.test(yml), /\n  push:\n(\s+#.*\n)?\s+branches: \['ci\/\*\*'\]\n/.test(yml),
     /push:\n\s+branches: \[main\]/.test(workflow('check.yml')),
     !/vscode\.yml/.test(release), /\n  publish:\n(?:\s+#.*\n)*\s+runs-on:/.test(release) && /the tagged commit is on main/i.test(release)],
-  [true, true, true, true, true], 'the window tests run daily, and a release publishes a commit already on main, checked in the publish job, without running them again; pushes to main run check.yml instead');
+  [true, true, true, true, true], 'the window tests run daily and not on release, whose publish job checks that the tagged commit is on main; pushes to main run check.yml instead');
 };
