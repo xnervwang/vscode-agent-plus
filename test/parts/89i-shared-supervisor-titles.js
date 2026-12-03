@@ -85,17 +85,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     record(mPlan, 'user', Date.now() - 5 * DAY);
     const user = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
-    eq([user.code, user.asked.length, /^Not done: the user named this conversation, so it is renamed only when the user asks for it/.test(user.out),
+    eq([user.code, user.asked.length, /^Not done: the user named this conversation, so it keeps that title until they ask for another/.test(user.out),
       user.out.includes(`steward-relay.py --suggest-title ${M}`), user.out.includes(`--rename ${M} --said-at`)], [1, 0, true, true, true],
     '--rename writes no request while the user\'s title stands, and the refusal says to record a suggestion and to rename with --said-at once the user agrees');
     record(mPlan, 'supervisor', Date.now() - 3600 * 1000, { steward: LEAD });
     const daily = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
-    eq([daily.code, daily.asked.length, /renamed by a supervisor at .* UTC, and is renamed at most once a day; the next rename can come after \d{4}-\d\d-\d\d \d\d:\d\d UTC\.$/.test(daily.out)], [1, 0, true],
+    eq([daily.code, daily.asked.length, /a supervisor renamed it at .* UTC; unless the user asks for it, the next rename waits until \d{4}-\d\d-\d\d \d\d:\d\d UTC\.$/.test(daily.out)], [1, 0, true],
       '--rename refuses within a day of the last rename by a supervisor or the conversation, with the earliest next time');
     record(mPlan, 'extension', Date.now() - 60000);
     const wide = await relay(LEAD, ['--rename', M], { input: '修复构建流程里所有平台上的打包问题' });
     const dated = await relay(LEAD, ['--rename', M], { input: 'Release 2026-11-30' });
-    eq([wide.code, wide.asked.length, /is 34 wide and the limit is 32.*shorten it to 32 or less\.$/.test(wide.out), dated.code, /has "2026-11-30", a date/.test(dated.out)],
+    eq([wide.code, wide.asked.length, /is 34 wide, over the limit of 32; shorten it\. A CJK or full-width character or an emoji counts 2, any other character 1\.$/.test(wide.out), dated.code, /has "2026-11-30", a date/.test(dated.out)],
       [1, 0, true, 1, true], '--rename refuses a title wider than 32, saying how much to cut, and one with a date in it');
   }
 
@@ -149,7 +149,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const mine = titling(LEAD);
     const s = (mine && mine.suggested) || [];
     eq([first.code, first.asked.length, /^Your last rename or title suggestion was 10 minutes ago/.test(first.out),
-      first.out.includes('Not renamed: "Port the parser" is recorded as a suggestion for "Fix the build"'), first.out.includes(`--rename ${M} --said-at`)],
+      first.out.includes('Not renamed: "Port the parser" is kept as a suggestion for "Fix the build"'), first.out.includes(`--rename ${M} --said-at`)],
     [0, 0, true, true, true], '--suggest-title renames nothing, mentions the rename 10 minutes earlier, and says to put the title to the user once and how to rename if they agree');
     eq([s.length, s[0] && [s[0].key, s[0].from, s[0].to, s[0].why], mine && mine.last && [mine.last.kind, mine.last.key]],
       [1, [M, 'Fix the build', 'Port the parser', 'The build is fixed and the work moved to the parser.'], ['suggest', M]],
@@ -160,7 +160,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const observer = await relay(OBS, ['--suggest-title', M], { input: 'Parser work\nThe work moved.' });
     const other = await relay(LEAD, ['--suggest-title', O], { input: 'Docs, second pass\nThe first pass is in.' });
     const same = await relay(LEAD, ['--suggest-title', M], { input: 'Fix the build\nThe title says it.' });
-    eq([again.code, /"Port the parser" was suggested here already, at \d{4}-/.test(again.out), noWhy.code, /give the reason/.test(noWhy.out), stale.code,
+    eq([again.code, /"Port the parser" was already suggested at \d{4}-/.test(again.out), noWhy.code, /give the reason/.test(noWhy.out), stale.code,
       /a progress word/.test(stale.out), observer.code, /is led by .*you observe it/.test(observer.out), other.code, titling(LEAD).suggested.length, same.out],
     [1, true, 1, true, 1, true, 1, true, 0, 2, 'Not noted: "Fix the build" is the title already.'],
     'a title is suggested once and needs a reason and words that pass the list; an observer cannot suggest one, and another agent\'s conversation can get one');

@@ -57,9 +57,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const next = inject(p);
       eq([HINT.test(first), HINT.test(after), HINT.test(next)], [false, true, false],
         `${agent}: the first injection after a compaction carries the title reminder, and the one after it does not`);
-      eq([/Rename only for a clear reason/.test(after), /sums up the whole work, not the latest step/.test(after),
-        /A title the user set is not renamed; suggest a new one in your reply instead/.test(after)], [true, true, true],
-      `${agent}: the reminder says to rename only for a clear reason, to sum up the work, and to suggest rather than rename a title the user set`);
+      eq([/Rename it when the title is still a placeholder and the work is settled, or when the work has moved on/.test(after),
+        /the title names the work as a whole/.test(after),
+        /A title the user set stays until they ask for another; suggest a new one in your reply instead/.test(after)], [true, true, true],
+      `${agent}: the reminder says when to rename, that the title names the whole work, and to suggest rather than rename a title the user set`);
     }
     {
       const p = fresh('top', nodes());

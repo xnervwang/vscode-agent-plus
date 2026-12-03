@@ -19,7 +19,7 @@ module.exports = async ({ eq, root }) => {
   const step6 = flat((/^6\. Tell the user in one line what you sent[\s\S]*?(?=^7\. )/m.exec(skill) || [''])[0]);
   const notices = flat((skill.split(/^## Notices$/m)[1] || '').split(/^## /m)[0]);
   eq([['"Queued, not sent yet:"', 'exits 0', 'Do not send it again by any means', 'When a newer message replaces it',
-    '"Your earlier message to it, kept unsent until its panel answered, is dropped"', 'after 30 minutes, you get a notice']
+    '"This message replaces your earlier one, which the panel had not taken yet"', 'after 30 minutes, you get a notice']
     .filter((x) => !step6.includes(x)),
   ['the message you sent" and says the message "was not sent"', 'Send it again if it still applies',
     '"it is unclear whether the message you sent"', 'send the message again only if it is missing',

@@ -146,7 +146,7 @@ To pass something on to a conversation you lead:
      connection.
    - Claude Code Plus keeps the message and sends it unchanged once the panel answers again, unless you send the
      conversation a newer message first or you no longer lead it by then. When a newer message replaces it, the script
-     adds a line that begins "Your earlier message to it, kept unsent until its panel answered, is dropped". If the
+     adds a line that begins "This message replaces your earlier one, which the panel had not taken yet". If the
      message is still unsent after 30 minutes, you get a notice.
 7. Record it in your own work plan as a row waiting on that conversation, and close the row when it has acted on it.
 

@@ -180,7 +180,7 @@ SAID = {
     # The panel did not answer, so Claude Code Plus keeps the message to send it once the panel does (src/relay.js).
     "queued": "Queued, not sent yet",
 }
-DROPPED = "Your earlier message to it, kept unsent until its panel answered, is dropped, since this one came after it: %s."
+DROPPED = "This message replaces your earlier one, which the panel had not taken yet: %s."
 SENT_OTHER = "Sent: it reached the conversation as the user's message."
 DRAFTED = "Not sent: the text was left in the conversation's message input as a draft."
 NO_ACTIONS = ("Not done: a supervisor can only send plain messages to %(label)s conversations and rename them; the user "
@@ -191,8 +191,8 @@ SOON = ("Your last rename or title suggestion was %s ago. Within 30 minutes of o
 # Added to a refusal while the user's title stands.
 SUGGEST_FIRST = (" Record it first with steward-relay.py --suggest-title %s, the title on the first line and the reason "
                  "after it. Once the user agrees, rename with --rename %s --said-at <the time of their message>.")
-SUGGESTED = ('Not renamed: "%s" is recorded as a suggestion for %s. Suggest it to the user once in your reply, saying '
-             "why; if the user agrees, rename it with --rename %s --said-at <the time of their message>.")
+SUGGESTED = ('Not renamed: "%s" is kept as a suggestion for %s. Put it to the user once in your reply with the reason; if '
+             "they agree, rename it with --rename %s --said-at <the time of their message>.")
 
 
 WINDOWS_DIR = steward_table.WINDOWS_DIR
@@ -810,7 +810,7 @@ def suggest_title(args):
         print("Not done: your titling record could not be written (%s)." % e)
         return 1
     if earlier:
-        print('Not noted: "%s" was suggested here already, at %s; do not suggest it again.'
+        print('Not noted: "%s" was already suggested at %s; do not bring it up again.'
               % (new, utc_minute(earlier["at"]) if earlier["at"] else "an unrecorded time"))
         return 1
     if soon:
