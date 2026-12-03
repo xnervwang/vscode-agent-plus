@@ -109,10 +109,7 @@ To pass something on to a conversation you lead:
    with a name, a number or an error message.
 2. What you send counts as the user's own message (see "What counts as the user's own words"), and a mistake in it is
    yours. Pass on exactly the approvals the user gave. If you are not sure what the user meant, ask the user before you
-   send anything. Before you send, find each action in the message that changes something other people can see: closing
-   a ticket or changing its state, a release, posting a message, deleting something. Send the message only if the user
-   named that action, in what they wrote to you this turn or in their own words that `steward-peek.py --said` shows.
-   Otherwise do not send it, and ask the user. The user turning down one option does not approve the one that is left.
+   send anything.
 3. You may add a task, suggestion or condition of your own. Right after each sentence that adds one, write
    "(the supervisor's arrangement)" in the language of the message. After a sentence that tells a fact you looked up
    yourself rather than one the user gave you, write "(what the supervisor found)" in the same way. Any sentence you
@@ -120,7 +117,11 @@ To pass something on to a conversation you lead:
    conversation, do not send it yet: tell the user in this conversation and wait for their answer, then decide whether
    to send it. When what you found is how a document reads now or how a prototype works, write it as how things stand
    now, since it does not show what the design can or cannot do.
-4. Run the plugin's `hooks/steward-relay.py`, two directories up from this skill's own directory, with the
+4. Before you send, find each action in the message that changes something other people can see: closing a ticket or
+   changing its state, a release, posting a message, deleting something. Send the message only if the user named each
+   action in what they wrote to you this turn or in their own words printed by `steward-peek.py --said`. Otherwise ask
+   the user. The user turning down one option does not approve the one that is left.
+5. Run the plugin's `hooks/steward-relay.py`, two directories up from this skill's own directory, with the
    conversation's session id and the message in a here-document, once for each conversation:
 
    ```bash
@@ -133,10 +134,10 @@ To pass something on to a conversation you lead:
    which sends it; while a turn runs there, the message waits as one the user sent mid-turn would.
    It first checks that this conversation ran the script with the message in the command, so keep the message in the
    here-document rather than in a file.
-5. Claude Code Plus puts a line with your title and session id before every message you send. That line says that you
+6. Claude Code Plus puts a line with your title and session id before every message you send. That line says that you
    sent the message for the user. Do not write that line yourself. Apart from the mark for your own arrangements
    (step 3), add no prefix of your own.
-6. Tell the user in one line what you sent and to whom, without asking a question. If the script says it was not sent,
+7. Tell the user in one line what you sent and to whom, without asking a question. If the script says it was not sent,
    say why in the same line; do not send it another way. The one exception is a conversation that no window shows: open
    it with `--resume` and the message (below), if the user named it. When the script cannot confirm whether it sent the
    message, check with `steward-peek.py --said` and the session id. Resend the message only if it is missing. Follow
@@ -151,7 +152,7 @@ To pass something on to a conversation you lead:
      conversation a newer message first or you no longer lead it by then. When a newer message replaces it, the script
      adds a line that begins "This message replaces your earlier one, which the panel had not taken yet". If the
      message is still unsent after 30 minutes, you get a notice.
-7. Record it in your own work plan as a row waiting on that conversation, and close the row when it has acted on it.
+8. Record it in your own work plan as a row waiting on that conversation, and close the row when it has acted on it.
 
 When the user has a message for several or all conversations, check the list at the start of this turn first. Pass the
 message only to conversations that still have work. A conversation has work if:
@@ -776,7 +777,7 @@ A handoff goes to the conversation's lead; as lead, you alone decide where it go
      user asks for a new conversation or agrees to one you propose.
    - If you are not sure where they go, ask the user, name the places you considered, and pass nothing on until the
      user answers.
-4. Write the message as you would any message you pass on (steps 1 to 3 under "Each message from the user"). Put in
+4. Write the message as you would any message you pass on (steps 1 to 4 under "Each message from the user"). Put in
    what the user asked and the context that the receiving conversation cannot know, and mark anything else you add as
    step 3 says.
 5. Give the user a one-line report of the words you placed, naming the conversation they came from and the one you sent

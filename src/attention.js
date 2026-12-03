@@ -14,13 +14,13 @@
  *
  * A conversation is announced when it starts to wait, and when it stops with an unread reply after working or after its
  * background work, once it has stayed that way for STABLE_MS: a turn followed at once by another, as a queued message
- * makes it, is not announced. When the user started that turn and the one that followed it was not the user's, the
- * reply left unread is announced when the second turn ends. A turn that ran between two reads counts as work when the
- * conversation's lastActiveAt is newer than any read before. An unread reply turning up on a conversation that had
- * already stopped, with nothing newer, is not announced. A turn a timer or a message not from the user started, in
- * which the user wrote nothing, has `lastTurnByUser` false, and its reply is not announced either; a turn the result of
- * the conversation's own background work started counts as the user's. A reply not announced stays unread; a
- * conversation that needs the user asks in its plan, which is announced as a wait.
+ * makes it, is not announced. If only the first of the two is the user's, its unread reply is announced when the second
+ * ends. A turn that ran between two reads counts as work when the conversation's lastActiveAt is newer than any read
+ * before. An unread reply turning up on a conversation that had already stopped, with nothing newer, is not announced.
+ * A turn started by the result of the conversation's own background work counts as the user's; one started by a timer
+ * or by a message not from the user, in which the user wrote nothing, has `lastTurnByUser` false, and its reply is not
+ * announced either but still counts as unread. A conversation that needs the user asks in its plan, which is announced
+ * as a wait.
  *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many
  * windows are open. Changes that come within BATCH_MS of each other are shown together, one notification for each
@@ -28,11 +28,11 @@
  * window whose panel shows the prompt knows more than one that read a machine-wide list, so the most precise of the
  * reasons the windows report is kept.
  *
- * Each window marks `here` on its reports for conversations it shows, and reports them even once they have stopped
- * with nothing unseen. Where windows report one conversation differently, a report marked `here` wins over one that
- * is not: a machine-wide list can be half a minute old, and a wait it still reports after that window saw the wait end
- * would hide the next one, which then goes unannounced. Whether the user started the latest turn is taken from the
- * report with the newer activity instead, and between two as new a `lastTurnByUser` of false wins.
+ * Each window marks `here` on its reports for conversations it shows, and reports them even once they have stopped with
+ * nothing unseen. Where windows report one conversation differently, a report marked `here` wins over one that is not:
+ * a machine-wide list can be half a minute old, and a wait it still reports after that window saw the wait end would
+ * hide the next one, which then goes unannounced. Whether the latest turn was the user's is taken from the report with
+ * the newer activity instead, and when both are equally new, a `lastTurnByUser` of false wins.
  *
  * The user is looking at the conversation the focused window shows in front, so it gets no notification in any window.
  * One that window shows anywhere else, in a tab behind others or a side bar, gets no notification either: the user is
@@ -213,8 +213,8 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
       win.unseen = had.unseen || unseen;
       win.legacy = had.legacy && legacy;
       win.here = had.here || it.here;
-      /* lastTurnByUser is about the latest turn, so it comes from the report with the newer activity. Between two as new,
-         false wins: a report without it can come from a source that does not write it. */
+      /* When both reports are equally new, false wins: a report without lastTurnByUser can come from a source that does
+         not write it. */
       win.lastTurnByUser = it.lastActiveAt > had.lastActiveAt ? it.lastTurnByUser
         : had.lastActiveAt > it.lastActiveAt ? had.lastTurnByUser : had.lastTurnByUser && it.lastTurnByUser;
       win.lastActiveAt = Math.max(had.lastActiveAt, it.lastActiveAt);
@@ -261,8 +261,8 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   /* The keys some window with the focus shows in front, as of the last refresh. */
   let looking = new Set();
   const pending = new Map();
-  /* key -> { activity, kind, at, from, stoppedAt }: each conversation as last seen in the union. `stoppedAt` is when it
-     stopped with an unread reply after working, until it is announced. */
+  /* key -> { activity, kind, at, from, stoppedAt, byUser, owed }: each conversation as last seen in the union.
+     `stoppedAt` is when it stopped with an unread reply after working, until it is announced. */
   const last = new Map();
   /* key -> the newest lastActiveAt this window has read for that conversation. A turn that starts and ends between two
      reads is never seen working, and a newer lastActiveAt is what shows it ran. A source's lastReplyAt, when it gives one,
@@ -454,8 +454,6 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
           rec.owed = false;
         }
       } else if (it.activity === 'stopped') rec.owed = false;
-      /* A turn the user started stopped with its reply unread, and another turn began before the stable period was
-         over. If that turn turns out not to be the user's, its end is when the user's reply gets its notice. */
       else if (was && was.stoppedAt && was.byUser) rec.owed = true;
       last.set(k, rec);
       seeActive(k, it.lastActiveAt);

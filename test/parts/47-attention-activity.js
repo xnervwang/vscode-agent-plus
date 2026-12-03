@@ -94,20 +94,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(tw.texts(), ['"Nightly check" finished.'], 'the next turn, which the user started, is announced');
     await tw.step(timed('n', 'working'));
     await tw.step(timed('n', 'waiting', false, 'Nightly check'));
-    eq(tw.texts().slice(1), ['"Nightly check" is waiting for you.'], 'a turn a timer started that stops to wait for the user is announced as waiting');
+    eq(tw.texts().slice(1), ['"Nightly check" is waiting for you.'], 'a timer\'s turn that stops to wait for the user is announced as waiting');
     await tw.step(conv('n', 'background'));
     await tw.step(conv('n', 'working', true));
     await tw.step(conv('n', 'stopped', true, 'Nightly check'));
     clock += 5000;
     await tw.step(conv('n', 'stopped', true, 'Nightly check'));
     eq(tw.texts().slice(2), ['"Nightly check" finished.'],
-      'a turn the result of the conversation\'s own background work started, which its source counts as the user\'s, is announced');
+      'a turn started when the conversation\'s own background work ends is announced');
   }
 
-  /* The user's turn stops with an unread reply, and before the stable period is over a turn the user did not start
-     begins, as a timer or a background task's notice queued behind it makes it. That second turn's end is not
-     announced for itself, but the user's reply is still unread and was never announced, so it is announced then, once.
-     Read in between, or followed only by turns the user did not start, nothing is owed. */
+  /* The user's turn stops with an unread reply, and before the stable period is over a turn that is not the user's
+     begins. */
   {
     const timed = (id, activity, unseen, title) => Object.assign(conv(id, activity, unseen, title), { lastTurnByUser: false });
     const run = async (steps) => {
@@ -121,17 +119,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     };
     eq(await run([[conv, 'working', false, 1000], [conv, 'stopped', true, 1000], [timed, 'working', true, 20000], [timed, 'stopped', true, 0]]),
       ['"Queued behind" finished.'],
-      'a turn the user started that stops and is followed at once by one a timer started is announced once that turn ends, since its reply was never announced');
+      'when the user\'s turn stops and a timer\'s turn follows at once, the user\'s reply is announced when the timer\'s turn ends');
     eq(await run([[timed, 'working', false, 1000], [timed, 'stopped', true, 1000], [timed, 'working', true, 20000], [timed, 'stopped', true, 0]]), [],
       'two turns a timer started, one after the other, are not announced');
     eq(await run([[conv, 'working', false, 1000], [conv, 'stopped', true, 1000], [conv, 'stopped', false, 1000], [timed, 'working', false, 20000],
       [timed, 'stopped', true, 0]]), [],
-    'a turn the user started whose reply is read before a timer\'s turn begins owes nothing, and the timer\'s turn is not announced');
+    'if the user reads the reply before a timer\'s turn begins, the end of the timer\'s turn is not announced');
   }
 
   /* Two windows report one conversation, one of them from a source that does not write lastTurnByUser. A report without
-     it is no evidence that the user started the turn, so the false of the other wins, whichever file is read first; a
-     false from a report whose last activity is older than the other's describes an earlier turn and does not count. */
+     it is no evidence that the turn was the user's. */
   {
     const timed = (id, activity, unseen, title, active) => Object.assign(conv(id, activity, unseen, title), { lastTurnByUser: false, lastActiveAt: active });
     const plain = (id, activity, unseen, title, active) => Object.assign(conv(id, activity, unseen, title), { lastActiveAt: active });
@@ -162,11 +159,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'when one window says a turn was not the user\'s and another window\'s report does not say, the reply is not announced, whichever file is read first');
     const stale = (id, activity, unseen, title, active) => timed(id, activity, unseen, title, active - 60000);
     eq([await run(stale, plain), await run(plain, stale)], [['"Woken" finished.'], ['"Woken" finished.']],
-      'a not-the-user\'s turn from a report whose last activity is older than the other\'s is an earlier turn, and the reply is announced');
+      'when the report that says the turn was not the user\'s has the older last activity, it describes an earlier turn, and the reply is announced');
   }
 
-  /* A window that starts, as after a reload, finds a conversation already waiting: past its first seconds that wait
-     is still not announced, and the next wait is. */
   {
     const rd = path.join(tmp('reload'), 'attention');
     const before = at.createAttention({ dir: rd, windowId: 'ro-00000000', now: () => clock, focused: () => false, settings: () => settings,
@@ -186,7 +181,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     before.publish(lists(conv('r', 'waiting', false, 'Asked again')));
     after.refresh(); await settle(); after.refresh();
     eq([settled, shown.slice(settled.length)], [[], ['"Asked again" is waiting for you.']],
-      'a wait a window finds in its first seconds, as after a reload, is not announced once those seconds are over; the next wait is');
+      'a wait already there when a window starts, as after a reload, stays unannounced after the window\'s first seconds; the next wait is announced');
     before.dispose(); after.dispose();
   }
 
