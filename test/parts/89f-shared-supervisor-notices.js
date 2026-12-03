@@ -30,7 +30,7 @@ module.exports = async ({ eq, root }) => {
   ['"has been idle for <N> minutes', 'only to you as the conversation\'s lead', 'If the row waits for a person to act',
     'send nothing, do not tell the user and reply `[[quiet]]`', 'ask it to start one background command that exits when the event happens',
     'ask it to check once now', '"is still idle"', '"This is the last notice about this row."', 'do not set your own alarm or check on a schedule',
-    '"Supervisor notice from OpenCode Agent Plus, not a message from the user"', '(opencode-plus:<session id>)', 'it cannot see detached commands there']
+    '"Supervisor notice from OpenCode Agent Plus, not a message from the user"', '(opencode-plus:<session id>)', 'lists only background commands and subagents', 'it cannot see detached commands or `opencode run` there']
     .filter((x) => !notices.includes(x))],
   [[], [], []],
   'the supervisor skill covers a queued message and the notices about it, a conversation stopped with rows in progress, a turn '

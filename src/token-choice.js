@@ -27,7 +27,6 @@ const MORE = 'Learn More';
 /* One button for the list rather than one per mode: a notification shortens five buttons until none can be read. */
 const CHOOSE = 'Choose a Mode...';
 const ASK_HEAD = 'Some features add text to the agent\'s context and use tokens.';
-/* The first-install notice, naming the extensions installed here that have token mode features (`names`). */
 const askText = (names) => {
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || 'Agent Plus';
   return `${ASK_HEAD} Choose which ${list} features run. You can change this later from the token mode entry in the status bar.`;

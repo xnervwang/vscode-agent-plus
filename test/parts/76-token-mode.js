@@ -146,9 +146,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(a.memento.get(choice.START_KEY), 'new', 'a first install is recorded as one at once, before anything else writes to globalState');
     await wait(20);
     const asked = a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD));
-    eq(asked.map((s) => s.message), [choice.askText(['Codex Plus'])], 'the notice names the extension installed here that has token mode features');
+    eq(asked.map((s) => s.message), [choice.askText(['Codex Plus'])], 'the notice names the installed extension that uses Agent Plus');
     eq([choice.askText(['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus']).includes('Choose which Claude Code Plus, Codex Plus and OpenCode Agent Plus features run.'),
-      choice.askText([]).includes('Choose which Agent Plus features run.')], [true, true], 'and lists several by name, or Agent Plus when none is named');
+      choice.askText([]).includes('Choose which Agent Plus features run.')], [true, true], 'and lists several, or says Agent Plus when the list is empty');
     eq(asked.map((s) => s.buttons), [[choice.CHOOSE, 'Learn More']],
       'a first install asks for a mode once, with one button for the list of modes, since five would be cut short, and one for the README');
     eq([a.control.state.configWrites, a.memento.get(choice.START_KEY)], [[['agentPlus.tokenMode', 'essential']], 'asked'],

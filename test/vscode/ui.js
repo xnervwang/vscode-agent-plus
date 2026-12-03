@@ -432,7 +432,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const ask = await toastWith(ASK_TOKEN, 30000);
     check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']),
       'on a first install with an extension that uses it, a notice asks for a token mode, with one button for the list and one to learn more', ask || await toasts());
-    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Codex Plus features run (the stand-in source installed here is Codex Plus), with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
+    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Codex Plus features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
       toastLoc(ASK_TOKEN));
     await press(ASK_TOKEN, 'Choose a Mode...');
     const rows = await pickRows();
@@ -2745,7 +2745,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await page.mouse.move(5, 5);
     await sl.evaluate(() => { const g = document.querySelector('.sl-section[data-key^="group:"]'); if (g) g.scrollIntoView({ block: 'start' }); });
     await sleep(300);
-    await look('sessions-groups', { expect: 'At the top, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it; each section header is a band with a line above and below, though the PLUGINS header, just renamed from the keyboard, may have a blue focus outline instead.' }, sidebarBox());
+    await look('sessions-groups', { expect: 'At the top, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it; each section header is a band with a line above and below. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
     await slHead('Plugins').click({ button: 'right' });
     await slItem('Delete Group').click();
     check(!!await slWait((r) => slFind(r, SLT.cc, 'ungrouped') && slFind(r, SLT.perm, 'ungrouped')), 'Delete Group puts its conversations back in Ungrouped');

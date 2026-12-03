@@ -113,10 +113,10 @@ To pass something on to a conversation you lead:
 3. You may add a task, suggestion or condition of your own. Right after each sentence that adds one, write
    "(the supervisor's arrangement)" in the language of the message. After a sentence that tells a fact you looked up
    yourself rather than one the user gave you, write "(what the supervisor found)" in the same way. Any sentence you
-   leave unmarked counts as the user's own words. When something you found goes against a view the user gave in that
-   conversation, do not send it yet: tell the user in this conversation and wait for their answer, then decide whether
-   to send it. When what you found is how a document reads now or how a prototype works, write it as how things stand
-   now, since it does not show what the design can or cannot do.
+   leave unmarked counts as the user's own words. If a fact you found conflicts with an opinion the user stated in that
+   conversation, ask the user about it in this conversation and wait for their answer before you decide whether to pass
+   the fact on. If you found a fact about a document's wording or a prototype's behavior, describe it as it stands now,
+   because it does not show what the design behind the document or prototype can or cannot do.
 4. Before you send, find each action in the message that changes something other people can see: closing a ticket or
    changing its state, a release, posting a message, deleting something. Send the message only if the user named each
    action in what they wrote to you this turn or in their own words printed by `steward-peek.py --said`. Otherwise ask
@@ -697,7 +697,8 @@ conversation starts something that watches, the row stops waiting or starts wait
 
 OpenCode Agent Plus sends the same lines for its own conversations, naming one "<title>" (opencode-plus:<session id>),
 and lists what could watch there: a background command, subagent, `opencode run` or detached command. On macOS and
-Windows it adds that it cannot see detached commands there.
+Windows it lists only background commands and subagents, and adds that it cannot see detached commands or `opencode run`
+there.
 
 Judge what the row waits for from its title and note; if they do not say, read the conversation's latest reply with
 `steward-peek.py`. If the row waits for a person to act, such as the user's approval or a colleague's reply to an email,

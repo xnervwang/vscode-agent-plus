@@ -156,9 +156,9 @@ print(json.dumps(out, ensure_ascii=False))
     'a title wider than 32 is refused with its width, also when the user asked; a CJK character counts 2 and a run of white space 1');
   eq(got.user, ['the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead', null],
     'while the user\'s title stands, a rename is refused and the refusal says to suggest a title instead; one the user asked for goes ahead');
-  eq(got.self && got.self.slice(0, 2), [`it renamed itself at ${got.self && got.self[2]}; unless the user asks for it, it can be renamed again after ${got.self && got.self[3]}`, null],
+  eq(got.self && got.self.slice(0, 2), [`it renamed itself at ${got.self && got.self[2]}; unless the user asks for a new title, it can be renamed again after ${got.self && got.self[3]}`, null],
     'within a day of the conversation\'s own rename another is refused, with the earliest time for the next one, unless the user asked');
-  eq([/^a supervisor renamed it at .*; unless the user asks for it, it can be renamed again after /.test(got.supervisor || ''), got.dayOld, got.extension], [true, null, null],
+  eq([/^a supervisor renamed it at .*; unless the user asks for a new title, it can be renamed again after /.test(got.supervisor || ''), got.dayOld, got.extension], [true, null, null],
     'a supervisor\'s rename holds for a day as well; after a full day, or after a title the agent or extension set, a rename goes ahead');
   eq([got.unknownBy, got.unreadable, got.none], [['user', true], [null, null], null],
     'a record with an unknown "by" reads as the user\'s; a record that does not parse, or no record, refuses nothing');

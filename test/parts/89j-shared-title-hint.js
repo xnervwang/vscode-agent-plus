@@ -15,7 +15,7 @@ const path = require('path');
 const AGENTS = ['claude', 'codex'];
 const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const LEAD = '11111111-0000-4000-8000-111111111111';
-const HINT = /rename it with the retitle skill/;
+const HINT = /Rename this conversation with the retitle skill/;
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const shared = path.join(root, 'shared', 'plugin');
@@ -57,10 +57,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const next = inject(p);
       eq([HINT.test(first), HINT.test(after), HINT.test(next)], [false, true, false],
         `${agent}: the first injection after a compaction carries the title reminder, and the one after it does not`);
-      eq([/Rename it when the title is still a placeholder and the task is now clear, or when the conversation has moved on/.test(after),
-        /name the task as a whole/.test(after),
+      eq([/with the retitle skill when its title is still a placeholder and the task is now clear, or when the conversation has moved on/.test(after),
+        /Name the task as a whole/.test(after),
         /A title the user set stays until they ask for another; suggest a new one in your reply instead/.test(after)], [true, true, true],
-      `${agent}: the reminder says when to rename, that the title names the whole work, and to suggest rather than rename a title the user set`);
+      `${agent}: the reminder says when to rename, to name the task as a whole, and to suggest a title rather than replace one the user set`);
     }
     {
       const p = fresh('top', nodes());
