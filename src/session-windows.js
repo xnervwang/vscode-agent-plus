@@ -8,9 +8,10 @@
  * source extension already writes the conversations it shows in its window to <its plan dir>/windows/<pid>.json
  * (shared/host/window-entries.js), with the window's name (a remote window's carries its host); this reads those
  * files for every source rather than have each window write a second one. An entry older than STALE_MS, or whose
- * process is gone, is a window that closed. An entry whose `pageAt`, the last time a page of the source in that window
+ * process is gone, is a window that closed. One whose `pageAt`, the last time a page of the source in that window
  * reported in, is older than NO_PAGE_MS is a window with nothing on the screen: an extension host whose computer slept
- * or lost its connection lives on for a while after a new window took over. An entry without `pageAt` counts as shown.
+ * or lost its connection lives on for a while after a new window took over. Entries from older builds have no `pageAt`
+ * and count as shown.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,8 +23,6 @@ const NO_PAGE_MS = 5 * 60000;
 const alivePid = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const drawn = (d, now) => !(typeof d.pageAt === 'number' && now - d.pageAt > NO_PAGE_MS);
 
-/* Whether this window, by the entry the source at `planDir` writes for it, still has a page of that source on the
-   screen; true when it wrote no entry or no `pageAt`. */
 function drawnHere(planDir, { pid = process.pid, now = Date.now() } = {}) {
   if (!planDir) return true;
   let d;

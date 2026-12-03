@@ -272,12 +272,12 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const at = t0 + NO_PAGE_MS + 1000;
     eq([others(plan, { self: 1, now: t0 + 1000, alive }).map((w) => [w.pid, w.drawn]).sort(), [...shownElsewhere(plan, { self: 1, now: t0 + 1000, alive }).entries()]],
       [[[5151, true], [6161, true]], [[A, ['slept', 'older build']]]],
-      'a window whose page reported in lately, and one whose entry has no pageAt, both show their conversations to the other windows');
+      'a window whose pageAt is recent, and one whose entry has no pageAt, both show their conversations to the other windows');
     pageAt = t0 - NO_PAGE_MS;
     publisher(plan, () => ({ name: 'slept', sessions: [A], pageAt }), { pid: 5151 })(at - 60000);
     publisher(plan, () => ({ name: 'older build', sessions: [A] }), { pid: 6161 })(at - 60000);
     eq([others(plan, { self: 1, now: at, alive }).map((w) => [w.pid, w.drawn]).sort(), [...shownElsewhere(plan, { self: 1, now: at, alive }).entries()]],
       [[[5151, false], [6161, true]], [[A, ['older build']]]],
-      'a window whose page has not reported in for NO_PAGE_MS is marked as not drawn, and the conversations it lists are not shown elsewhere');
+      'others() marks a window whose pageAt is older than NO_PAGE_MS as not drawn, and shownElsewhere() leaves out its conversations');
   }
 };

@@ -422,7 +422,15 @@ A collapsible section at the top of the list, with one part per source that give
 
 ### Open elsewhere
 
-A row is open elsewhere when another VS Code window on this machine shows the conversation, or its `elsewhere` lists a place. For the first, the core reads the window entries each source extension already writes, `<planDir()>/windows/<pid>.json` with the window's `name` and the `sessions` it shows (`shared/host/window-entries.js`), for every source with a `planDir`. An entry can also carry `pageAt`, the last time a page of the source in that window reported in. When `pageAt` is more than 5 minutes old, the window has nothing on the screen, as when its computer slept and a new window took over: the core does not count the conversations it lists as open elsewhere, and that window does not claim them, so it neither takes another window's request to open one nor opens one there. An entry without `pageAt` counts as shown. A row open elsewhere is drawn dimmed with its dot as it is. If another VS Code window shows the conversation, clicking the row brings that window forward. For a conversation open in a terminal or the desktop app, the row has a not-allowed cursor and clicking it opens nothing; the hover says where to close the conversation first.
+A row is open elsewhere when another VS Code window on this machine shows the conversation, or its `elsewhere` lists a place. For the first, the core reads the window entries each source extension already writes, `<planDir()>/windows/<pid>.json` with the window's `name` and the `sessions` it shows (`shared/host/window-entries.js`), for every source with a `planDir`.
+
+An entry can also carry `pageAt`, in epoch milliseconds: the last time a page of the source in that window sent the source's extension host a message. Such a page shows the source's conversations and can be a webview the source draws or the agent's own panel where the source runs code.
+
+When an entry's `pageAt` is more than 5 minutes old, no page of the source is on the screen in that window. This can happen when the computer slept and a new window took over while the old extension host kept running.
+
+In other windows, the core stops counting the conversations in that entry as open elsewhere. The window that wrote the entry leaves pending any request from another window to bring one of those conversations forward. Once a page of the source in that window sends another message, that window takes the requests. Source builds made before `pageAt` was added omit the field, so the core counts an entry without `pageAt` as shown.
+
+A row open elsewhere is drawn dimmed with its dot as it is. If another VS Code window shows the conversation, clicking the row brings that window forward. For a conversation open in a terminal or the desktop app, the row has a not-allowed cursor and clicking it opens nothing; the hover says where to close the conversation first.
 
 ### Activity dots
 
