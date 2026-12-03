@@ -116,7 +116,10 @@ To pass something on to a conversation you lead:
 3. You may add a task, suggestion or condition of your own. Right after each sentence that adds one, write
    "(the supervisor's arrangement)" in the language of the message. After a sentence that tells a fact you looked up
    yourself rather than one the user gave you, write "(what the supervisor found)" in the same way. Any sentence you
-   leave unmarked counts as the user's own words.
+   leave unmarked counts as the user's own words. When something you found goes against a view the user gave in that
+   conversation, do not send it yet: tell the user in this conversation and wait for their answer, then decide whether
+   to send it. When what you found is how a document reads now or how a prototype works, write it as how things stand
+   now, since it does not show what the design can or cannot do.
 4. Run the plugin's `hooks/steward-relay.py`, two directories up from this skill's own directory, with the
    conversation's session id and the message in a here-document, once for each conversation:
 
