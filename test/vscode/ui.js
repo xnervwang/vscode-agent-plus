@@ -1555,7 +1555,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await addConv(conv('n-timer', NTIMER, 'working', 'working', false, { lastTurnByUser: false }));
     const before = await bell();
     await patch('n-timer', { state: 'unread', activity: 'stopped', unseen: true });
-    check(await noToast(NTIMER, 9000), 'a reply left unread by a turn neither the user nor a supervisor writing for the user started is not announced');
+    check(await noToast(NTIMER, 9000), 'a reply left unread by a turn a timer started, in which the user wrote nothing, is not announced');
     check((await bell()) === before, 'nor counted in the status bar', { before, now: await bell() });
     await patch('n-timer', { state: 'working', activity: 'working', unseen: false });
     await settle();

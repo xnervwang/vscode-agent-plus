@@ -17,8 +17,9 @@
  * makes it, is not announced. When the user started that turn and the one that followed it was not the user's, the
  * reply left unread is announced when the second turn ends. A turn that ran between two reads counts as work when the
  * conversation's lastActiveAt is newer than any read before. An unread reply turning up on a conversation that had
- * already stopped, with nothing newer, is not announced. A turn a timer or an extension's notice started, in which the
- * user wrote nothing, has `lastTurnByUser` false, and its reply is not announced either. The reply stays unread; a
+ * already stopped, with nothing newer, is not announced. A turn a timer or a message not from the user started, in
+ * which the user wrote nothing, has `lastTurnByUser` false, and its reply is not announced either; a turn the result of
+ * the conversation's own background work started counts as the user's. A reply not announced stays unread; a
  * conversation that needs the user asks in its plan, which is announced as a wait.
  *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many

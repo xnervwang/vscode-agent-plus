@@ -95,6 +95,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await tw.step(timed('n', 'working'));
     await tw.step(timed('n', 'waiting', false, 'Nightly check'));
     eq(tw.texts().slice(1), ['"Nightly check" is waiting for you.'], 'a turn a timer started that stops to wait for the user is announced as waiting');
+    await tw.step(conv('n', 'background'));
+    await tw.step(conv('n', 'working', true));
+    await tw.step(conv('n', 'stopped', true, 'Nightly check'));
+    clock += 5000;
+    await tw.step(conv('n', 'stopped', true, 'Nightly check'));
+    eq(tw.texts().slice(2), ['"Nightly check" finished.'],
+      'a turn the result of the conversation\'s own background work started, which its source counts as the user\'s, is announced');
   }
 
   /* The user's turn stops with an unread reply, and before the stable period is over a turn the user did not start
