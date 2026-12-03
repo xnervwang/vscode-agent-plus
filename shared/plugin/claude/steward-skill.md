@@ -109,7 +109,10 @@ To pass something on to a conversation you lead:
    with a name, a number or an error message.
 2. What you send counts as the user's own message (see "What counts as the user's own words"), and a mistake in it is
    yours. Pass on exactly the approvals the user gave. If you are not sure what the user meant, ask the user before you
-   send anything.
+   send anything. Before you send, find each action in the message that changes something other people can see: closing
+   a ticket or changing its state, a release, posting a message, deleting something. Send the message only if the user
+   named that action, in what they wrote to you this turn or in their own words that `steward-peek.py --said` shows.
+   Otherwise do not send it, and ask the user. The user turning down one option does not approve the one that is left.
 3. You may add a task, suggestion or condition of your own. Right after each sentence that adds one, write
    "(the supervisor's arrangement)" in the language of the message. After a sentence that tells a fact you looked up
    yourself rather than one the user gave you, write "(what the supervisor found)" in the same way. Any sentence you
