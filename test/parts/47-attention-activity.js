@@ -92,6 +92,70 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the reply of a turn a timer started is counted but not announced, and the window\'s file marks that turn as not the user\'s');
     await stops(conv);
     eq(tw.texts(), ['"Nightly check" finished.'], 'the next turn, which the user started, is announced');
+    await tw.step(timed('n', 'working'));
+    await tw.step(timed('n', 'waiting', false, 'Nightly check'));
+    eq(tw.texts().slice(1), ['"Nightly check" is waiting for you.'], 'a turn a timer started that stops to wait for the user is announced as waiting');
+  }
+
+  /* Two windows report one conversation, one of them from a source that does not write lastTurnByUser. A report without
+     it is no evidence that the user started the turn, so the false of the other wins, whichever file is read first; a
+     false from a report whose last activity is older than the other's describes an earlier turn and does not count. */
+  {
+    const timed = (id, activity, unseen, title, active) => Object.assign(conv(id, activity, unseen, title), { lastTurnByUser: false, lastActiveAt: active });
+    const plain = (id, activity, unseen, title, active) => Object.assign(conv(id, activity, unseen, title), { lastActiveAt: active });
+    const run = async (first, second) => {
+      const md = path.join(tmp('turn-merge'), 'attention');
+      const mk = (name, focused) => {
+        const w = { shown: [] };
+        w.att = at.createAttention({ dir: md, windowId: `${name}-00000000`, now: () => clock, focused: () => focused, settings: () => settings,
+          warmupMs: 0, batchMs: 10, show: (text) => { w.shown.push(text); } });
+        return w;
+      };
+      const a = mk('ma', false), b = mk('mb', false), f = mk('mf', true);
+      const round = async (ca, cb) => {
+        a.att.publish(lists(ca)); b.att.publish(lists(cb));
+        f.att.refresh(); await settle(); f.att.refresh();
+      };
+      const t0 = clock;
+      await round(first('m', 'working', false, 'Woken', t0), second('m', 'working', false, 'Woken', t0));
+      clock += 1000;
+      await round(first('m', 'stopped', true, 'Woken', clock), second('m', 'stopped', true, 'Woken', clock));
+      clock += 5000;
+      await round(first('m', 'stopped', true, 'Woken', clock - 5000), second('m', 'stopped', true, 'Woken', clock - 5000));
+      const out = f.shown.slice();
+      for (const w of [a, b, f]) w.att.dispose();
+      return out;
+    };
+    eq([await run(timed, plain), await run(plain, timed)], [[], []],
+      'when one window says a turn was not the user\'s and another window\'s report does not say, the reply is not announced, whichever file is read first');
+    const stale = (id, activity, unseen, title, active) => timed(id, activity, unseen, title, active - 60000);
+    eq([await run(stale, plain), await run(plain, stale)], [['"Woken" finished.'], ['"Woken" finished.']],
+      'a not-the-user\'s turn from a report whose last activity is older than the other\'s is an earlier turn, and the reply is announced');
+  }
+
+  /* A window that starts, as after a reload, finds a conversation already waiting: past its first seconds that wait
+     is still not announced, and the next wait is. */
+  {
+    const rd = path.join(tmp('reload'), 'attention');
+    const before = at.createAttention({ dir: rd, windowId: 'ro-00000000', now: () => clock, focused: () => false, settings: () => settings,
+      warmupMs: 0, batchMs: 10, show: () => {} });
+    before.publish(lists(conv('r', 'waiting', false, 'Asked before the reload')));
+    const shown = [];
+    const after = at.createAttention({ dir: rd, windowId: 'rn-00000000', now: () => clock, focused: () => true, settings: () => settings,
+      warmupMs: 1000, batchMs: 10, show: (text) => { shown.push(text); } });
+    after.refresh(); await settle(); after.refresh();
+    clock += 2000;
+    before.publish(lists(conv('r', 'waiting', false, 'Asked before the reload')));
+    after.refresh(); await settle(); after.refresh();
+    const settled = shown.slice();
+    before.publish(lists(conv('r', 'working')));
+    after.refresh(); await settle();
+    clock += at.REMEMBER_MS;
+    before.publish(lists(conv('r', 'waiting', false, 'Asked again')));
+    after.refresh(); await settle(); after.refresh();
+    eq([settled, shown.slice(settled.length)], [[], ['"Asked again" is waiting for you.']],
+      'a wait a window finds in its first seconds, as after a reload, is not announced once those seconds are over; the next wait is');
+    before.dispose(); after.dispose();
   }
 
   const quiet = win(path.join(tmp('envelope'), 'attention'), 'e');

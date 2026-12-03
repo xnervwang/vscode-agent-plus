@@ -29,7 +29,8 @@
  * Each window marks `here` on its reports for conversations it shows, and reports them even once they have stopped
  * with nothing unseen. Where windows report one conversation differently, a report marked `here` wins over one that
  * is not: a machine-wide list can be half a minute old, and a wait it still reports after that window saw the wait end
- * would hide the next one, which then goes unannounced.
+ * would hide the next one, which then goes unannounced. Whether the user started the latest turn is taken from the
+ * report with the newer activity instead, and between two as new a `lastTurnByUser` of false wins.
  *
  * The user is looking at the conversation the focused window shows in front, so it gets no notification in any window.
  * One that window shows anywhere else, in a tab behind others or a side bar, gets no notification either: the user is
@@ -210,6 +211,10 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
       win.unseen = had.unseen || unseen;
       win.legacy = had.legacy && legacy;
       win.here = had.here || it.here;
+      /* lastTurnByUser is about the latest turn, so it comes from the report with the newer activity. Between two as new,
+         false wins: a report without it can come from a source that does not write it. */
+      win.lastTurnByUser = it.lastActiveAt > had.lastActiveAt ? it.lastTurnByUser
+        : had.lastActiveAt > it.lastActiveAt ? had.lastTurnByUser : had.lastTurnByUser && it.lastTurnByUser;
       win.lastActiveAt = Math.max(had.lastActiveAt, it.lastActiveAt);
       win.waitingFor = win.activity !== 'waiting' ? null : one ? win.waitingFor : waitReason.better(had.waitingFor, it.waitingFor);
       merged.set(k, win);
