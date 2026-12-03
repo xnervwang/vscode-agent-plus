@@ -191,7 +191,7 @@ SOON = ("Your last rename or title suggestion was %s ago. Within 30 minutes of o
 # Added to a refusal while the user's title stands.
 SUGGEST_FIRST = (" Record it first with steward-relay.py --suggest-title %s, the title on the first line and the reason "
                  "after it. Once the user agrees, rename with --rename %s --said-at <the time of their message>.")
-SUGGESTED = ('Not renamed: "%s" is kept as a suggestion for %s. Put it to the user once in your reply with the reason; if '
+SUGGESTED = ('Not renamed: "%s" is kept as a suggestion for %s. Put it to the user once in your reply with the reason. If '
              "they agree, rename it with --rename %s --said-at <the time of their message>.")
 
 

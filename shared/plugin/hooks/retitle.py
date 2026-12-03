@@ -48,7 +48,7 @@ SAID = {
 }
 # Added to a refusal while the user's title stands.
 SUGGEST = " Record the suggestion first with retitle.py --suggest, the title on the first line and the reason after it."
-NOTED = ('Not renamed: "%s" is kept as a suggestion. Put it to the user in your reply with the reason; if they agree, run '
+NOTED = ('Not renamed: "%s" is kept as a suggestion. Put it to the user in your reply with the reason. If they agree, run '
          "retitle.py --asked with it.")
 NOTED_AGAIN = 'Not noted: "%s" was already suggested at %s; do not bring it up again.'
 BOTH = "Not renamed: --asked and --suggest cannot be used together."

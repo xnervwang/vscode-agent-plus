@@ -156,9 +156,9 @@ print(json.dumps(out, ensure_ascii=False))
     'a title wider than 32 is refused with its width, also when the user asked; a CJK character counts 2 and a run of white space 1');
   eq(got.user, ['the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead', null],
     'while the user\'s title stands, a rename is refused and the refusal says to suggest a title instead; one the user asked for goes ahead');
-  eq(got.self && got.self.slice(0, 2), [`it renamed itself at ${got.self && got.self[2]}; unless the user asks for it, the next rename waits until ${got.self && got.self[3]}`, null],
+  eq(got.self && got.self.slice(0, 2), [`it renamed itself at ${got.self && got.self[2]}; unless the user asks for it, it can be renamed again after ${got.self && got.self[3]}`, null],
     'within a day of the conversation\'s own rename another is refused, with the earliest time for the next one, unless the user asked');
-  eq([/^a supervisor renamed it at .*; unless the user asks for it, the next rename waits until /.test(got.supervisor || ''), got.dayOld, got.extension], [true, null, null],
+  eq([/^a supervisor renamed it at .*; unless the user asks for it, it can be renamed again after /.test(got.supervisor || ''), got.dayOld, got.extension], [true, null, null],
     'a supervisor\'s rename holds for a day as well; after a full day, or after a title the agent or extension set, a rename goes ahead');
   eq([got.unknownBy, got.unreadable, got.none], [['user', true], [null, null], null],
     'a record with an unknown "by" reads as the user\'s; a record that does not parse, or no record, refuses nothing');
@@ -169,8 +169,8 @@ print(json.dumps(out, ensure_ascii=False))
   eq(got.cmdBoth, [2, 'Not renamed: --asked and --suggest cannot be used together.'],
     '--asked and --suggest together are refused');
   eq(got.cmdSuggest && got.cmdSuggest[0], 0, 'retitle.py --suggest records a suggestion');
-  eq(got.cmdSuggest && got.cmdSuggest[1], 'Not renamed: "Port the parser" is kept as a suggestion. Put it to the user in your reply with the reason; '
-    + 'if they agree, run retitle.py --asked with it.', 'and says to suggest it in the reply, and to rename with --asked only if the user agrees');
+  eq(got.cmdSuggest && got.cmdSuggest[1], 'Not renamed: "Port the parser" is kept as a suggestion. Put it to the user in your reply with the reason. '
+    + 'If they agree, run retitle.py --asked with it.', 'and says to suggest it in the reply, and to rename with --asked only if the user agrees');
   const s = (got.titling && got.titling.suggested) || [];
   eq([got.titling && got.titling.format, got.titling && got.titling.last, s.length, s[0] && s[0].key, s[0] && s[0].from, s[0] && s[0].to,
     s[0] && s[0].why, s[0] && typeof s[0].at], [1, null, 1, SID, 'Fix the build', 'Port the parser', 'The work moved from the build to the parser.', 'number'],

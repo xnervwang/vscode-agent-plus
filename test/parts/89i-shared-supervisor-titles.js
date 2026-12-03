@@ -90,7 +90,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     '--rename writes no request while the user\'s title stands, and the refusal says to record a suggestion and to rename with --said-at once the user agrees');
     record(mPlan, 'supervisor', Date.now() - 3600 * 1000, { steward: LEAD });
     const daily = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
-    eq([daily.code, daily.asked.length, /a supervisor renamed it at .* UTC; unless the user asks for it, the next rename waits until \d{4}-\d\d-\d\d \d\d:\d\d UTC\.$/.test(daily.out)], [1, 0, true],
+    eq([daily.code, daily.asked.length, /a supervisor renamed it at .* UTC; unless the user asks for it, it can be renamed again after \d{4}-\d\d-\d\d \d\d:\d\d UTC\.$/.test(daily.out)], [1, 0, true],
       '--rename refuses within a day of the last rename by a supervisor or the conversation, with the earliest next time');
     record(mPlan, 'extension', Date.now() - 60000);
     const wide = await relay(LEAD, ['--rename', M], { input: '修复构建流程里所有平台上的打包问题' });

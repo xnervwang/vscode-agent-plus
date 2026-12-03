@@ -15,7 +15,7 @@ const path = require('path');
 const AGENTS = ['claude', 'codex'];
 const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const LEAD = '11111111-0000-4000-8000-111111111111';
-const HINT = /the retitle skill renames it/;
+const HINT = /rename it with the retitle skill/;
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const shared = path.join(root, 'shared', 'plugin');
