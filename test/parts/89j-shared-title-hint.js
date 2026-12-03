@@ -57,8 +57,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const next = inject(p);
       eq([HINT.test(first), HINT.test(after), HINT.test(next)], [false, true, false],
         `${agent}: the first injection after a compaction carries the title reminder, and the one after it does not`);
-      eq([/Rename it when the title is still a placeholder and the work is settled, or when the work has moved on/.test(after),
-        /the title names the work as a whole/.test(after),
+      eq([/Rename it when the title is still a placeholder and the task is now clear, or when the conversation has moved on/.test(after),
+        /name the task as a whole/.test(after),
         /A title the user set stays until they ask for another; suggest a new one in your reply instead/.test(after)], [true, true, true],
       `${agent}: the reminder says when to rename, that the title names the whole work, and to suggest rather than rename a title the user set`);
     }

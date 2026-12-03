@@ -166,7 +166,7 @@ print(json.dumps(out, ensure_ascii=False))
   eq(got.cmdUser && [got.cmdUser[0], got.cmdUser[2]], [1, null], 'retitle.py writes no request while the user\'s title stands');
   eq(got.cmdUser && /retitle\.py --suggest/.test(got.cmdUser[1]), true, 'and says to note a suggestion with --suggest');
   eq(got.cmdAsked, [0, true], 'retitle.py --asked sends a request with "asked": true');
-  eq(got.cmdBoth, [2, 'Not renamed: give either --asked, to set a title the user asked for, or --suggest, to record a suggestion.'],
+  eq(got.cmdBoth, [2, 'Not renamed: --asked and --suggest cannot be used together.'],
     '--asked and --suggest together are refused');
   eq(got.cmdSuggest && got.cmdSuggest[0], 0, 'retitle.py --suggest records a suggestion');
   eq(got.cmdSuggest && got.cmdSuggest[1], 'Not renamed: "Port the parser" is kept as a suggestion. Put it to the user in your reply with the reason; '

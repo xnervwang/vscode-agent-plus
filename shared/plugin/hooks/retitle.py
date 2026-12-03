@@ -51,7 +51,7 @@ SUGGEST = " Record the suggestion first with retitle.py --suggest, the title on 
 NOTED = ('Not renamed: "%s" is kept as a suggestion. Put it to the user in your reply with the reason; if they agree, run '
          "retitle.py --asked with it.")
 NOTED_AGAIN = 'Not noted: "%s" was already suggested at %s; do not bring it up again.'
-BOTH = "Not renamed: give either --asked, to set a title the user asked for, or --suggest, to record a suggestion."
+BOTH = "Not renamed: --asked and --suggest cannot be used together."
 FLAGS = ("--asked", "--suggest")
 USAGE = "usage: retitle.py [--asked | --suggest] [DATA_DIR] < title (with --suggest, the reason on the lines after it)"
 
