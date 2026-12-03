@@ -415,7 +415,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       .filter((t) => /Agent Plus|Conversation/i.test(t)));
     check(!editorActions.length, 'and no button of its own at the top right of the editor', editorActions);
     /* toasts: keep the notice on screen, as the next picture is of it. */
-    await look('alone-window', { toasts: true, expect: 'The whole window with only Agent Plus installed. The activity bar on the left has VS Code\'s own icons only, without the icon of Agent Plus - Conversations (a box over two boxes) or the list icon of Agent Plus. The bottom panel has no Conversations or Answer tab, and neither the status bar nor the top right of the editor shows anything of Agent Plus. A notification may show at the bottom right.' });
+    await look('alone-window', { toasts: true, expect: 'The whole window with only Agent Plus installed. The activity bar on the left has VS Code\'s own icons only, without the icon of Agent Plus - Conversations (a box over two boxes) or the list icon of Agent Plus. If the bottom panel is open, it has no Conversations or Answer tab; neither the status bar nor the top right of the editor shows anything of Agent Plus. A notification may show at the bottom right.' });
     check(!!await toastWith(ALONE, 5000), 'the notice is still on screen after the whole-window picture', await toasts());
     await look('alone-notice', { toasts: true, expect: 'A notification at the bottom right saying that Agent Plus is used by Claude Code Plus and Codex Plus, which install it themselves, and does nothing on its own, with the buttons Install Claude Code Plus and Install Codex Plus. No Agent Plus icon in the activity bar on the left, and no Conversations, bell or token mode entry in the status bar.' },
       toastLoc(ALONE));
@@ -579,7 +579,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       check(!wrong.length, `in ${name} each row with a reply not read ends with the envelope ${glyph}, and the dots take that theme's green and red`, wrong);
     };
     const said = (name, glyph) => ({ expect: `The Conversations view in the ${name} theme. The four rows with a reply not read end with an envelope (Stopped with a reply not read has one again, as the script marked it unread after the step before), drawn ${name !== THEMES.dark
-      ? 'as a plain envelope in a dark outline, easy to see on the light background, not a white or faint emoji'
+      ? 'as a plain envelope in a dark grey outline, a little lighter than the row\'s text as VS Code draws every file decoration, easy to see on the light background, not a white or faint emoji'
       : 'as the envelope with a downward arrow, in colour where the machine has a colour emoji font, and otherwise as an outline: the text is the character the window test checks'}; the dots are the theme's colours: green, filled for running a turn and hollow for only background work left, and a filled red one on At a permission prompt; the stopped rows have none.` });
     await inTheme(THEMES.light, TEXT);
     await look('envelope-light', said(THEMES.light, TEXT), pane('agentPlus.conversations'));
@@ -634,7 +634,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const seen = { group: (read.find((r) => r.title === '1 not running, with open rows') || {}).shown || '', child: (read.find((r) => r.title === 'Paused for the night') || {}).shown || '' };
     check(seen.group.startsWith('1 not running') && /Paused for the night 1 open/.test(seen.child),
       'in the panel\'s half width neither the group\'s count nor the conversation\'s 1 open is cut off', seen);
-    await look('stopped-group', { expect: 'The Conversations view: Running a turn with a green dot, then a row 1 not running, with open rows with a history icon, unfolded (the end of its label may be cut off), and under it Paused for the night with no dot and 1 open · idle beside it. A narrow view may cut off the · idle, but not the 1 at the start of the group row or the 1 open.' }, pane('agentPlus.conversations'));
+    await look('stopped-group', { expect: 'The Conversations view: Running a turn with a green dot, then a row 1 not running, with open rows with a history icon, unfolded (the end of its label may be cut off), and under it Paused for the night with no dot and 1 open · idle beside it. Where the view is too narrow for the whole row, the · idle may be cut off, but not the 1 at the start of the group row or the 1 open.' }, pane('agentPlus.conversations'));
   });
 
   await step('problem-row', async () => {
@@ -1607,12 +1607,16 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const both = (await toasts()).filter((x) => /of two/.test(x.text));
     check(!!a && !!b && sameList(a.buttons, ['Open', 'Dismiss']) && sameList(b.buttons, ['Open', 'Dismiss']) && both.length === 2,
       'two conversations that start to wait together get one notification each, with Open and Dismiss, and nothing else is shown about them', both);
-    const area = await page.evaluate(() => {
-      const rs = [...document.querySelectorAll('.notification-toast')].filter((e) => e.offsetParent !== null && /of two/.test(e.innerText)).map((e) => e.getBoundingClientRect());
-      if (!rs.length) return null;
+    /* A notification slides up into place; its box is taken once both have arrived (VS Code's notification-fade-in-done),
+       or as they stand after 5 seconds. */
+    const boxOf = (settled) => page.evaluate((settled) => {
+      const ts = [...document.querySelectorAll('.notification-toast')].filter((e) => e.offsetParent !== null && /of two/.test(e.innerText));
+      if (!ts.length || (settled && ts.some((e) => !e.classList.contains('notification-fade-in-done')))) return null;
+      const rs = ts.map((e) => e.getBoundingClientRect());
       const x = Math.min(...rs.map((r) => r.left)), y = Math.min(...rs.map((r) => r.top));
       return { x, y, width: Math.max(...rs.map((r) => r.right)) - x, height: Math.max(...rs.map((r) => r.bottom)) - y };
-    });
+    }, settled);
+    const area = await until(() => boxOf(true), 5000, 100) || await boxOf(false);
     await look('notify-several', { toasts: true, expect: 'Two notifications at the bottom right, one above the other: "First of two" is waiting for you. and "Second of two" is waiting for you., each with the buttons Open and Dismiss, and no other notification about either.' },
       area);
     await viaUi('agentPlus.openAttention', () => press(SECOND, 'Open'));
@@ -2048,7 +2052,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await theme(THEMES.light);
     await showSessions('agentPlus.sessions');
     await sleep(800);
-    await look('sessions-light', { expect: 'The same list in a light theme: dark text on a light background, section bands a little darker than the rows, the logos and the five dots in the same colours as in the dark theme, and the stripes visible.' }, sidebarBox());
+    await look('sessions-light', { expect: 'The same list in a light theme: dark text on a light background, section bands a little darker than the rows, each logo the same picture as in the dark theme (one with a dark frame and a light inside reads differently on a light background), the five dots in the same colours as there, and the stripes visible.' }, sidebarBox());
     const bar = await barShown();
     check(!!bar, 'the activity bar still draws both entries in the light theme', bar);
     await look('sessions-activity-bar-light', { expect: `The same two entries of the activity bar in a light theme: dark icons on the light bar, ${BAR_LOOK}` },
@@ -2477,7 +2481,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await slAway();
     await toView([SLT.quiet, SLT.ccStop]);
     await sleep(300);
-    await look('sessions-pinned-dark', { expect: 'The list in a dark theme. In Ungrouped, Nothing going on sits just above Claude Code, stopped, below the rows with a stripe and the newer rows without one. It has a small pin at its right end, filled in purple. No other row has a pin.' }, sidebarBox());
+    await look('sessions-pinned-dark', { expect: 'The list in a dark theme. In Ungrouped, Nothing going on sits just above Claude Code, stopped, below the rows with a stripe and the newer rows without one. It has a small pin at its right end, filled in purple. No other row in view has a pin; the rows further down may be scrolled out of view.' }, sidebarBox());
     await toView([SLT.quiet, SLT.ccStop]);
     await slRowLoc(SLT.quiet).hover();
     await sleep(500);
@@ -2539,7 +2543,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!!pinnedOnly && pinChip.last && pinChip.after && pinChip.n === 3 && pinChip.on,
       'the Pinned chip, after Needs you, keeps only the pinned conversations and counts 3', { pinChip, shown: (pinnedOnly || await slRows()).filter((x) => x.shown).map((x) => x.title) });
     await slAway();
-    await look('sessions-pinned-filter', { expect: 'Under the New bar the chips All, Open, Running, Needs you and Pinned, each with its count; Pinned is chosen: it has the button colour and reads 3. The list below holds only Quiet for three weeks, Quiet for a month and Nothing going on, each with its purple pin.' }, sidebarBox());
+    await look('sessions-pinned-filter', { expect: 'Under the New bar the chips All, Open, Running, Needs you and Pinned, each with its count; Pinned is chosen: it has the button colour and reads 3. The list below holds only these three, in any order: Quiet for three weeks, Quiet for a month and Nothing going on, each with its purple pin.' }, sidebarBox());
     await sl.locator('.sl-chip[data-chip="all"]').click();
     for (const t of [SLT.month, SLT.weeks]) await slAct(t, 'unpin');
     await patch('sl-month', { lastActiveAt: Date.now() - 30 * DAY });
