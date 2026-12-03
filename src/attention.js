@@ -12,13 +12,14 @@
  * conversation that has not stopped, and each stopped one with an unread reply, with its activity and whether it has
  * one.
  *
- * A conversation is announced when it starts to wait, and when it stops with an unread reply after working or after
- * its background work, once it has stayed that way for STABLE_MS: a turn followed at once by another, as a queued
- * message makes it, is not announced. A turn that ran between two reads counts as work when the conversation's
- * lastActiveAt is newer than any read before. An unread reply turning up on a conversation that had already stopped,
- * with nothing newer, is not announced. A turn a timer or an extension's notice started, in which the user wrote
- * nothing, has `lastTurnByUser` false, and its reply is not announced either. The reply stays unread; a conversation
- * that needs the user asks in its plan, which is announced as a wait.
+ * A conversation is announced when it starts to wait, and when it stops with an unread reply after working or after its
+ * background work, once it has stayed that way for STABLE_MS: a turn followed at once by another, as a queued message
+ * makes it, is not announced. When the user started that turn and the one that followed it was not the user's, the
+ * reply left unread is announced when the second turn ends. A turn that ran between two reads counts as work when the
+ * conversation's lastActiveAt is newer than any read before. An unread reply turning up on a conversation that had
+ * already stopped, with nothing newer, is not announced. A turn a timer or an extension's notice started, in which the
+ * user wrote nothing, has `lastTurnByUser` false, and its reply is not announced either. The reply stays unread; a
+ * conversation that needs the user asks in its plan, which is announced as a wait.
  *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many
  * windows are open. Changes that come within BATCH_MS of each other are shown together, one notification for each
@@ -438,15 +439,23 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
       if (held(k)) continue;
       const was = last.get(k);
       const seenActive = activeSeen.has(k) ? activeSeen.get(k) : startedAt + warmupMs;
-      const rec = { activity: it.activity, kind: it.kind, at: t, from: it.from, stoppedAt: 0 };
+      const rec = { activity: it.activity, kind: it.kind, at: t, from: it.from, stoppedAt: 0, byUser: false, owed: !!(was && was.owed) };
       if (it.kind === 'waiting') {
         if (warm && !(was && was.kind === 'waiting' && t - was.at < REMEMBER_MS)) queue(k, it);
       } else if (it.kind === 'finished') {
         const worked = (!!was && (was.activity === 'working' || was.activity === 'background')) || it.lastActiveAt > seenActive;
         if (was && was.stoppedAt) rec.stoppedAt = was.stoppedAt;
         else if (warm && (!was || was.kind !== 'finished') && (worked || it.legacy)) rec.stoppedAt = t;
-        if (rec.stoppedAt && t - rec.stoppedAt >= stableMs) { rec.stoppedAt = 0; if (it.lastTurnByUser !== false) queue(k, it); }
-      }
+        if (rec.stoppedAt) rec.byUser = it.lastTurnByUser !== false;
+        if (rec.stoppedAt && t - rec.stoppedAt >= stableMs) {
+          rec.stoppedAt = 0;
+          if (it.lastTurnByUser !== false || rec.owed) queue(k, it);
+          rec.owed = false;
+        }
+      } else if (it.activity === 'stopped') rec.owed = false;
+      /* A turn the user started stopped with its reply unread, and another turn began before the stable period was
+         over. If that turn turns out not to be the user's, its end is when the user's reply gets its notice. */
+      else if (was && was.stoppedAt && was.byUser) rec.owed = true;
       last.set(k, rec);
       seeActive(k, it.lastActiveAt);
     }

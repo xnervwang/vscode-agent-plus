@@ -97,6 +97,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(tw.texts().slice(1), ['"Nightly check" is waiting for you.'], 'a turn a timer started that stops to wait for the user is announced as waiting');
   }
 
+  /* The user's turn stops with an unread reply, and before the stable period is over a turn the user did not start
+     begins, as a timer or a background task's notice queued behind it makes it. That second turn's end is not
+     announced for itself, but the user's reply is still unread and was never announced, so it is announced then, once.
+     Read in between, or followed only by turns the user did not start, nothing is owed. */
+  {
+    const timed = (id, activity, unseen, title) => Object.assign(conv(id, activity, unseen, title), { lastTurnByUser: false });
+    const run = async (steps) => {
+      const w = win(path.join(tmp('owed'), 'attention'), 'w');
+      for (const [make, activity, unseen, wait] of steps) { await w.step(make('o', activity, unseen, 'Queued behind')); clock += wait; }
+      clock += 5000;
+      await w.step(steps[steps.length - 1][0]('o', 'stopped', true, 'Queued behind'));
+      const out = w.texts();
+      w.att.dispose();
+      return out;
+    };
+    eq(await run([[conv, 'working', false, 1000], [conv, 'stopped', true, 1000], [timed, 'working', true, 20000], [timed, 'stopped', true, 0]]),
+      ['"Queued behind" finished.'],
+      'a turn the user started that stops and is followed at once by one a timer started is announced once that turn ends, since its reply was never announced');
+    eq(await run([[timed, 'working', false, 1000], [timed, 'stopped', true, 1000], [timed, 'working', true, 20000], [timed, 'stopped', true, 0]]), [],
+      'two turns a timer started, one after the other, are not announced');
+    eq(await run([[conv, 'working', false, 1000], [conv, 'stopped', true, 1000], [conv, 'stopped', false, 1000], [timed, 'working', false, 20000],
+      [timed, 'stopped', true, 0]]), [],
+    'a turn the user started whose reply is read before a timer\'s turn begins owes nothing, and the timer\'s turn is not announced');
+  }
+
   /* Two windows report one conversation, one of them from a source that does not write lastTurnByUser. A report without
      it is no evidence that the user started the turn, so the false of the other wins, whichever file is read first; a
      false from a report whose last activity is older than the other's describes an earlier turn and does not count. */
