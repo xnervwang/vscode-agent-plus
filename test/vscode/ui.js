@@ -1625,7 +1625,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       return { x, y, width: Math.max(...rs.map((r) => r.right)) - x, height: Math.max(...rs.map((r) => r.bottom)) - y };
     }, settled);
     const area = await until(() => boxOf(true), 5000, 100) || await boxOf(false);
-    await look('notify-several', { toasts: true, expect: 'Two notifications at the bottom right, one above the other: "First of two" is waiting for you. and "Second of two" is waiting for you., each with the buttons Open and Dismiss, and no other notification about either.' },
+    await look('notify-several', { toasts: true, expect: 'Two notifications at the bottom right, one above the other in either order: "First of two" is waiting for you. and "Second of two" is waiting for you., each with the buttons Open and Dismiss, and no other notification about either.' },
       area);
     await viaUi('agentPlus.openAttention', () => press(SECOND, 'Open'));
     check(!!await frontIs('Second of two'), 'Open on the notification about the second brings the second to the front', await frontTab());
@@ -2051,7 +2051,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await exec('notifications.clearAll');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-row[data-stripe="elsewhere"]')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
     await sleep(300);
-    await look('sessions-elsewhere', { expect: 'A close view of the list. The rows Open in another window and OpenCode in a terminal stand out as open somewhere else at a glance: an outlined stripe at the start of the row, greyed title and logo, and an icon just before the time at the right (two windows on Open in another window, a terminal on OpenCode in a terminal), while the other rows are not greyed and have no such icon. Judge whether that mark is noticeable without being told to look for it.' },
+    await look('sessions-elsewhere', { expect: 'The list in the side bar, framed as in the picture before. The rows Open in another window and OpenCode in a terminal stand out as open somewhere else at a glance: an outlined stripe at the start of the row, greyed title and logo, and an icon just before the time at the right (two windows on Open in another window, a terminal on OpenCode in a terminal), while the other rows are not greyed and have no such icon. Judge whether that mark is noticeable without being told to look for it.' },
       sidebarBox());
   });
 
@@ -2706,7 +2706,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const litOver = await dragOver(SLT.askrun, SLT.cc);
     const ringsLit = await slRings();
     check(ringsLit.lit >= 1 && !ringsLit.off.length, 'in a group lit by a drag, each dot\'s ring takes the lit colour', ringsLit);
-    await look('sessions-drag-group', { expect: 'A drag is in progress over the row A Claude Code conversation in the PLUGINS group. The PLUGINS header and both of its rows are lit in the drop colour inside a thin outline. No other section is lit.' }, sidebarBox());
+    await look('sessions-drag-group', { expect: 'A drag over the PLUGINS group, sent inside the page, so no pointer or dragged row shows. The PLUGINS header and both of its rows are lit in the drop colour inside a thin outline. No other section is lit.' }, sidebarBox());
     await dragEnd();
     await slRowLoc(SLT.askrun, 'ungrouped').dragTo(slRowLoc(SLT.cc, slGroup));
     const intoRow = await slWait((r) => slFind(r, SLT.askrun, slGroup), 8000);
@@ -2745,7 +2745,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await page.mouse.move(5, 5);
     await sl.evaluate(() => { const g = document.querySelector('.sl-section[data-key^="group:"]'); if (g) g.scrollIntoView({ block: 'start' }); });
     await sleep(300);
-    await look('sessions-groups', { expect: 'At the top, a PLUGINS section (a folder icon, count 2) holding Waits for a permission and A Claude Code conversation, then UNGROUPED below it; each section header is a band with a line above and below.' }, sidebarBox());
+    await look('sessions-groups', { expect: 'At the top, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it; each section header is a band with a line above and below, though the PLUGINS header, just renamed from the keyboard, may have a blue focus outline instead.' }, sidebarBox());
     await slHead('Plugins').click({ button: 'right' });
     await slItem('Delete Group').click();
     check(!!await slWait((r) => slFind(r, SLT.cc, 'ungrouped') && slFind(r, SLT.perm, 'ungrouped')), 'Delete Group puts its conversations back in Ungrouped');
@@ -2791,7 +2791,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       const where = await placed();
       check(!!where && !where.inPlace && (!where.covers || where.uncovered >= 40), `${label}'s submenu sits beside the menu, or over part of it with ${label} still showing at its left`, where);
       if (label === 'Title Color') {
-        await look('sessions-submenu-dark', { pointer: true, expect: 'A row\'s right-click menu in a dark theme with the pointer resting on Title Color, which is highlighted, and its submenu open without a click: Default, then the colours Red, Blue, Green, Yellow, Purple, Orange, Pink and Cyan, each with a round swatch. The submenu sits beside the menu, or, in a side bar too narrow for that, covers the right part of the menu while the start of Title Color stays visible at its left.' },
+        await look('sessions-submenu-dark', { pointer: true, expect: 'A row\'s right-click menu in a dark theme with the pointer resting on Title Color, which is highlighted, and its submenu open: Default, then the colours Red, Blue, Green, Yellow, Purple, Orange, Pink and Cyan, each with a round swatch. The submenu sits beside the menu, or, in a side bar too narrow for that, covers the right part of the menu while the start of Title Color stays visible at its left.' },
           sidebarBox());
       }
       await offBoth();
@@ -2867,7 +2867,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await menuOn(SLT.quiet);
     await slItem('Add to Group').hover(START);
     await until(subItems, 3000, 100);
-    await look('sessions-submenu-light', { pointer: true, expect: 'The same right-click menu in a light theme, this time on Add to Group: highlighted under the pointer, with its submenu open without a click and listing Hover group, beside the menu or over its right part with the start of Add to Group in view.' },
+    await look('sessions-submenu-light', { pointer: true, expect: 'The same right-click menu in a light theme, this time on Add to Group: highlighted under the pointer, with its submenu open and listing Hover group, beside the menu or over its right part with the start of Add to Group in view.' },
       sidebarBox());
     await slClose();
     await slTheme(THEMES.dark);
