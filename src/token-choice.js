@@ -26,8 +26,12 @@ const README_TOKENS = 'https://github.com/xnervwang/vscode-agent-plus#what-it-co
 const MORE = 'Learn More';
 /* One button for the list rather than one per mode: a notification shortens five buttons until none can be read. */
 const CHOOSE = 'Choose a Mode...';
-const ASK_TEXT = 'Some features add text to the agent\'s context and use tokens. Choose which Claude Code Plus and Codex Plus features run. '
-  + 'You can change this later from the token mode entry in the status bar.';
+const ASK_HEAD = 'Some features add text to the agent\'s context and use tokens.';
+/* The first-install notice, naming the extensions installed here that have token mode features (`names`). */
+const askText = (names) => {
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || 'Agent Plus';
+  return `${ASK_HEAD} Choose which ${list} features run. You can change this later from the token mode entry in the status bar.`;
+};
 /* Beside the Conversations entry, which has 100. */
 const PRIORITY = 99;
 
@@ -146,7 +150,7 @@ function create(host, opts = {}) {
     start = 'asked';
     await memento.update(START_KEY, 'asked');
     if (!mine) { say('token mode: another window of this client is asking for the mode'); return ''; }
-    const pick = await noticeTime.info(vscode, ASK_TEXT, CHOOSE, MORE);
+    const pick = await noticeTime.info(vscode, askText(installed().map((id) => nameOf(id, seen()))), CHOOSE, MORE);
     const mode = pick === CHOOSE ? await pickMode() : '';
     if (mode) await cfg().update(tokenMode.NAME, mode, vscode.ConfigurationTarget.Global);
     if (mode === tokenMode.CUSTOM) await openSwitches();
@@ -226,4 +230,4 @@ function create(host, opts = {}) {
   };
 }
 
-module.exports = { create, pickItems, settingsQuery, features, tipLines, START_KEY, EARLIER_KEYS, COMMAND, README_TOKENS, MORE, CHOOSE, ASK_TEXT, PRIORITY };
+module.exports = { create, pickItems, settingsQuery, features, tipLines, START_KEY, EARLIER_KEYS, COMMAND, README_TOKENS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };

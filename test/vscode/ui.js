@@ -432,7 +432,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const ask = await toastWith(ASK_TOKEN, 30000);
     check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']),
       'on a first install with an extension that uses it, a notice asks for a token mode, with one button for the list and one to learn more', ask || await toasts());
-    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Claude Code Plus and Codex Plus features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
+    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Codex Plus features run (the stand-in source installed here is Codex Plus), with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
       toastLoc(ASK_TOKEN));
     await press(ASK_TOKEN, 'Choose a Mode...');
     const rows = await pickRows();

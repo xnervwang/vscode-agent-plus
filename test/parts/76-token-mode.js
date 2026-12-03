@@ -141,11 +141,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   {
     const home = tmp('shared-first');
-    const a = host({ home, answers: [[choice.ASK_TEXT, choice.CHOOSE]] });
+    const a = host({ home, answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     a.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'essential'));
     eq(a.memento.get(choice.START_KEY), 'new', 'a first install is recorded as one at once, before anything else writes to globalState');
     await wait(20);
-    const asked = a.control.state.said.filter((s) => s.message === choice.ASK_TEXT);
+    const asked = a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD));
+    eq(asked.map((s) => s.message), [choice.askText(['Codex Plus'])], 'the notice names the extension installed here that has token mode features');
+    eq([choice.askText(['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus']).includes('Choose which Claude Code Plus, Codex Plus and OpenCode Agent Plus features run.'),
+      choice.askText([]).includes('Choose which Agent Plus features run.')], [true, true], 'and lists several by name, or Agent Plus when none is named');
     eq(asked.map((s) => s.buttons), [[choice.CHOOSE, 'Learn More']],
       'a first install asks for a mode once, with one button for the list of modes, since five would be cut short, and one for the README');
     eq([a.control.state.configWrites, a.memento.get(choice.START_KEY)], [[['agentPlus.tokenMode', 'essential']], 'asked'],
@@ -153,15 +156,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.close();
     const again = host({ home, memento: a.memento });
     await wait(20);
-    eq(again.control.state.said.filter((s) => s.message === choice.ASK_TEXT).length, 0, 'the next start does not ask again');
+    eq(again.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length, 0, 'the next start does not ask again');
     again.close();
   }
   {
-    const a = host({ answers: [[choice.ASK_TEXT, 'Learn More']] });
+    const a = host({ answers: [[choice.ASK_HEAD, 'Learn More']] });
     await wait(20);
     eq([a.control.state.external, a.control.state.configWrites], [[choice.README_TOKENS], []], 'Learn More opens the README\'s token section and changes nothing');
     a.close();
-    const custom = host({ answers: [[choice.ASK_TEXT, choice.CHOOSE]] });
+    const custom = host({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     custom.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'custom'));
     await wait(20);
     eq([custom.control.state.configWrites, custom.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings')],
@@ -171,10 +174,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     custom.close();
     const b = host({});
     await wait(20);
-    eq([b.control.state.said.some((s) => s.message === choice.ASK_TEXT), b.control.state.configWrites, b.memento.get(choice.START_KEY)],
+    eq([b.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), b.control.state.configWrites, b.memento.get(choice.START_KEY)],
       [true, [], 'asked'], 'closing the notice leaves the mode at its default, and it is not asked again');
     b.close();
-    const listed = host({ answers: [[choice.ASK_TEXT, choice.CHOOSE]] });
+    const listed = host({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     listed.control.state.onQuickPick = (qp) => qp.hide();
     await wait(20);
     eq([listed.control.state.quickPicks.length, listed.control.state.configWrites], [1, []], 'closing the list it opens changes nothing either');
@@ -184,26 +187,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const home = tmp('shared-two');
     const a = host({ home }), b = host({ home });
     await wait(20);
-    eq([a, b].map((w) => w.control.state.said.filter((s) => s.message === choice.ASK_TEXT).length), [1, 0],
+    eq([a, b].map((w) => w.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length), [1, 0],
       'of two windows of one client that start together, one asks');
     a.close(); b.close();
   }
   {
     const alone = host({ extensions: [] });
     await wait(20);
-    eq([alone.control.state.said.some((s) => s.message === choice.ASK_TEXT), alone.memento.get(choice.START_KEY)], [false, 'new'],
+    eq([alone.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), alone.memento.get(choice.START_KEY)], [false, 'new'],
       'with nothing that uses this extension, nothing is asked yet');
     alone.control.state.extensions.push(CLAUDE());
     alone.control.fireExtensions();
     await wait(20);
-    eq(alone.control.state.said.some((s) => s.message === choice.ASK_TEXT), true, 'and it asks once an extension that uses it is installed');
+    eq(alone.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), true, 'and it asks once an extension that uses it is installed');
     alone.close();
     const untrusted = host({ trusted: false });
     await wait(20);
-    eq(untrusted.control.state.said.some((s) => s.message === choice.ASK_TEXT), false, 'an untrusted window does not ask');
+    eq(untrusted.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), false, 'an untrusted window does not ask');
     untrusted.control.grantTrust();
     await wait(20);
-    eq(untrusted.control.state.said.some((s) => s.message === choice.ASK_TEXT), true, 'until the workspace is trusted');
+    eq(untrusted.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), true, 'until the workspace is trusted');
     untrusted.close();
   }
 
@@ -212,7 +215,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const a = host({ memento: earlier(), config: { 'codexPlus.conversationBrief': false, 'claudeCodePlus.workPlan': true } });
     await wait(20);
-    eq([a.control.state.said.some((s) => s.message === choice.ASK_TEXT), a.control.state.configWrites, a.memento.get(choice.START_KEY)],
+    eq([a.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), a.control.state.configWrites, a.memento.get(choice.START_KEY)],
       [false, [['agentPlus.tokenMode', 'custom']], 'migrated'],
       'an earlier install is not asked; a feature setting changed from its default makes the mode Custom, once');
     eq(a.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings'), [], 'without opening the Settings editor');
