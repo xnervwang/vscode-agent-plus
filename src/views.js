@@ -322,10 +322,8 @@ function create(host, opts = {}) {
     paint: paintAttention, several: () => registry.size > 1, log: say,
     warmupMs: Number.isFinite(opts.attentionWarmupMs) ? opts.attentionWarmupMs : attention.WARMUP_MS,
     batchMs: Number.isFinite(opts.attentionBatchMs) ? opts.attentionBatchMs : attention.BATCH_MS }));
-  /* A window whose source says no page of its own has reported in for a while has nothing on the screen (an extension
-     host kept alive after its computer slept, while a new window took over): it does not claim the source's
-     conversations, so it neither takes another window's request to open one nor opens one where nobody sees it. Read at
-     most every OPEN_MS per source. */
+  /* This window has nothing on the screen when a source's entry for it says no page has reported in for a while (an
+     extension host kept alive after its computer slept, while a new window took over). */
   const OPEN_MS = 2000;
   const drawnFor = new Map();
   const drawnHere = (sourceId, source) => {

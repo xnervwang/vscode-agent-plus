@@ -64,7 +64,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       sessionId: S, title: 'Galaxy', cwd: '/w' }));
     await wait(600);
     eq([fs.existsSync(path.join(dir, id + '.json')), fs.existsSync(path.join(dir, id + '.done')), revealed], [true, false, []],
-      'a window whose own entry says no page of the source has reported in for NO_PAGE_MS does not take a request to open that source\'s conversation');
+      'a window whose own entry has a pageAt older than NO_PAGE_MS does not take a request to open that source\'s conversation');
     entry(Date.now());
     const again = `${Date.now().toString(36)}-0badbeef`;
     fs.writeFileSync(path.join(dir, again + '.json'), JSON.stringify({ format: 1, at: Date.now(), from: 'other-00000000', sourceId: 'codex',
@@ -72,17 +72,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const done = (n) => fs.existsSync(path.join(dir, n + '.done'));
     for (let i = 0; i < 200 && !(done(id) && done(again)); i++) await wait(20);
     eq([done(id), done(again), revealed], [true, true, [S, S]],
-      'once its page reports in again, the window takes the requests still waiting, the earlier one too, and reveals the conversation for each');
+      'once its page reports in again, the window takes both waiting requests and reveals the conversation for each');
     b.close();
     const elsewhere = (now) => [...windows.elsewhere([{ sourceId: 'codex', planDir: plan }], { self: -1, now, alive: () => true }).keys()];
     entry(Date.now() - windows.NO_PAGE_MS - 60000);
     eq([elsewhere(Date.now()), windows.drawnHere(plan, { pid: process.pid })], [[], false],
-      'the session list counts no conversation as open in a window whose page has not reported in for NO_PAGE_MS, and that window knows it is not drawn');
+      'the session list counts no conversation as open in a window whose pageAt is older than NO_PAGE_MS, and drawnHere() is false for that window');
     entry(Date.now());
     eq([elsewhere(Date.now()), windows.drawnHere(plan, { pid: process.pid })], [[JSON.stringify(['codex', S])], true],
       'with its page reporting in, the same window shows the conversation to the others again');
     fs.writeFileSync(own, JSON.stringify({ pid: process.pid, at: Date.now(), name: 'older build', sessions: [S] }));
     eq([elsewhere(Date.now()), windows.drawnHere(plan, { pid: process.pid })], [[JSON.stringify(['codex', S])], true],
-      'an entry without pageAt, as older builds write, counts as drawn');
+      'an entry from an older build, which has no pageAt, counts as drawn');
   }
 };
