@@ -466,7 +466,7 @@ function create(host, opts = {}) {
           lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}));
       }
     }
-    const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '']));
+    const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '', c.supervises === true]));
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
   };
