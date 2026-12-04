@@ -25,7 +25,8 @@ const folders = require('./folders');
 const sourceIcons = require('./sourceicons');
 const { AnswerView, questionKey } = require('./answer-view');
 const answers = require('./answers');
-const { sharedHome } = require('./files');
+const messages = require('./messages');
+const { sharedHome, privateDir } = require('./files');
 const attention = require('./attention');
 const waitReason = require('./wait-reason');
 const windowOpen = require('./window-open');
@@ -44,6 +45,9 @@ const REFRESH_MS = 30000;
  * again, a home folder on a network file system, or a file that arrived while no conversation it could go to was open.
  */
 const ANSWER_POLL_MS = 2000;
+/* How often the messages folder is read besides when fs.watch() reports a change: well under the 15 seconds a request
+   waits for a window to take it (shared/plugin/hooks/messaging.py). */
+const MESSAGE_POLL_MS = 1000;
 /* How long events that each ask for the same redraw are gathered up for. */
 const DEBOUNCE_MS = 250;
 /* A plan file that does not parse and was written this recently is taken to be half-written rather than broken. */
@@ -937,7 +941,9 @@ function create(host, opts = {}) {
     }
   };
 
-  const deliver = (target) => new Promise((resolve) => {
+  /* `message` marks the record as a message from another conversation, which a window hands only to a source that
+     lists 'messages' (src/answers.js throughSources). */
+  const deliver = (target, { message = false } = {}) => new Promise((resolve) => {
     const end = (outcome, reason) => resolve(Object.freeze({ outcome, reason: reason || '' }));
     try {
       const sourceId = sources.get(target, 'sourceId'), sessionId = sources.get(target, 'sessionId'), text = sources.get(target, 'text');
@@ -960,7 +966,7 @@ function create(host, opts = {}) {
         },
       };
       deliveries.add(pending);
-      try { c.send({ sourceId, sessionId, text }, { delivery: pending }); }
+      try { c.send(Object.assign({ sourceId, sessionId, text }, message ? { message: true } : {}), { delivery: pending }); }
       catch (e) {
         deliveries.delete(pending);
         end('notReceived', 'the message could not be written: ' + String((e && e.message) || e).slice(0, 160));
@@ -971,6 +977,74 @@ function create(host, opts = {}) {
       end('notReceived', String((e && e.message) || e).slice(0, 200));
     }
   });
+
+  /* ── Messages between conversations (src/messages.js) ── */
+  /* Made once the window is trusted and a source that lists 'messages' is registered; the folder is read when it
+     changes and on its own interval while one is. */
+  let mailbox = null, mailWatch = null, mailPoll = 0, mailSoon = 0;
+  const mailPollMs = Number.isFinite(opts.messagePollMs) ? opts.messagePollMs : MESSAGE_POLL_MS;
+  const mailHome = () => opts.home || sharedHome();
+  const maxInARow = () => {
+    const v = cfg().get('messages.maxInARow', messages.DEFAULT_MAX);
+    return Number.isInteger(v) && v >= 1 ? v : messages.DEFAULT_MAX;
+  };
+  const takesMessages = () => registry.all().some((s) => sources.supports(s, 'messages'));
+  /* Every conversation this window knows of on this machine: its sources' lists, the machine-wide ones among them, and
+     what every window writes in its attention file. `open` when a window shows it. */
+  const messageIndex = () => {
+    const out = new Map();
+    const add = (sourceId, label, c, here) => {
+      const key = keyOfPair({ sourceId, sessionId: c.sessionId });
+      const it = out.get(key) || { sourceId, sessionId: c.sessionId, title: '', label: '', open: false, running: false, lastActiveAt: 0, lastUserAt: 0 };
+      if (!it.title && typeof c.title === 'string') it.title = c.title;
+      if (!it.label && label) it.label = label;
+      it.open = it.open || here === true;
+      it.running = it.running || c.running !== false;
+      it.lastActiveAt = Math.max(it.lastActiveAt, Number(c.lastActiveAt) || 0);
+      it.lastUserAt = Math.max(it.lastUserAt, Number(c.lastUserAt) || 0);
+      out.set(key, it);
+    };
+    for (const l of attentionLists) for (const c of l.conversations || []) add(l.sourceId, l.label, c, false);
+    for (const entry of registry.list()) for (const c of (listState(entry).last || EMPTY_LIST).list) add(entry.id, sources.labelOf(entry.source), c, false);
+    for (const it of needs.all()) add(it.sourceId, it.source, it, it.here);
+    for (const it of out.values()) if (!it.open && showsHere(it.sourceId, it.sessionId)) it.open = true;
+    return [...out.values()];
+  };
+  const pumpMail = () => { try { if (mailbox) mailbox.pump(); } catch (e) { say('message: ' + ((e && e.message) || e)); } };
+  const mailSoonly = () => {
+    if (mailSoon || !mailbox) return;
+    mailSoon = setTimeout(() => { mailSoon = 0; pumpMail(); }, 50);
+  };
+  const dropMailWatch = () => { if (!mailWatch) return; try { mailWatch.close(); } catch (_) { /* closed already */ } mailWatch = null; };
+  const watchMail = () => {
+    dropMailWatch();
+    try {
+      const w = fs.watch(mailbox.dir, mailSoonly);
+      mailWatch = w;
+      w.on('error', () => { if (mailWatch === w) dropMailWatch(); });
+    } catch (e) { say('messages folder: ' + ((e && e.message) || e)); }
+  };
+  const sayMax = () => {
+    if (!mailbox) return;
+    messages.writeMax(mailHome(), maxInARow()).catch((e) => say('messages: the limit could not be written: ' + ((e && e.message) || e)));
+  };
+  const tuneMail = () => {
+    const want = !closing && trusted() && takesMessages();
+    if (want && !mailbox) {
+      mailbox = messages.createMessages({ home: mailHome(), registry, deliver: (t) => deliver(t, { message: true }), index: messageIndex,
+        showsSender: showsHere, max: maxInARow, claiming: () => trusted() && !closing, say,
+        claimLaterMs: opts.messageClaimLaterMs, verifyMs: opts.messageVerifyMs });
+      try { privateDir(mailbox.dir); mailbox.sweep(); } catch (e) { say('messages folder: ' + ((e && e.message) || e)); }
+      sayMax();
+    }
+    if (want && !mailPoll) {
+      mailPoll = setInterval(() => {
+        if (!mailWatch && mailbox) { try { privateDir(mailbox.dir); } catch (_) { /* tried again next time */ } watchMail(); }
+        pumpMail();
+      }, mailPollMs);
+      if (mailbox) { watchMail(); pumpMail(); }
+    } else if (!want && mailPoll) { clearInterval(mailPoll); mailPoll = 0; dropMailWatch(); }
+  };
 
   /* ── Which conversation is in front ── */
   /* Focus can change inside another extension's message handler, so the redraw is deferred to read no file there.
@@ -1016,6 +1090,7 @@ function create(host, opts = {}) {
     refreshConversations(false);
     if (e.added) { courierNow(); pumpSoon(); }
     tuneAnswerPoll();
+    tuneMail();
   };
   const attach = (entry) => {
     const { id, source } = entry;
@@ -1196,6 +1271,7 @@ function create(host, opts = {}) {
     },
     statusLines: () => [
       `Answers folder: ${answersDir()} (${courier ? 'in use' : 'not made yet'})`,
+      `Messages folder: ${path.join(mailHome(), messages.DIR)} (${mailbox ? `in use, at most ${maxInARow()} in a row` : 'not used: no source here takes part in messages'})`,
       `In front: ${focus.sourceId ? `${focus.sourceId} ${focus.sessionId || '(no session yet)'}` : 'nothing'}`,
       ...registry.list().map((e) => `Source ${e.id}: ${sources.labelOf(e.source)}, from ${sources.extensionOf(e.source) || 'an unnamed extension'}, `
         + `plans in ${sources.planDirOf(e.source) || '(none given)'}`),
@@ -1211,6 +1287,7 @@ function create(host, opts = {}) {
       paintPlanView();
       courierNow();
       pumpSoon();
+      tuneMail();
       refreshConversations(false);
       if (opts.limit) opts.limit.start();
     }));
@@ -1219,11 +1296,13 @@ function create(host, opts = {}) {
   keep(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${CONFIG}.conversationsView`) || e.affectsConfiguration(`${CONFIG}.workPlanView`)
       || e.affectsConfiguration(`${CONFIG}.notifications`)) refreshConversations(true);
+    if (e.affectsConfiguration(`${CONFIG}.messages`)) sayMax();
   }));
   const tick = setInterval(() => {
     askAll();
     refreshPlans();
     try { if (courier) { courier.sweep(); courier.pump(); } } catch (e) { say('answer: ' + ((e && e.message) || e)); }
+    try { if (mailbox) mailbox.sweep(); } catch (e) { say('message: ' + ((e && e.message) || e)); }
   }, Number.isFinite(opts.refreshMs) ? opts.refreshMs : REFRESH_MS);
   if (opts.limit && trusted()) opts.limit.start();
   claimTab(true);
@@ -1247,6 +1326,7 @@ function create(host, opts = {}) {
     sessionList: sessionList.list,
     /* For tests. */
     _parts: { workplan, view, conversationsTree, conversationsView, statusEntry, needs, opener, answerView, focus, courier: () => courier,
+      mailbox: () => mailbox, messageIndex,
       deliveries: () => deliveries.size,
       plans: () => [...plans.keys()], summaries: () => [...summaries.values()].map((s) => [s.sourceId, s.sessionId]) },
     dispose() {
@@ -1258,7 +1338,11 @@ function create(host, opts = {}) {
       if (drawTimer) clearTimeout(drawTimer);
       if (rereadTimer) clearTimeout(rereadTimer);
       if (answersSoon) clearTimeout(answersSoon);
+      if (mailPoll) { clearInterval(mailPoll); mailPoll = 0; }
+      if (mailSoon) clearTimeout(mailSoon);
       dropWatch();
+      dropMailWatch();
+      if (mailbox) mailbox.dispose();
       if (courier) courier.dispose();
       for (const [t, fn] of waits) { clearTimeout(t); try { fn(); } catch (_) { /* closing anyway */ } }
       waits.clear();

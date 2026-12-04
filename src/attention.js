@@ -127,6 +127,8 @@ function itemsOf(lists, shown = () => false) {
         waitingFor: activity === 'waiting' ? waitReason.reasonOf(c.waitingFor) : null };
       // Written only when false, so a file without it, such as an older window's, reads as a turn the user started.
       if (c.lastTurnByUser === false) it.lastTurnByUser = false;
+      /* When the user last wrote in it, for the count of messages between conversations (src/messages.js). */
+      if (Number.isFinite(c.lastUserAt) && c.lastUserAt > 0) it.lastUserAt = c.lastUserAt;
       let here = false;
       try { here = shown(it) === true; } catch (_) { here = false; }
       if (unwritten(activity, unseen) && !here) continue;
@@ -204,6 +206,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
       const it = { key: k, from: new Set([n]), sourceId: raw.sourceId, sessionId: raw.sessionId, source: clip(raw.source, 40) || raw.sourceId,
         title: titleMarks.withMarks(title, { steward }) || raw.sessionId, steward, cwd: typeof raw.cwd === 'string' ? raw.cwd : '', activity,
         unseen, legacy, here: raw.here === true, lastActiveAt: Number.isFinite(raw.lastActiveAt) ? raw.lastActiveAt : 0,
+        lastUserAt: Number.isFinite(raw.lastUserAt) && raw.lastUserAt > 0 ? raw.lastUserAt : 0,
         lastTurnByUser: raw.lastTurnByUser !== false, waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor) : null };
       const had = merged.get(k);
       if (!had) { merged.set(k, it); continue; }
@@ -218,6 +221,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
       win.lastTurnByUser = it.lastActiveAt > had.lastActiveAt ? it.lastTurnByUser
         : had.lastActiveAt > it.lastActiveAt ? had.lastTurnByUser : had.lastTurnByUser && it.lastTurnByUser;
       win.lastActiveAt = Math.max(had.lastActiveAt, it.lastActiveAt);
+      win.lastUserAt = Math.max(had.lastUserAt, it.lastUserAt);
       win.waitingFor = win.activity !== 'waiting' ? null : one ? win.waitingFor : waitReason.better(had.waitingFor, it.waitingFor);
       merged.set(k, win);
     }
@@ -488,7 +492,9 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   const elsewhere = () => away;
 
   return { publish, setNeeds, refresh, dispose, waiting, waitingElsewhere, elsewhere,
-    items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []) };
+    items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []),
+    /* Every conversation some live window reports, as of the last refresh, whether or not it needs the user. */
+    all: () => (union ? [...union.values()] : []) };
 }
 
 module.exports = { createAttention, itemsOf, readAll, message, keyOf, kindOf, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, DROP_MS, BATCH_MS, STABLE_MS,

@@ -27,8 +27,11 @@ const ACCEPTS = [1];
    too. 'stewardList' adds stewardsOf(); the same onDidChangeStewards serves it. With 'stewardLead' the core keeps the
    `lead` mark of a source's stewardsOf() answer and puts the marked entry first. Sources
    mark their lead either way: a core without the feature drops the mark and keeps the order. With 'heldMessage' the
-   notices name a wait of kind heldMessage, and a source can drop its agent's own notice of one. */
-const FEATURES = ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage'];
+   notices name a wait of kind heldMessage, and a source can drop its agent's own notice of one. With 'messages' the core
+   takes the requests of conversations messaging one another and reads a source's `messaging` and `madeRequest`
+   (src/messages.js). */
+const FEATURES = ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage',
+  'messages'];
 /* A source never reports `needs`; the host derives it from the questions in the plan. */
 const STATES = ['prompt', 'working', 'unread', 'idle'];
 /* What a conversation is doing; whether it has an unread reply is separate. A source that gives no activity has one

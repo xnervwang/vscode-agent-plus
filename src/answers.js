@@ -61,7 +61,8 @@ function writeWhole(target, text) {
   }
 }
 
-/** Puts an answer ({ sourceId, sessionId, row, text }) in the folder and returns its id. */
+/** Puts an answer ({ sourceId, sessionId, row, text }, with `message` true for a message from another conversation) in
+    the folder and returns its id. */
 function post(dir, answer, now = Date.now()) {
   privateDir(dir);
   const id = now.toString(36) + '-' + crypto.randomBytes(4).toString('hex');
@@ -266,6 +267,12 @@ function throughSources(find) {
       const s = find(answer.sourceId);
       const deliver = sources.get(s, 'deliverAnswer');
       if (typeof deliver !== 'function') return false;
+      /* A message from another conversation goes only to a source that tells it from the user's own (src/messages.js). */
+      if (answer.message === true && !sources.supports(s, 'messages')) {
+        const reason = `${sources.labelOf(s)} in the window that has it open does not take messages from other conversations; it may need updating`;
+        Promise.resolve().then(() => report({ outcome: 'notReceived', reason }));
+        return true;
+      }
       Promise.resolve().then(() => deliver.call(s, answer.sessionId, answer.text, { deliveryId: answer.id }))
         .then((r) => report(normalize(r)), () => report({ outcome: 'uncertain' }));
       return true;
