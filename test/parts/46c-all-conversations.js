@@ -37,6 +37,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([asked, b.api.allConversations().length], [0, 0],
     'with the notifications off and nothing listening, no source is asked for its machine-wide list and none is kept');
 
+  const storeDir = path.join(b.home, 'session-list');
+  const record = (s) => JSON.stringify({ format: 1, label: '', groups: {}, s, imported: {}, sweepAt: 0 });
+  const key = (src, id) => JSON.stringify([src, id]);
+  fs.mkdirSync(storeDir, { recursive: true });
+  fs.writeFileSync(path.join(storeDir, '0123456789abcdef.json'), record({ [key('claude-code', C)]: { c: ['blue', 100] }, [key('codex', X)]: { c: ['green', 100] } }));
+  fs.writeFileSync(path.join(storeDir, 'fedcba9876543210.json'), record({ [key('claude-code', C)]: { c: ['purple', 200] }, [key('codex', X)]: { c: [null, 300] } }));
+
   const told = [];
   const sub = b.api.onDidChangeAllConversations(() => told.push(b.api.allConversations().map((c) => c.sessionId.slice(0, 4))));
   await until(() => told.length);
@@ -46,6 +53,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['claude-code', 'Claude Code', D, 'A stopped one with a plan', '/w/b', 1000],
       ['codex', 'Codex', X, 'Fix the login redirect \u{1F451}', '/w/c', 9000]], true, true],
     'when something starts to listen, a pass runs right away and lists each source\'s conversations, machine-wide and in this window, each one a single time with its agent\'s label');
+  eq(list.map((c) => c.color || ''), ['purple', '', ''],
+    'each conversation has the colour last given to it in any project\'s session list; one cleared there later, or never coloured, has none');
 
   machine = [Object.assign({}, machine[0], { lastActiveAt: 7000 })];
   claudeChanged.fire();
@@ -59,6 +68,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await until(() => told.length > 2);
   eq([told.length, b.api.allConversations().map((c) => c.title)], [3, ['Tidy the import script', 'Another window', 'Renamed', 'Fix the login redirect \u{1F451}']],
     'a new conversation and a renamed one each fire a change');
+  fs.writeFileSync(path.join(storeDir, 'fedcba9876543210.json'), record({ [key('claude-code', C)]: { c: ['cyan', 400] } }));
+  claudeChanged.fire();
+  await until(() => told.length > 3);
+  eq([told.length, b.api.allConversations().find((c) => c.sessionId === C).color], [4, 'cyan'], 'a new colour fires a change at the next pass');
 
   const codex = b.api.allConversations().find((c) => c.sourceId === 'codex');
   await b.control.state.handlers['agentPlus.openConversation']({ sourceId: codex.sourceId, sessionId: codex.sessionId, title: codex.title, cwd: codex.cwd });

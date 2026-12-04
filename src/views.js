@@ -32,6 +32,7 @@ const waitReason = require('./wait-reason');
 const windowOpen = require('./window-open');
 const planSummary = require('./plan-summary');
 const { startSessionList } = require('./session-list-host');
+const sessionStore = require('./session-store');
 const sessionRules = require('./session-rules');
 const noticeTime = require('./notice-time');
 
@@ -444,22 +445,26 @@ function create(host, opts = {}) {
   const withQuestions = (sourceId, list) => list.map((c) => (c.running && c.lastUserAt > 0
     ? conversations.withPlan(c, planOf(sourceId, c.sessionId).plan) : c));
   /* The list given to a dependent extension that links to conversations (src/host.js): each source's machine-wide list
-     and this window's, each conversation once. Listeners hear of a change only when a conversation comes, goes, or
-     changes its title or folder. */
+     and this window's, each conversation once, with the title colour the user gave it in any project's session list.
+     Listeners hear of a change only when a conversation comes, goes, or changes its title, folder or colour. */
   const everyone = host.everyone || { wanted: () => false, set() {} };
   let everyoneKey = JSON.stringify([]);
   const publishEveryone = (gathered) => {
     const out = [], seen = new Set();
+    let colors = new Map();
+    try { colors = sessionStore.colorsIn(shared(sessionStore.STORE_DIR)); } catch (_) { /* listed without colours */ }
     for (const { entry, list, all } of gathered) {
       const label = sources.labelOf(entry.source);
       for (const c of all.concat(list)) {
         const key = entry.id + '\n' + c.sessionId;
         if (seen.has(key)) continue;
         seen.add(key);
-        out.push({ sourceId: entry.id, label, sessionId: c.sessionId, title: c.title, steward: c.steward, cwd: c.cwd, lastActiveAt: c.lastActiveAt });
+        const color = colors.get(sessionStore.keyOf(entry.id, c.sessionId));
+        out.push(Object.assign({ sourceId: entry.id, label, sessionId: c.sessionId, title: c.title, steward: c.steward, cwd: c.cwd,
+          lastActiveAt: c.lastActiveAt }, color ? { color } : {}));
       }
     }
-    const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd]));
+    const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '']));
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
   };
