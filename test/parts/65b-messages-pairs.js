@@ -13,6 +13,7 @@ const LABEL = { 'claude-code': 'Claude Code', codex: 'Codex', 'opencode-plus': '
 const TITLE = { 'claude-code:cc-1': 'Claude one', 'claude-code:cc-2': "Claude 'two'", 'claude-code:cc-quiet': 'Claude quiet',
   'codex:cx-1': 'Codex one', 'codex:cx-2': 'Codex two', 'opencode-plus:ses_oc1': 'OpenCode one', 'opencode-plus:ses_oc2': 'OpenCode two' };
 const BUSY = 'it is waiting for approval of bash in its window';
+const HELD = 'this conversation runs tools without asking, so the message waits in its box';
 
 module.exports = async ({ eq, tmp, root, wait }) => {
   const messages = require(path.join(root, 'src', 'messages.js'));
@@ -114,13 +115,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const texts = ['First', 'Second', 'Third'].map((x) => `${x}, from ${from} to ${to}.`);
       t.replies.set(to, { outcome: 'submitted' });
       const r1 = await send(b, t, from, to, texts[0]);
-      t.replies.set(to, { outcome: 'drafted' });
+      t.replies.set(to, { outcome: 'drafted', reason: HELD });
       const r2 = await send(b, t, from, to, texts[1]);
       t.replies.set(to, { outcome: 'notReceived', reason: BUSY });
       const r3 = await send(b, t, from, to, texts[2]);
       t.replies.delete(to);
       eq([pick(r1), pick(r2), pick(r3), t.typed.slice(typed), delivered() - handed, t.asked.slice(asked).map((a) => [a[0], a[3], a[4]]), pairOf(b.home, from, to)],
-        [['submitted', '', to, TITLE[to], 1, 50], ['drafted', '', to, TITLE[to], 2, 50], ['notReceived', BUSY, to, TITLE[to], 2, 50],
+        [['submitted', '', to, TITLE[to], 1, 50], ['drafted', HELD, to, TITLE[to], 2, 50], ['notReceived', BUSY, to, TITLE[to], 2, 50],
           texts.map((x) => [to, first(from, x)]), 3, texts.map(() => [from, to, VIA[split(from).sourceId]]), 2],
         `${what}: on Agent Plus's channel through deliver()`);
     }

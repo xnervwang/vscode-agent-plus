@@ -134,12 +134,13 @@ function sweep(dir, now = Date.now()) {
 }
 
 /* A result as a source or a result file gives it, reduced to { outcome, reason }. Anything else is uncertain: an
-   outcome nobody can name is not a failure anyone can act on. */
+   outcome nobody can name is not a failure anyone can act on. A reason is kept for notReceived, and for drafted, where
+   it says why the receiver held the text in the box instead of sending it. */
 function normalize(r) {
   const o = sources.get(r, 'outcome');
   if (!OUTCOMES.includes(o)) return { outcome: 'uncertain', reason: '' };
   const reason = sources.get(r, 'reason');
-  return { outcome: o, reason: o === 'notReceived' && typeof reason === 'string' ? reason.trim().slice(0, MAX_REASON) : '' };
+  return { outcome: o, reason: (o === 'notReceived' || o === 'drafted') && typeof reason === 'string' ? reason.trim().slice(0, MAX_REASON) : '' };
 }
 
 /**

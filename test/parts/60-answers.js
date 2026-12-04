@@ -34,7 +34,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   const sender = window({});
   const cases = [
-    ['submitted', source('submitted')], ['drafted', source('drafted')], ['notReceived', source('notReceived', { reason: 'the input box already has text' })],
+    ['submitted', source('submitted')], ['drafted', source('drafted', { reason: 'this conversation runs tools without asking' })], ['notReceived', source('notReceived', { reason: 'the input box already has text' })],
     ['odd', source('thrown away')],
   ];
   const ids = [];
@@ -45,8 +45,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     w.courier.pump(); await settle(); await settle(); sender.courier.pump();
   }
   const file = JSON.parse(JSON.stringify(sender.finished));
-  eq(file, [['submitted', 'submitted', ''], ['drafted', 'drafted', ''], ['notReceived', 'notReceived', 'the input box already has text'],
-    ['odd', 'uncertain', '']], 'the sender hears submitted, drafted, notReceived with its reason, and an unknown outcome as uncertain');
+  eq(file, [['submitted', 'submitted', ''], ['drafted', 'drafted', 'this conversation runs tools without asking'], ['notReceived', 'notReceived', 'the input box already has text'],
+    ['odd', 'uncertain', '']], 'the sender hears submitted, drafted and notReceived with their reasons, and an unknown outcome as uncertain');
   eq(delivered.map((d) => d[2]), ids, 'the source gets the answer\'s id as its delivery id');
   const st = fs.statSync(dir);
   if (process.platform !== 'win32') eq((st.mode & 0o777).toString(8), '700', 'the answer folder is readable by this user alone');
