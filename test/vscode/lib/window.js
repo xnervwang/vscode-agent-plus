@@ -49,17 +49,27 @@ async function open({ exe, profile, env, playwright, log, dev = [], trust = fals
   let exited = null;
   proc.on('exit', (code, signal) => { exited = code === null ? signal : code; });
 
-  const port = await until(() => {
-    if (exited !== null) throw new Error(`VS Code exited (${exited}) before it opened a DevTools port; see ${log}`);
-    const text = fs.existsSync(portFile) ? fs.readFileSync(portFile, 'utf8') : '';
-    return /^\d+/.test(text) ? Number(text.split('\n')[0]) : 0;
-  }, 90000);
-  if (!port) throw new Error(`VS Code wrote no DevToolsActivePort in 90 s; see ${log}`);
-  const browser = await playwright.chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-  const workbench = () => browser.contexts().flatMap((c) => c.pages()).find((p) => /workbench\.html/.test(p.url()));
-  const page = await until(workbench, 60000);
-  if (!page) throw new Error('no workbench page among the DevTools targets');
-  await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+  let browser, page;
+  try {
+    const port = await until(() => {
+      if (exited !== null) throw new Error(`VS Code exited (${exited}) before it opened a DevTools port; see ${log}`);
+      const text = fs.existsSync(portFile) ? fs.readFileSync(portFile, 'utf8') : '';
+      return /^\d+/.test(text) ? Number(text.split('\n')[0]) : 0;
+    }, 90000);
+    if (!port) throw new Error(`VS Code wrote no DevToolsActivePort in 90 s; see ${log}`);
+    browser = await playwright.chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+    const workbench = () => browser.contexts().flatMap((c) => c.pages()).find((p) => /workbench\.html/.test(p.url()));
+    page = await until(workbench, 60000);
+    if (!page) throw new Error('no workbench page among the DevTools targets');
+    await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+  } catch (e) {
+    /* A window that never came up has no close() for the caller to run, and left alive it keeps the test from exiting. */
+    try { await browser?.close(); } catch (_) { /* gone */ }
+    if (exited === null) { try { proc.kill('SIGKILL'); } catch (_) { /* gone */ } }
+    await until(() => exited !== null, 5000);
+    out.end();
+    throw e;
+  }
 
   let next = 0;
   const hosts = () => fs.readdirSync(profile.control).filter((n) => /^host-\d+\.json$/.test(n))

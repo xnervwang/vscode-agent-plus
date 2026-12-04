@@ -66,11 +66,11 @@ const VSIX = args[0] ? path.resolve(args[0]) : '';
 /* As in run.js: the environment for VS Code and what it starts, with HOME in the temporary root. */
 function cleanEnv(root, extra = {}) {
   const env = { ...process.env };
-  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_|CODEX_|OPENCODE_|CLAUDE_CODE_)/.test(k) || ['LD_LIBRARY_PATH', 'CLAUDECODE', 'CLAUDE_CONFIG_DIR'].includes(k)) delete env[k];
+  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_|CLAUDE|ANTHROPIC_|AWS_|OTEL_|XDG_|CODEX_|OPENCODE_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
   const home = path.join(root, 'home');
   Object.assign(env, { HOME: home }, extra);
   if (process.platform === 'win32') Object.assign(env, { USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local') });
-  if (process.platform === 'linux') Object.assign(env, { XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local', 'share') });
+  if (process.platform === 'linux') Object.assign(env, { XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local', 'share'), XDG_RUNTIME_DIR: path.join(root, 'run') });
   return env;
 }
 const profileOf = (root) => ({ exts: path.join(root, 'exts'), user: path.join(root, 'user'), folder: path.join(root, 'ws'), control: path.join(root, 'ctl'),
@@ -124,6 +124,7 @@ async function main() {
   const p = profileOf(root);
   for (const d of [p.exts, p.user, p.folder, p.control, p.home, out]) fs.mkdirSync(d, { recursive: true });
   for (const v of Object.values(cleanEnv(root))) if (typeof v === 'string' && v.startsWith(p.home + path.sep)) fs.mkdirSync(v, { recursive: true });
+  if (process.platform === 'linux') fs.mkdirSync(path.join(root, 'run'), { recursive: true, mode: 0o700 });
   console.log(`temporary root ${root}; results in ${out}`);
 
   const exe = VSCODE ? path.resolve(VSCODE) : await te.downloadAndUnzipVSCode({ version: 'stable', cachePath: path.join(root, 'vscode') });
@@ -230,7 +231,7 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
         if (it.sourceId === sourceId && it.sessionId === sessionId && (!best || (it.lastActiveAt || 0) > (best.lastActiveAt || 0))) best = it;
       }
     }
-    return best && { lastActiveAt: best.lastActiveAt || 0, lastUserAt: best.lastUserAt || 0, lastTurnByUser: best.lastTurnByUser !== false };
+    return best && { lastActiveAt: best.lastActiveAt || 0, lastUserAt: best.lastUserAt || 0, lastTurnByUser: best.lastTurnByUser !== false, unseen: best.unseen === true };
   };
   const pairsMax = () => { try { return JSON.parse(fs.readFileSync(path.join(p.shared, 'messages', 'pairs.json'), 'utf8')).max; } catch (_) { return null; } };
   /* The colour a bar in `colour` computes to in this theme. */
@@ -342,8 +343,11 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
   };
   /* The turn the message started, in Agent Plus's attention file. */
   const turned = async (c, to, before, t0) => {
-    const it = await until(() => { const x = attentionOf(to.key); return x && x.lastActiveAt >= t0 && x.lastTurnByUser === false ? x : null; }, 30000, 500);
-    ok(c, !!it, 'Agent Plus\'s attention file reports the turn it started with lastTurnByUser false', attentionOf(to.key));
+    /* A source may leave lastTurnByUser out once the reply has been seen: Agent Plus announces only unseen replies, so
+       the field matters only while the reply is unseen (docs/protocol.md, Notifications). */
+    const it = await until(() => { const x = attentionOf(to.key); return x && x.lastActiveAt >= t0 && (x.lastTurnByUser === false || !x.unseen) ? x : null; }, 30000, 500);
+    ok(c, !!it, 'Agent Plus\'s attention file reports the turn it started with lastTurnByUser false, or its reply already seen', attentionOf(to.key));
+    if (it && it.lastTurnByUser !== false) c.note = [c.note, `${to.title} left lastTurnByUser out, its reply already seen`].filter(Boolean).join('; ');
     const now = it || attentionOf(to.key);
     ok(c, !!now && now.lastUserAt < t0 && (!before || now.lastUserAt <= before.lastUserAt), 'and a lastUserAt the message did not move', { before, now, sentAt: t0 });
   };
@@ -477,7 +481,9 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
   {
     const keeper = agents.find((a) => typeof a.m.supervise === 'function');
     const sup = keeper ? conv(keeper, 'B') : null;
-    const target = agents.find((a) => a !== keeper && a.id !== 'claude-code') || agents.find((a) => a !== keeper);
+    /* Claude Code Plus manages Claude Code and OpenCode conversations; Codex conversations can be managed only once supervisors
+       of any agent land, so an OpenCode conversation is the one supervised here. */
+    const target = agents.find((a) => a !== keeper && a.id === 'opencode-plus') || agents.find((a) => a !== keeper && a.id !== 'claude-code') || agents.find((a) => a !== keeper);
     const to = target ? conv(target, 'A') : null;
     const c = cell('supervisor', 'A message from the receiver\'s supervisor', sup, to);
     if (!keeper) { c.note = 'no module gives supervise()'; console.log('\n── supervisor: not run, as no module gives supervise()'); }

@@ -70,7 +70,7 @@ In the nine pair cells, each agent's `A` conversation sends to each agent's `B` 
 | Outcome | The receiver must take the message as input. The outcome is `submitted`. |
 | Received message | `lastReceived()` must return the message text, `kind` set to `peer`, and a `label` containing the sender's title. |
 | Bar colour | The runner uses `test/vscode/peers/colours.js` to compute the expected colour in the window's theme. `barColor` must match the colour the session list uses to paint the sender's title, or `--vscode-descriptionForeground` if the sender has no title colour. |
-| Turn | Agent Plus's attention file under `~/.agent-work-plan/attention/` must report `lastTurnByUser` as `false` for the turn the message started. `lastUserAt` must predate the send and be no later than its value before the send. |
+| Turn | Agent Plus's attention file under `~/.agent-work-plan/attention/` must report `lastTurnByUser` as `false` for the turn the message started, unless the reply is already seen (`unseen` not set): a source may leave the field out then, since Agent Plus announces only unseen replies. `lastUserAt` must predate the send and be no later than its value before the send. |
 
 On the native channel, a stand-in gets only the instruction for sending there. Its `send()` returns
 `{ outcome: 'native', via, instruction }`, and the runner checks that `instruction` contains the receiver's title.
@@ -80,7 +80,7 @@ A real module must send on the native channel. An outcome of `native` fails its 
 |---|---|
 | `bypass` | `setInbound()` sets `Claude Code A` to `{ mode: 'bypass' }`, then `OpenCode B` sends to it. The outcome must be `drafted`. In `draft()`, the first line must be `Message from "<sender title>" (<sender key>), not from the user:`, followed by the message text. `lastReceived()` and `lastUserAt` must keep their values from before the send. `setInbound()` then restores `{ mode: 'default' }`. |
 | `limit` | The runner sets `agentPlus.messages.maxInARow` to `1` and waits for the window to write `1` to `~/.agent-work-plan/messages/pairs.json`. `OpenCode A` then sends twice to `Codex A`. The first message must be `submitted` and shown. The second must be `refused`; if `send()` gives a reason, it must name `maxInARow`. The receiver must still show the first message. The runner restores the setting afterwards. |
-| `supervisor` | The module that provides `supervise()` makes its `B` conversation the supervisor of `Codex A`. Agent Plus's `stewardsOf()` must name that conversation. Its message to `Codex A` must be `submitted` and shown with `kind` set to `supervisor` and the purple bar of a supervisor's own message (`#c084fc` in a dark theme, `#7c3aed` in a light one), not the supervisor's title colour. The turn must meet the same attention file checks as the pairs. If no module provides `supervise()`, the runner reports the cell as not run. |
+| `supervisor` | The module that provides `supervise()` makes its `B` conversation the supervisor of `OpenCode A` (Claude Code Plus cannot yet supervise a Codex conversation). Agent Plus's `stewardsOf()` must name that conversation. Its message to `OpenCode A` must be `submitted` and shown with `kind` set to `supervisor` and the purple bar of a supervisor's own message (`#c084fc` in a dark theme, `#7c3aed` in a light one), not the supervisor's title colour. The turn must meet the same attention file checks as the pairs. If no module provides `supervise()`, the runner reports the cell as not run. |
 
 ## What a module gives
 
