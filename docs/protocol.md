@@ -6,7 +6,7 @@ How an extension shows its agent's conversations in Agent Plus (`xnervwang.agent
 
 | Part | Who | Does |
 | --- | --- | --- |
-| Core | Agent Plus | Work plan view, Conversations view, Answer view, the Conversations and token mode entries in the status bar, the token mode setting, reading plan files, answers across windows, messages a feature extension sends into a conversation, messages between conversations, notifications of conversations that need the user, opening a conversation in the window that shows it, VS Code's webview request limit |
+| Core | Agent Plus | Work plan view, Conversations view, Answer view, the Conversations and token mode entries in the status bar, the token mode setting, reading plan files, answers across windows, messages a feature extension sends into a conversation, messages between conversations, checking a supervisor's request with the supervisor's source, notifications of conversations that need the user, opening a conversation in the window that shows it, VS Code's webview request limit |
 | Source | Each feature extension (Claude Code Plus, Codex Plus) | One agent's conversations, plans, tabs, focus, answer typing |
 
 ## Setting up a feature extension
@@ -42,9 +42,9 @@ How an extension shows its agent's conversations in Agent Plus (`xnervwang.agent
 | `version` | The core's marketplace version |
 | `protocol` | The newest protocol major the core implements; also the first number of `version` |
 | `accepts` | The source protocol majors the core accepts |
-| `features` | Optional core capabilities by name: `'allConversations'` provides `allConversations()` (below). With `'waitingFor'`, the core reads each conversation's `waitingFor`, names the reason in its notices (see Notifications), and provides `announcesWaits()` (below). `'planSummary'` provides `planSummary()`, `onDidChangePlanSummary` (below) and the two commands in Plan bar. The features `'deliver'` and `'planPathOf'` each add a method of the same name. `'stewards'` adds `stewardOf()`, and `'stewardList'` adds `stewardsOf()` (rows below). With either feature, the core also has the `onDidChangeStewards` event. With `'stewardLead'`, the core reads the lead that sources mark in their `stewardsOf()` answers. With `'prefill'`, the core adds a pen to each Work plan row when the source of the displayed conversation also lists `'prefill'` (see Writing about a row). With `'answerDraft'`, the core provides `answerDraft()` (below). When a source reports `waitingFor: { kind: 'heldMessage' }` (see Conversations) and the core lists `'heldMessage'`, the core's notice says: `"<title>" has a message from another conversation for you to review.` A source skips its agent's own held-message notice only while the core lists `'heldMessage'` and `announcesWaits()` returns true. With `'messages'`, the core takes the requests that conversations write to message each other and reads a source's `messaging` and `madeRequest` (see Messages between conversations). |
+| `features` | Optional core capabilities by name: `'allConversations'` provides `allConversations()` (below). With `'waitingFor'`, the core reads each conversation's `waitingFor`, names the reason in its notices (see Notifications), and provides `announcesWaits()` (below). `'planSummary'` provides `planSummary()`, `onDidChangePlanSummary` (below) and the two commands in Plan bar. The features `'deliver'` and `'planPathOf'` each add a method of the same name. `'stewards'` adds `stewardOf()`, and `'stewardList'` adds `stewardsOf()` (rows below). With either feature, the core also has the `onDidChangeStewards` event. With `'stewardLead'`, the core reads the lead that sources mark in their `stewardsOf()` answers. With `'prefill'`, the core adds a pen to each Work plan row when the source of the displayed conversation also lists `'prefill'` (see Writing about a row). With `'answerDraft'`, the core provides `answerDraft()` (below). When a source reports `waitingFor: { kind: 'heldMessage' }` (see Conversations) and the core lists `'heldMessage'`, the core's notice says: `"<title>" has a message from another conversation for you to review.` A source skips its agent's own held-message notice only while the core lists `'heldMessage'` and `announcesWaits()` returns true. With `'messages'`, the core takes the requests that conversations write to message each other and reads a source's `messaging` and `madeRequest` (see Messages between conversations). With `'supervise'`, entries of `allConversations()` can have `supervises` (below). With `'confirmRequest'`, the core provides `confirmRequest()` (below; see Supervisors in any agent). |
 | `registerSource(source)` | Registers a source; never throws; returns a frozen result |
-| `allConversations()` | With `'allConversations'`. Returns a frozen array with one entry per conversation from the last time the core read the sources' lists. For each source, the core includes the results of `listConversations()` and, if the source implements it, `listAllConversations()` (see Source members). Each entry has the form `{ sourceId, label, sessionId, title, steward, cwd, lastActiveAt }` (`sourceId` is the source's `id`; the other fields as in Conversations), where `label` is the source's label and `title` is the title displayed in the Conversations view. An entry also has `color` when the user gave the conversation a title colour in a session list (`red`, `blue`, `green`, `yellow`, `purple`, `orange`, `pink` or `cyan`); when two projects' session lists (see Session list) give the conversation different colours, the later change wins. Kept current only while something listens to `onDidChangeAllConversations` (next row), and empty until then. A link to a conversation in the array opens with `agentPlus.openConversation` (see Opening a conversation from another extension) |
+| `allConversations()` | With `'allConversations'`. Returns a frozen array with one entry per conversation from the last time the core read the sources' lists. For each source, the core includes the results of `listConversations()` and, if the source implements it, `listAllConversations()` (see Source members). Each entry has the form `{ sourceId, label, sessionId, title, steward, cwd, lastActiveAt }` (`sourceId` is the source's `id`; the other fields as in Conversations), where `label` is the source's label and `title` is the title displayed in the Conversations view. An entry also has `color` when the user gave the conversation a title colour in a session list (`red`, `blue`, `green`, `yellow`, `purple`, `orange`, `pink` or `cyan`); when two projects' session lists (see Session list) give the conversation different colours, the later change wins. With the core feature `'supervise'`, an entry also has `supervises: true` when its source lists `'supervise'` in its `features` (see Supervisors in any agent). Kept current only while something listens to `onDidChangeAllConversations` (next row), and empty until then. A link to a conversation in the array opens with `agentPlus.openConversation` (see Opening a conversation from another extension) |
 | `onDidChangeAllConversations` | With `'allConversations'`. `vscode.Event<void>`: a conversation came or went, or its title, folder or `color` changed. If only `lastActiveAt` changes, the event does not fire, but `allConversations()` returns the new value. Listening starts a pass at once |
 | `announcesWaits()` | With `'waitingFor'`: whether this window tells the user when a conversation starts to wait for them (the core's views are shown in this window, the workspace is trusted, `agentPlus.notifications.enabled` and `.waiting` are on). If a source's agent has its own notice for the same wait, such as an approval request, the source skips that notice while `announcesWaits()` returns true and shows it when the call returns false. The source calls `announcesWaits()` again when the `agentPlus.notifications` settings or workspace trust change |
 | `planSummary(sourceId, sessionId)` | With `'planSummary'`. Also accepts `{ sourceId, sessionId }` as one argument. Returns a frozen object with the figures for one conversation's plan bar (see Plan bar). Returns `null` if the source is not registered or the conversation's plan file is missing, cannot be parsed or has no rows. After excluding archived subtrees (see Plan files), the core also returns `null` if `total` is `0` and at least one remaining row has a state this version of the core does not know. A page calls it for the conversation it shows and passes the result to the bar's `update()` (see The page fragment). Calling `planSummary()` also makes the core follow that conversation's summary for changes, up to the 200 most recently requested (see Timing and limits). |
@@ -55,6 +55,7 @@ How an extension shows its agent's conversations in Agent Plus (`xnervwang.agent
 | `stewardOf(sourceId, sessionId)` | With `'stewards'`. Like `planSummary()`, it accepts the two IDs separately or as `{ sourceId, sessionId }`. Returns a frozen `{ sourceId, sessionId }`: the conversation's lead, the one supervisor that acts on it. A feature extension sends hand-offs only to the lead. Only the lead receives notifications when the conversation waits for the user or asks a new question. The other supervisors in `stewardsOf()` observe the conversation. That is not the conversation's own `steward` field, which says the conversation is a supervisor itself (see Conversations). The call is synchronous. When an entry of `stewardsOf()` (next row) has `lead` true, the call returns that entry's two IDs. Otherwise the core asks each source registered in this window that lists `'stewards'`, in the order they registered, and returns the first answer whose two fields are usable IDs (see Ids in Timing and limits); an answer of any other form, or a source that throws, is skipped. Returns `null` when no source answers. That happens when no supervisor leads the conversation now, or when Claude Code Plus, the extension that keeps the supervisors, is not installed or has not registered in this window yet. Also `null` for an ID that is not usable, and in Restricted Mode |
 | `stewardsOf(sourceId, sessionId)` | With `'stewardList'`. Takes its arguments as `stewardOf()` does. Returns a frozen array of frozen `{ sourceId, sessionId, title, open, lead }`: every supervisor that looks after that conversation, as far as the sources registered in this window know. `lead` is true on at most one entry, the lead that `stewardOf()` returns, and that entry comes first; the other entries observe the conversation and have `lead` false. `open` is true when a VS Code window on this machine shows the supervisor's conversation. The core goes by the window entries of the supervisor's source (see Open elsewhere), this window's own among them, and reads them again at most every 2 seconds; `open` is false when the supervisor's source is not registered in this window. The call is synchronous. The core asks each source that lists `'stewardList'` (see Source members) in registration order. It appends the lists in that order, each as received, and skips supervisors already in the result. The lead is the first supervisor a source marks as its lead, taking the sources in registration order. The core moves the lead to the front, with the title of its first occurrence; a supervisor that a later source marks as its lead is listed with the others. The core skips entries without two usable IDs. For `title`, it trims strings and limits them to 200 characters; for other values, it uses the empty string. The call returns at most 20 entries, and the lead is always among them. It returns an empty array if no source answers, either input ID is unusable, or the window is in Restricted Mode. |
 | `onDidChangeStewards` | With `'stewards'` or `'stewardList'`. `vscode.Event<void>`: `stewardOf()` or `stewardsOf()` may answer differently, as when the conversation gets another lead. Fires when a source that lists `'stewards'` or `'stewardList'` fires its own `onDidChangeStewards` (see Source members), registers or goes away, and when the workspace is trusted while such a source is registered. Several of these in one turn of the event loop fire it once |
+| `confirmRequest(sourceId, sessionId, kind, text, details)` | With `'confirmRequest'`. Asks the source registered under `sourceId` in this window whether its conversation made the request. Returns `Promise<boolean>` and never rejects. It resolves to `true` only outside Restricted Mode, with usable arguments, when the source lists `'supervise'` and its `madeRequest(sessionId, kind, text, details)` confirms with `true` within 10 seconds (see Supervisors in any agent for the four kinds). |
 
 ### Result of `registerSource`
 
@@ -84,7 +85,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | Member | Meaning |
 | --- | --- |
 | `protocol` | `1` |
-| `features` | Optional capability names the source implements. `'brief'`: its conversations keep a brief in their plans (see Plan files), so clicking a conversation's row shows it in the Answer view instead of going to the conversation. The core calls `shows`, `shownIn` and `openHere` (rows below) only if the source lists the corresponding name here. The core listens to the source's `onDidChangeStewards` if the source lists `'stewards'` or `'stewardList'`. `'messages'`: its conversations can send messages to other conversations and receive theirs, through `messaging` and `madeRequest` (rows below). |
+| `features` | Optional capability names the source implements. `'brief'`: its conversations keep a brief in their plans (see Plan files), so clicking a conversation's row shows it in the Answer view instead of going to the conversation. The core calls `shows`, `shownIn` and `openHere` (rows below) only if the source lists the corresponding name here. The core listens to the source's `onDidChangeStewards` if the source lists `'stewards'` or `'stewardList'`. `'messages'`: its conversations can send messages to other conversations and receive theirs, through `messaging` and `madeRequest` (rows below). `'supervise'`: the source gives its model the supervisor skill and tools, its `madeRequest` recognises `relay`, `manage`, `take-lead` and `hand-over` and confirms whether its conversation made the request, and its conversations receive notices and hand-offs through `deliver()` (see Supervisors in any agent). |
 | `id` | Source id, such as `'codex'` or `'claude-code'` |
 | `label` | Shown in tooltips and in the work plan view's description |
 | `extensionId` | The extension that registered it, such as `'xnervwang.codex-plus'`; used for update notices |
@@ -112,7 +113,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | `stewardsOf(sourceId, sessionId)` | If the source lists `'stewardList'`, it returns its own list of supervisors for that conversation. The core's `stewardsOf()` joins these lists. Each list is an array of `{ sourceId, sessionId, title, lead }`. `lead: true` marks the conversation's lead, which the source puts first; the other supervisors observe the conversation and leave `lead` out or false. If no entry has `lead: true`, the conversation currently has no lead. The core takes only the first entry marked `lead: true` and reads any other value as not marked; it reads at most the first 200 entries of a list. `title` is the name the user knows the supervisor by. A source that also lists `'stewards'` answers `stewardOf` with the lead, or with `null` when it marks none. A source marks its lead whether or not the core lists `'stewardLead'`: a core without this feature drops `lead` but keeps the source's list in order, with the lead first. That core's `stewardOf()` passes on the lead returned by the source's `stewardOf`. Asked about a conversation of any source. Synchronous |
 | `onDidChangeStewards` | With `'stewards'` or `'stewardList'`: `vscode.Event<void>` when an answer from `stewardOf` or `stewardsOf` may have changed, including the lead, a supervisor's title and the order of the list |
 | `messaging` | With `'messages'`: `{ generic, channels, addressOf, instructionFor }`, how this source's conversations send and receive messages (see Messages between conversations) |
-| `madeRequest(sessionId, kind, text, details)` | With `'messages'`: whether that conversation's own record shows it asked to send that text (see Messages between conversations) |
+| `madeRequest(sessionId, kind, text, details)` | For a source that lists `'messages'` or `'supervise'`. For `kind` `'send'`, whether that conversation's own record shows it asked to send that text (see Messages between conversations). For `'relay'`, `'manage'`, `'take-lead'` or `'hand-over'`, whether its own record shows it made the supervisor's tool call (see Supervisors in any agent). |
 
 ## Conversations
 
@@ -294,7 +295,7 @@ If a native channel qualifies (see Choosing the channel), the window's answer to
 
 | Item | Rule |
 | --- | --- |
-| Core and source features | With the core feature `'messages'`, the core takes requests and reads the source members `messaging` and `madeRequest` for sources that list `'messages'` in their own `features`. |
+| Core and source features | With the core feature `'messages'`, the core takes requests and reads the source members `messaging` and `madeRequest` for sources that list `'messages'` in their own `features`. `confirmRequest()` also reads `madeRequest` of a source that lists `'supervise'` (see Supervisors in any agent). |
 | `messaging` | The object is `{ generic, channels, addressOf(channelId, sessionId), instructionFor(channelId, address) }`. A missing part or one that throws when read or called counts as absent. A non-string answer from either method counts as `''`. |
 | `generic` | Set to `true` when the source has given its model the shared command or tool that writes requests to send on `agent-plus`. |
 | `channels` | List native channels in order of preference, each as `{ id, send, receive, reach }`. `id` is a usable id (see Ids under Timing and limits) other than `agent-plus`. `send` and `receive` are booleans. `reach` is `'machine'` for this machine or `'remote'` for other machines. The core reads at most 16 entries and skips an entry with any other `reach` or an `id` that appeared earlier in the list. |
@@ -363,6 +364,114 @@ If a native channel qualifies (see Choosing the channel), the window's answer to
 | Receiver's source does not list `'messages'` | The window showing the receiver answers `notReceived` and says its extension does not take messages from other conversations. |
 | Request timeout | The requester reports `untaken` if no window took the request, or `unclear` if a window took it and gave no answer. The Waiting row under Requests gives both waits. |
 | Restricted Mode | The window takes no requests. |
+
+## Supervisors in any agent
+
+A supervisor is a Claude Code, Codex or OpenCode conversation the user has given other conversations to look after. Claude Code Plus writes the supervisors' table, `stewards.json`, and its VS Code windows take and carry out supervisors' requests.
+
+### Taking part
+
+| Item | Rule |
+| --- | --- |
+| Source feature `'supervise'` | The source gives its model the supervisor skill and the six tools in Supervisor tools. Its `madeRequest` recognises `relay`, `manage`, `take-lead` and `hand-over`. Its conversations receive notices and hand-offs through `deliver()` and distinguish them from user messages as described in Notices and hand-offs. |
+| Core feature `'supervise'` | An entry of `allConversations()` has `supervises: true` when its source lists `'supervise'` in its `features`. As with `color`, the field is absent otherwise. |
+| Core feature `'confirmRequest'` | The core provides `confirmRequest(sourceId, sessionId, kind, text, details)`. Only extensions that depend on Agent Plus call it. For a supervisor other than a Claude Code conversation, the Claude Code Plus window that takes the request calls `confirmRequest()` to ask the supervisor's own source whether its conversation made the request. |
+| Codex and OpenCode supervisors | Claude Code Plus must be installed on the machine and open in a VS Code window. Without such a window, the shared request functions return `untaken` with a `reason` that says a VS Code window with Claude Code Plus open is needed. |
+
+### Conversation keys and the supervisors' table
+
+| Item | Rule |
+| --- | --- |
+| Claude Code key | A Claude Code conversation's key is its bare session id, a lowercase UUID. The same rule applies whether the conversation supervises or is looked after. |
+| Other agents' keys | The key is `<sourceId>:<sessionId>` for both supervisors and conversations they look after. `sourceId` matches `[a-z0-9][a-z0-9-]{0,63}`. `sessionId` matches `[A-Za-z0-9][A-Za-z0-9_-]{0,199}` and keeps its letter case. |
+| Source ids | `SOURCE_ID` in each agent's `plan_agent.py` is `claude-code` for Claude Code Plus, `codex` for Codex Plus and `opencode-plus` for OpenCode Agent Plus. |
+| `stewards.json` | In version `5`, each key of `stewards` and each `lead`, `was`, `pending.to` and `tell.from` in `leads` can be a bare id or `<sourceId>:<sessionId>`. The same rule applies to both keys in each `"<supervisor key> <key>"` entry of `tickets`. |
+| Table reader | `shared/plugin/claude/steward_table.py` reads versions `5` and `4` and never writes the table. `steward_table.OTHER_SOURCES` is `("opencode-plus", "codex")`; conversations from either source can be looked after. |
+| File names | `steward_table.file_name(key)` leaves a bare id unchanged and replaces `:` with `__` in any other key: `codex:abc` gives `codex__abc`. Windows does not allow `:` in a file name. A source id uses only `[a-z0-9-]` and has no underscore, so the first `__` is unambiguously the separator. The mapping runs only from key to file name; no key is derived from a file name. |
+
+### Supervisor tools
+
+| Item | Rule |
+| --- | --- |
+| Tool names | The Codex Plus `work_plan` MCP server and the OpenCode Agent Plus plugin provide `supervise_list`, `supervise_peek`, `supervise_relay`, `supervise_manage`, `supervise_take_lead` and `supervise_hand_over`. The four request tools take the parameters in Supervisor request kinds. |
+| `supervise_list` | Lists the conversations the supervisor looks after and their states from local files. |
+| `supervise_peek` | Reads the latest reply for `key`. The boolean `said` defaults to `false`. Neither `supervise_list` nor `supervise_peek` writes a request or goes through a request check. |
+| Caller key | Each tool passes its caller's key to the shared functions. Codex builds `codex:<thread>` from its `thread` parameter. OpenCode builds `opencode-plus:<sessionID>` from its session id, which starts with `ses_`. Neither takes the key from an environment variable. |
+| Claude Code commands | A Claude Code supervisor uses `steward-relay.py` and `steward-peek.py`. `steward-relay.py` takes its caller key from `CLAUDE_CODE_SESSION_ID` and passes `'command'` as `via` to the shared functions. |
+| Claude Code supervisors only | The `steward-relay.py` actions `--open`, `--resume`, `--close`, `--archive`, `--transfer` and `--draft` are for Claude Code supervisors only. A Claude Code Plus window refuses these actions from another agent's supervisor with a reason that says only a Claude Code supervisor can use them. The shared functions do not offer these actions, and the supervisor skill states this limit. |
+
+### Shared functions
+
+Claude Code Plus, Codex Plus and OpenCode Agent Plus each copy the Python functions in `shared/plugin/hooks/`.
+
+| Item | Rule |
+| --- | --- |
+| `supervising.py` | Writes requests through the four functions below. Each returns a dict with at least `outcome` and `reason` and passes back a window's answer as the window wrote it. |
+| `request_relay(caller, to, text, action="send", asked=False, via="tool", data=None, wait=15.0, claimed_wait=50.0)` | Writes a `relay` request. |
+| `request_manage(caller, op, key="", value="", via="tool", data=None, wait=15.0, claimed_wait=25.0)` | Writes a `manage` request. |
+| `request_take_lead(caller, key, ask=False, via="tool", data=None, wait=15.0, claimed_wait=25.0)` | Writes a `take-lead` request. |
+| `request_hand_over(caller, key, text, via="tool", data=None, wait=15.0, claimed_wait=25.0)` | Writes a `hand-over` request. |
+| `describe(result, kind)` | Turns the result into one sentence for the model. |
+| `peek(caller, key, said=False, data=None)` | In `peeking.py`, reads the transcript for a Claude Code conversation. For another agent's conversation, it reads `<plan>.reply.json` next to the path where the plan is or would be, even if the plan does not yet exist. It uses only the plan path in `paths` in the supervisors' table. |
+| `shared/plugin/claude/steward.py` | Supplies the list of looked-after conversations added to each turn. It reads each conversation's state from Agent Plus's attention files. With `--key <supervisor key>`, it prints plain text and the caller wraps it. Without `--key`, it takes the Claude Code session id from the hook's input and prints its hook output. |
+
+### Supervisor requests
+
+| Item | Rule |
+| --- | --- |
+| Folder | `steward-relay.py` and the shared functions write to `relay/` in Claude Code Plus's plugin data folder: `<CLAUDE_CONFIG_DIR or ~/.claude>/plugins/data/agent-work-plan-claude-code-extras/relay/`. `steward_table.claude_data_dir()` gives the data folder. Claude Code Plus's `src/relay.js` watches `relay/`. |
+| Request | `<id>.v4.json` holds `{ id, action, to, text, at, seq, steward, term, ask?, asked?, saidAt?, source? }`. `action` is `send`, `rename`, `take`, `drop`, `all`, `new`, `take-lead` or `hand-over`. Each request a shared function writes, including one from `steward-relay.py`, also has `caller`, `via` and `call`. |
+| `caller` | The caller's key has the same value as `steward`. Claude Code Plus checks a bare id against the caller's transcript and calls `confirmRequest()` for a caller with a `<sourceId>:<sessionId>` key. |
+| `via` | `'command'` for a command line or `'tool'` for a Codex MCP tool or an OpenCode plugin tool. |
+| `call` | `{ tool, text, ... }` holds the parameters in Supervisor request kinds as the tool or command receives them, with defaults filled in. Claude Code Plus builds the `text` and `details` arguments of `confirmRequest()` from `call` and adds the request's `at` and `via` to `details`. |
+| User-requested rename | For a caller other than a Claude Code conversation, a rename the user asked for has `asked: true` and no `saidAt`. The window checks the caller's `lastUserAt` and latest user message in Agent Plus's attention files. `lastUserAt` must be within the last 30 minutes. |
+| Answer | `<id>.result.json` holds `{ outcome, reason, ... }` in the same format as the answer to `steward-relay.py`. |
+| Waiting for a window | If no window has taken the request after `wait` seconds (default `15`), the requester deletes `<id>.v4.json`. If the delete succeeds, no window took the request and the outcome is `untaken`. |
+| Waiting for an answer | Once a window takes the request, the requester waits up to `claimed_wait` seconds more (default `50` for `request_relay`, `25` for the other three functions). It reports `unclear` if no answer arrives in time. |
+| Errors before a window takes the request | The requester returns `refused` if a check fails before it writes the request, with the same reasons as `steward-relay.py`. It returns `failed` if it cannot write the request. |
+
+### Confirming a request
+
+| Item | Rule |
+| --- | --- |
+| `confirmRequest(sourceId, sessionId, kind, text, details)` | Returns `Promise<boolean>` and never rejects. It resolves to `true` only when the window, arguments, source and answer meet the rules below. In all other cases it resolves to `false`. |
+| Window and source | The window is outside Restricted Mode. A source with id `sourceId` is registered in that window, lists `'supervise'` in its `features` and has `madeRequest`. |
+| Arguments | `sourceId` and `sessionId` are usable ids (see Ids in Timing and limits). `kind` is `relay`, `manage`, `take-lead` or `hand-over`. `text` is a string of at most 20000 characters and may be `''`. `details` is a plain object. |
+| Copy of `details` | The core passes `madeRequest` a frozen shallow copy of `details` that keeps only fields whose values are strings, finite numbers or booleans. |
+| Source's answer | `madeRequest(sessionId, kind, text, details)` returns `true` or a `Promise` that resolves to `true` within 10 seconds. A throw, a rejection, any other value or no answer within 10 seconds gives `false`. |
+
+### Supervisor request kinds
+
+| Item | Rule |
+| --- | --- |
+| Call in the source's record | The record contains a call of the tool for `kind` before `details.at` and no earlier than 5 minutes before `details.at`. `details.at` is the time the request was written in epoch milliseconds. `details.via` is `'tool'` or `'command'` as in Supervisor requests. |
+| Parameter match | `text` and each field of `details` other than `at` and `via` match the parameters of the same names in the recorded call, with the defaults below for omitted parameters. Strings match exactly. |
+| As given | The shared Python functions write the parameters they receive into `call` without changing letter case or trimming white space. Claude Code Plus takes those values from `call` and passes them to `confirmRequest()`. |
+
+| `kind` | Tool | `text` | `details` other than `at` and `via` |
+| --- | --- | --- | --- |
+| `relay` | `supervise_relay` | The tool's `text` parameter: the words to pass on (action `send`) or the new title (action `rename`). | `to`: the conversation's key or bare id, as given. `action`: `'send'` (the default) or `'rename'`. `asked`: boolean, default `false`; `true` only when the user asked for the rename. |
+| `manage` | `supervise_manage` | `''` (the tool has no `text` parameter). | `op`: `'take'`, `'drop'`, `'all'` or `'new'`. `key`: for `take` and `drop`, the conversation's key, bare id or exact title, as given; for `all` and `new`, `''`. `value`: for `all` and `new`, `'on'` or `'off'`; for `take` and `drop`, `''`. |
+| `take-lead` | `supervise_take_lead` | `''` | `key`: the conversation's key or bare id, as given. `ask`: boolean, default `false`. |
+| `hand-over` | `supervise_hand_over` | The tool's `text` parameter: a short note for that conversation. | `key`: the conversation's key or bare id, as given. |
+
+### The supervisor's first line
+
+| Item | Rule |
+| --- | --- |
+| Message sent for the user | The first line is `Sent by the supervisor "<title>" (<key>) for the user:`. `<key>` is the supervisor's bare session id for Claude Code or `<sourceId>:<sessionId>` for another agent. |
+| Title | The title follows the `cleanTitle` rules in `src/message-line.js` (see Messages between conversations). Remove the crown, bell, envelope and hourglass marks with their variation selectors. Replace control characters and line breaks with spaces and `"` with `'`. Collapse runs of spaces to one, trim the ends and cut to 200 code points. If the cleaned title is empty or equals the key, omit `"<title>" `, including the space after the quoted title. |
+| Parsing | Match the whole line against `Sent by the (supervisor\|steward) (?:"(.*)" )?\((<key>)\) for the user:`, allowing trailing white space and an optional final carriage return. The start of the line matches in any letter case. Take a UUID in lowercase. For `<sourceId>:<sessionId>`, the source id must be lowercase and the session id keeps its case. |
+| Python | `shared/plugin/hooks/supervisor_line.py` provides `first_line(title, key)`, `parse_line(line)`, `sender_of(text)` and `body_of(text)`. `parse_line(line)` returns `{key, title, sourceId, sessionId}` or `None`. `sender_of(text)` parses the first line after leading white space. |
+| JavaScript | `src/supervisor-line.js` follows the same rules as `shared/plugin/hooks/supervisor_line.py` word for word. It provides `firstLine({ title, key })`, `parse(line)`, `senderOf(text)` and `bodyOf(text)`. It has a `Source:` line like `src/message-line.js`; `build/sync-shared.js` copies it into each feature extension. |
+
+### Notices and hand-offs
+
+| Item | Rule |
+| --- | --- |
+| Delivery | A supervisor whose source lists `'supervise'` receives notices and hand-offs through `deliver()` (see Answers). A notice starts with `Supervisor notice from <extension name>, not a message from the user`. A hand-off starts with `Handoff from `. |
+| User message time | When a delivery's first line starts with `Supervisor notice from `, `Steward notice from ` (older builds) or `Handoff from `, the source treats the delivery as not the user's words. It reports `lastTurnByUser: false` for the turn the delivery starts and excludes the delivery from `lastUserAt`. |
+| Permission prompts | Only a notice or hand-off that an extension's own code sends with `deliver()` goes straight into a supervisor conversation that bypasses permission prompts. Anything from a request folder, including text that starts with `Supervisor notice from`, follows the holding rules in Messages between conversations. |
 
 ## Writing about a row
 
@@ -618,6 +727,8 @@ What the core does:
 | Message between conversations | 19000 characters of text, after the first line |
 | Message request: waiting to be taken, then waiting for its answer once taken | 15 seconds; 50 seconds |
 | Sender's source confirming a request (`madeRequest`) | 10 seconds |
+| Supervisor's source confirming a request (`confirmRequest`) | 10 seconds |
+| Supervisor request waiting to be taken; taken, waiting for its answer | 15 seconds; 50 seconds for `request_relay`, 25 seconds for the others |
 | Plan folder and conversation list events gathered up for | 250 ms |
 | Conversations per list | 2000 |
 | Plan file | 8 MB, regular files only |
@@ -631,7 +742,7 @@ What the core does:
 - The views read and draw only.
 - No answer is sent or taken, no message request is taken, no icon is written, VS Code's files are left alone.
 - Sources should not type into conversations either (`canDeliver` false), and the Work plan view's rows have no pen.
-- `deliver()` resolves to `notReceived` at once, `stewardOf()` returns `null` and `stewardsOf()` an empty array; `planPathOf()` answers as usual.
+- `deliver()` resolves to `notReceived` at once, `stewardOf()` returns `null`, `stewardsOf()` an empty array and `confirmRequest()` `false`; `planPathOf()` answers as usual.
 
 ## Installed with nothing that uses it
 
