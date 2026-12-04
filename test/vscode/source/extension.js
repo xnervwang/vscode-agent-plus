@@ -224,6 +224,22 @@ function activate(context) {
     messaging,
     madeRequest: async (sid) => messengers.confirms.includes(`${id}:${sid}`),
   });
+  /* An agent whose conversations can supervise (docs/protocol.md, Supervisors in any agent), registered as OpenCode Agent
+     Plus's extension registers: it lists 'supervise', keeps each supervise_* tool call its conversations make, and its
+     madeRequest finds the call a request names, made by a tool before the request and no more than 5 minutes before it,
+     with the same text and every other parameter the same, defaults filled in. While it is registered it listens for
+     every conversation, which keeps allConversations() current. */
+  const SUPERVISE = { relay: ['supervise_relay', { to: undefined, action: 'send', asked: false }], manage: ['supervise_manage', { op: undefined, key: '', value: '' }],
+    'take-lead': ['supervise_take_lead', { key: undefined, ask: false }], 'hand-over': ['supervise_hand_over', { key: undefined }] };
+  const supervisor = { reg: null, listening: null, list: [], calls: [], answers: [] };
+  const madeCall = (sid, kind, text, d) => {
+    const [tool, params] = SUPERVISE[kind] || [];
+    if (!tool || !d || typeof d.at !== 'number' || d.via !== 'tool') return false;
+    const names = Object.keys(params);
+    if (Object.keys(d).filter((k) => k !== 'at' && k !== 'via').sort().join() !== names.slice().sort().join()) return false;
+    return supervisor.calls.some((c) => c.sessionId === sid && c.tool === tool && c.at < d.at && c.at >= d.at - 5 * 60e3
+      && (kind === 'manage' || kind === 'take-lead' ? '' : c.params.text) === text && names.every((n) => (n in c.params ? c.params[n] : params[n]) === d[n]));
+  };
   const otherState = { calls: [], sidebar: [], place: {}, imported: null, account: null, accountEv: new vscode.EventEmitter() };
   const thirdState = { calls: [], sidebar: [], place: {}, imported: null, account: null, accountEv: new vscode.EventEmitter() };
   context.subscriptions.push(otherState.accountEv, thirdState.accountEv);
@@ -335,6 +351,40 @@ function activate(context) {
     },
     removeMessengers() { for (const r of messengers.regs.splice(0)) r.dispose(); return true; },
     messengerAnswers: () => messengers.answers.slice(),
+    /* Registers the agent whose conversations can supervise, with these conversations; the messengers, of which one
+       also goes by opencode-plus, are taken out first. */
+    addSupervisor(conversations) {
+      if (supervisor.reg) return true;
+      for (const r of messengers.regs.splice(0)) r.dispose();
+      supervisor.list = conversations.map((c) => Object.assign({}, c));
+      supervisor.calls = [];
+      supervisor.answers = [];
+      const r = core.registerSource({ protocol: 1, id: 'opencode-plus', label: 'OpenCode Agent Plus', extensionId: 'xnervwang.opencode-agent-plus',
+        features: ['messages', 'supervise'],
+        logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-opencode.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-opencode.svg')) },
+        planDir: () => plans,
+        planPath: (sid) => path.join(plans, `opencode-plus-${sid}.json`),
+        listConversations: async () => supervisor.list.map((c) => Object.assign({ cwd: folder() }, c)),
+        canDeliver: (sid) => supervisor.list.some((c) => c.sessionId === sid),
+        deliverAnswer: async (sid, text) => { supervisor.answers.push({ sessionId: sid, text }); return { outcome: 'submitted' }; },
+        messaging: { generic: true, channels: [] },
+        madeRequest: async (sid, kind, text, details) => madeCall(sid, kind, text, details) });
+      supervisor.reg = r.registration || null;
+      if (r.accepted && typeof core.onDidChangeAllConversations === 'function') supervisor.listening = core.onDidChangeAllConversations(() => {});
+      return r.accepted === true || r.reason;
+    },
+    removeSupervisor() {
+      if (supervisor.listening) supervisor.listening.dispose();
+      if (supervisor.reg) supervisor.reg.dispose();
+      supervisor.listening = supervisor.reg = null;
+      return true;
+    },
+    /* Records that conversation `sessionId` of the supervising agent called `tool` with `params`, `ago` milliseconds back. */
+    supervisorCalled({ sessionId, tool, params, ago }) { supervisor.calls.push({ sessionId, tool, params, at: Date.now() - (ago || 1000) }); return true; },
+    supervisorAnswers: () => supervisor.answers.slice(),
+    /* allConversations() as Agent Plus gives it, with 'none' where an entry has no supervises field. */
+    everyone: () => core.allConversations().map((c) => ({ sourceId: c.sourceId, sessionId: c.sessionId, title: c.title,
+      supervises: Object.prototype.hasOwnProperty.call(c, 'supervises') ? c.supervises : 'none' })),
     setOther(which, conversations) {
       const [m, ev] = which === 'opencode' ? [thirdList, thirdChanged] : [otherList, otherChanged];
       m.clear();
