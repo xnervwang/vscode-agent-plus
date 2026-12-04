@@ -617,9 +617,10 @@ you can. When the last one closes, delete the 15-to-30-minute alarm with `CronDe
 
 When the user says they are leaving or going to sleep, create a recurring alarm for every 5 minutes with `CronCreate`,
 and set `durable` to `true` so the alarm survives a window restart. Each time it fires, check the conversations you lead
-and any rows waiting on `build` or `other`. Keep this alarm until the user tells you to stop, then delete it. If any
-rows waiting on `build` or `other` are still open then and you cannot check them with a command, create the
-15-to-30-minute alarm again.
+and any rows waiting on `build` or `other`. Delete this alarm when the user tells you to stop. If any of those rows are
+still open then and you cannot check them with a command, create the 15-to-30-minute alarm again. Claude Code deletes a
+recurring alarm after a number of days, and the prompt of its last run says so; if the user is still away, replace it
+with a new 5-minute alarm.
 
 Keep one alarm at a time. Before you create one with `CronCreate`, check `CronList`. If the 15-to-30-minute alarm is
 running when the user leaves, delete it with `CronDelete` before you create the 5-minute alarm. In each alarm's prompt,

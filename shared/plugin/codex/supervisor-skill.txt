@@ -371,8 +371,9 @@ While a `build` or `other` row that no command can check is open, keep a wake-up
 check each of those rows and move it forward if you can. When the last one closes, remove it with `clear_wakeup`.
 
 When the user says they are leaving or going to sleep, set a wake-up for every 5 minutes. Each time it fires, check the
-conversations you lead and any rows waiting on `build` or `other`. Keep it until the user tells you to stop, then
-remove it. If any rows waiting on `build` or `other` are still open then and you cannot check them with a command that
-wakes you, set the 15-to-30-minute wake-up again.
+conversations you lead and any rows waiting on `build` or `other`. Remove it when the user tells you to stop. If any of
+those rows are still open then and you cannot check them with a command that wakes you, set the 15-to-30-minute wake-up
+again. Nothing tells you when the 5-minute wake-up expires, seven days after you set it, so if the user is away longer,
+set it again before then.
 
 In the prompt, say what to check.
