@@ -40,6 +40,9 @@ function activate(context) {
   const panels = new Map();
   const state = { problem: '', notice: null, canDeliver: true, outcome: { outcome: 'submitted' }, answers: [], revealed: [], ran: [], seenOnOpen: true,
     prefilled: [], prefillOutcome: { outcome: 'drafted' },
+    /* The conversations whose requests to send a message madeRequest confirms (docs/protocol.md, Messages between
+       conversations). */
+    confirms: [],
     /* The session list's part (docs/protocol.md, Session list): what it was asked to do and told, what it imports, its
        Account & usage part and its note. */
     calls: [], seen: [], imported: { archived: [], groups: [], pinned: [], colors: {} }, account: null, sessionsNotice: null, made: 0,
@@ -107,7 +110,7 @@ function activate(context) {
     id: 'codex',
     label: 'Codex',
     extensionId: 'xnervwang.codex-plus',
-    features: ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary'],
+    features: ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary', 'messages'],
     logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) },
     planPath: (id) => path.join(plans, `${id}.json`),
     planDir: () => plans,
@@ -129,6 +132,10 @@ function activate(context) {
     },
     planNotice: () => state.notice,
     onDidChangePlanNotice: noticeChanged.event,
+    /* Messages: this agent has the shared command and no channel of its own, and says a conversation made a request when
+       configure({ confirms }) names it. */
+    messaging: { generic: true, channels: [] },
+    madeRequest: async (id) => state.confirms.includes(id),
     /* The session list. A conversation's session fields are the ones set() gave it, over sessionDefaults(). */
     listSessions: async ({ cursor, limit }) => {
       const all = [...list.values()].map((c) => Object.assign({ cwd: folder() }, sessionDefaults(c), c));

@@ -3333,6 +3333,64 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const after = await searchNow();
     check(!after.open && after.text === '', 'after a reload it starts with no search, the box closed and every conversation shown', after);
   });
+
+  /* Messages between conversations (src/messages.js): requests written as the plugins' messaging.py writes them, in the
+     messages folder of the shared folder, which this window takes and answers. */
+  await step('messages', async () => {
+    needs('first-start');
+    const dir = path.join(profile.shared, 'messages');
+    const ask = async (request) => {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const key = Date.now().toString(16) + require('crypto').randomBytes(6).toString('hex');
+      fs.writeFileSync(path.join(dir, `${key}.json`), JSON.stringify(Object.assign({ format: 1, key, at: Date.now(), via: 'command' }, request)));
+      const file = path.join(dir, `${key}.result.json`);
+      return until(() => { try { const r = JSON.parse(fs.readFileSync(file, 'utf8')); fs.unlinkSync(file); return r; } catch (_) { return null; } }, 30000, 200);
+    };
+    const FROM = { sourceId: 'codex', sessionId: 'msg-from' };
+    await setting('agentPlus.messages.maxInARow', 1);
+    await conversations([conv('msg-from', 'Sender of the message', 'working', 'working'), conv('msg-to', 'Receiver of the message', 'idle', 'stopped')]);
+    await src('return src.configure({ canDeliver: true, outcome: { outcome: "submitted" }, confirms: ["msg-from"] });');
+    await openConv('msg-to');
+    await sleep(1500);
+    const before = (await answers()).length;
+    const sent = await ask({ kind: 'send', from: FROM, to: 'codex:msg-to', text: 'Please run the tests.' });
+    check(!!sent && sent.outcome === 'submitted' && sent.count === 1 && sent.max === 1 && sent.to === 'codex:msg-to',
+      'a request from one of the agent\'s conversations is taken by this window and its message sent, counted against the limit in agentPlus.messages.maxInARow', sent);
+    const typed = (await answers()).slice(before);
+    check(typed.length === 1 && typed[0].sessionId === 'msg-to'
+      && typed[0].text === 'Message from "Sender of the message" (codex:msg-from), not from the user:\nPlease run the tests.',
+    'the other conversation is typed the message, its first line naming the sender', typed);
+    const over = await ask({ kind: 'send', from: FROM, to: 'codex:msg-to', text: 'And another.' });
+    check(!!over && over.outcome === 'refused' && /have sent each other 1 message in a row/.test(over.reason) && /maxInARow setting, now 1/.test(over.reason)
+      && (await answers()).length === before + 1, 'with the setting at 1 the next message in a row is refused, naming the count and the setting, and nothing is typed', over);
+    await patch('msg-to', { lastUserAt: Date.now() });
+    await sleep(1500);
+    const again = await ask({ kind: 'send', from: FROM, to: 'codex:msg-to', text: 'Now that you wrote.' });
+    check(!!again && again.outcome === 'submitted' && again.count === 1, 'once the user writes in either conversation the count starts again', again);
+    const listed = await ask({ kind: 'list', from: FROM });
+    const row = listed && (listed.conversations || []).find((c) => c.key === 'codex:msg-to');
+    check(!!row && row.open === true && row.channel === 'agent-plus' && row.agent === 'Codex' && !(listed.conversations || []).some((c) => c.key === 'codex:msg-from'),
+      'the list gives the other conversation as open in a window and reached on Agent Plus\'s channel, and leaves out the sender', listed);
+    const forged = await ask({ kind: 'send', from: { sourceId: 'codex', sessionId: 'msg-to' }, to: 'codex:msg-from', text: 'Pretending to be it.' });
+    check(!!forged && forged.outcome === 'refused' && /found no record/.test(forged.reason) && (await answers()).length === before + 2,
+      'a request its agent finds no record of is refused, and nothing is typed', forged);
+    await setting('agentPlus.messages.maxInARow', undefined);
+    await sleep(500);
+    await exec('agentPlus.showStatus');
+    const said = await until(() => {
+      const f = walk(path.join(profile.user, 'logs')).filter((x) => /Agent Plus\.log$/.test(x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+      const text = f ? fs.readFileSync(f, 'utf8') : '';
+      return /Messages folder: .*in use, at most 5 in a row/.test(text) && text;
+    }, 10000, 300);
+    check(!!said && /message \w+ \(send from codex:msg-from to codex:msg-to\): submitted/.test(said) && /\(list from codex:msg-from\): listed/.test(said)
+      && /\(send from codex:msg-to to codex:msg-from\): refused/.test(said),
+    'the Agent Plus output has a line for each request and what came of it, and Show Status names the messages folder and the limit, back at 5', said && said.split('\n').filter((l) => /message |Messages folder/.test(l)));
+    const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
+    if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
+    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line Messages folder: ... (in use, at most 5 in a row), the conversation in front, the source codex and the session list. Above them, mostly scrolled out of the picture, are the lines for each request; the last of them ends with the command or tool, and the text in the call).' },
+      page.locator('#workbench\\.parts\\.panel'));
+    if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
+  });
   await shut();
 
   /* ═══ restricted: the helper and the stand-in source in Restricted Mode ═══ */
