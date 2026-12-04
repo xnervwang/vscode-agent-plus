@@ -275,6 +275,138 @@ print(json.dumps([M.read_pairs(sys.argv[1])['max'], [p['n'] for p in M.read_pair
     } finally { sleeper.kill(); }
   }
 
+  /* Python that waits on a window of this process, run without holding it up. */
+  const pyLater = (agent, code, args = [], more = {}) => new Promise((resolve) => {
+    const c = cp.spawn(python, ['-B', '-c', `import sys; sys.path.insert(0, ${JSON.stringify(hooksOf[agent])})\n${code}`, ...args], { env: env(more) });
+    let out = '', err = '';
+    c.stdout.on('data', (d) => { out += d; });
+    c.stderr.on('data', (d) => { err += d; });
+    c.on('close', (status) => { try { resolve(JSON.parse(out)); } catch (_) { resolve({ status, err: (err || out).slice(-600) }); } });
+  });
+  const command = (home, sid, args, input = '') => new Promise((resolve) => {
+    const c = cp.spawn(python, ['-B', path.join(hooksOf.claude, 'message.py'), ...args], { env: env({ AGENT_WORK_PLAN_HOME: home, CLAUDE_CODE_SESSION_ID: sid }) });
+    let out = '';
+    c.stdout.on('data', (d) => { out += d; });
+    c.on('close', (status) => resolve([status, out.trim()]));
+    c.stdin.end(input);
+  });
+  const NATIVE = 'claude-code-send-message';
+  const working = (sessionId, title, lastUserAt) => Object.assign({ sessionId, title, state: 'working', activity: 'working', running: true, lastActiveAt: Date.now(), cwd: '/' },
+    lastUserAt ? { lastUserAt } : {});
+  /* A stand-in for one agent's extension as it takes part in messages: it confirms every request and takes every message. */
+  const agentOf = (id, label, list, messaging, typed, asked) => ({ protocol: 1, id, label, features: ['messages'], messaging, isFocused: () => true,
+    madeRequest: async (sid, kind, text, d) => { asked.push([`${id}:${sid}`, kind, text, d && d.to, d && d.via]); return true; },
+    listConversations: async () => list(), canDeliver: (sid) => list().some((c) => c.sessionId === sid),
+    deliverAnswer: async (sid, text) => { typed.push([`${id}:${sid}`, text]); return { outcome: 'submitted' }; } });
+  const claudeChannel = { generic: true, channels: [{ id: NATIVE, send: true, receive: true, reach: 'machine' }],
+    addressOf: (c, sid) => `name-${sid.slice(0, 8)}`, instructionFor: (c, a) => `Send it with SendMessage to "${a}".` };
+
+  /* ── From each agent's Python, through the core ── */
+  {
+    const viewOptions = { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9, answerPollMs: 25, messagePollMs: 30, messageClaimLaterMs: 300, messageVerifyMs: 2000 };
+    const b = boot(root, tmp, { viewOptions });
+    const typed = [], asked = [];
+    const CC = S(6), PEER = S(8), CX = S(7), OC = 'ses_PairsOpenCode01';
+    const cc = [working(CC, 'Claude sender'), working(PEER, 'Claude peer')], cx = [working(CX, 'Codex thread')], oc = [working(OC, 'OpenCode session')];
+    b.api.registerSource(agentOf('claude-code', 'Claude Code', () => cc, claudeChannel, typed, asked));
+    b.api.registerSource(agentOf('codex', 'Codex', () => cx, { generic: true, channels: [] }, typed, asked));
+    b.api.registerSource(agentOf('opencode-plus', 'OpenCode Agent Plus', () => oc, { generic: true, channels: [] }, typed, asked));
+    await wait(150);
+    const SEND = `
+import json
+import messaging as M
+home, sid, to, text, via = sys.argv[1:6]
+got = M.request_message("send", sid, to=to, text=text, home=home, via=via, wait=10, claimed_wait=20)
+print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describe(got, "the message tool with to=%s")]))`;
+    const ROUND = [['claude', CC, `codex:${CX}`, 'command'], ['codex', CX, `opencode-plus:${OC}`, 'tool'], ['opencode', OC, `claude-code:${CC}`, 'tool']];
+    const got = [];
+    for (const [agent, sid, to, via] of ROUND) got.push(await pyLater(agent, SEND, [b.home, sid, to, `Hello from ${agent}.`, via]));
+    const sent = (title, key) => `Sent: "${title}" (${key}) has the message. That is 1 of the 5 messages in a row the two of you may send before the user writes in either.`;
+    eq([got, typed, asked], [
+      [['claude-code', 'submitted', 1, sent('Codex thread', `codex:${CX}`)], ['codex', 'submitted', 1, sent('OpenCode session', `opencode-plus:${OC}`)],
+        ['opencode-plus', 'submitted', 1, sent('Claude sender', `claude-code:${CC}`)]],
+      [[`codex:${CX}`, `Message from "Claude sender" (claude-code:${CC}), not from the user:\nHello from claude.`],
+        [`opencode-plus:${OC}`, `Message from "Codex thread" (codex:${CX}), not from the user:\nHello from codex.`],
+        [`claude-code:${CC}`, `Message from "OpenCode session" (opencode-plus:${OC}), not from the user:\nHello from opencode.`]],
+      [[`claude-code:${CC}`, 'send', 'Hello from claude.', `codex:${CX}`, 'command'], [`codex:${CX}`, 'send', 'Hello from codex.', `opencode-plus:${OC}`, 'tool'],
+        [`opencode-plus:${OC}`, 'send', 'Hello from opencode.', `claude-code:${CC}`, 'tool']]],
+    'request_message in Claude Code\'s, Codex\'s and OpenCode\'s Python names its own agent as the sender; the core confirms the request with that agent\'s extension and '
+      + 'hands the message, after its first line, to the receiver, each of the three receiving one');
+    const native = await command(b.home, CC, ['send', '--to', `claude-code:${PEER}`], 'Over SendMessage.\n');
+    eq([native, typed.length], [[1, `Not sent: "Claude peer" (claude-code:${PEER}) is reached on ${NATIVE}, not through Agent Plus. Send it with SendMessage to "name-88888888".`], 3],
+      'message.py to another Claude Code conversation that SendMessage reaches prints how to send it with SendMessage and sends nothing');
+    b.close();
+  }
+
+  /* ── SendMessage and Agent Plus's channel: one count for each pair, in one file ── */
+  {
+    const viewOptions = { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9, answerPollMs: 25, messagePollMs: 30, messageClaimLaterMs: 300, messageVerifyMs: 2000,
+      attentionMs: 50 };
+    const b = boot(root, tmp, { viewOptions, config: { 'agentPlus.messages.maxInARow': 2 } });
+    const config = tmp('ledger-config'), data = tmp('ledger-data');
+    const sleeper = cp.spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)']);
+    const ME = S(1), PEER = S(2), CX = S(7);
+    const EARLIER = Date.now() - 3600e3;
+    const sessions = path.join(config, 'sessions');
+    fs.mkdirSync(sessions, { recursive: true });
+    fs.writeFileSync(path.join(sessions, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: ME, name: 'mine', messagingSocketPath: '/run/me.sock' }));
+    fs.writeFileSync(path.join(sessions, `${sleeper.pid}.json`), JSON.stringify({ pid: sleeper.pid, sessionId: PEER, name: 'peer', messagingSocketPath: '/run/peer.sock' }));
+    const project = path.join(config, 'projects', '-work');
+    fs.mkdirSync(project, { recursive: true });
+    const user = (text, at) => ({ type: 'user', timestamp: new Date(at).toISOString(), message: { role: 'user', content: text } });
+    const said = (sid, rows) => fs.writeFileSync(path.join(project, `${sid}.jsonl`), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    said(ME, [user('Start.', EARLIER)]);
+    said(PEER, [user('Begin.', EARLIER)]);
+    let cc = [working(ME, 'mine', EARLIER), working(PEER, 'peer', EARLIER)], cx = [working(CX, 'Codex thread', EARLIER)];
+    const typed = [], asked = [];
+    b.api.registerSource(agentOf('claude-code', 'Claude Code', () => cc, claudeChannel, typed, asked));
+    b.api.registerSource(agentOf('codex', 'Codex', () => cx, { generic: true, channels: [] }, typed, asked));
+    await wait(300);
+    /* The user writes in a conversation: its transcript and its extension's list say so. */
+    const wrote = async (sid) => {
+      const at = Date.now();
+      if (sid === PEER) said(PEER, [user('Begin.', EARLIER), user('Carry on.', at)]);
+      cc = cc.map((c) => (c.sessionId === sid ? Object.assign({}, c, { lastUserAt: at }) : c));
+      cx = cx.map((c) => (c.sessionId === sid ? Object.assign({}, c, { lastUserAt: at }) : c));
+      await b.control.state.handlers['agentPlus.refreshWorkPlan']();
+      await wait(300);
+    };
+    const sendMessage = (me, to) => {
+      const r = cp.spawnSync(python, ['-B', path.join(hooksOf.claude, 'steward-send-guard.py'), data], { encoding: 'utf8',
+        env: env({ AGENT_WORK_PLAN_HOME: b.home, CLAUDE_CONFIG_DIR: config }),
+        input: JSON.stringify({ session_id: me, hook_event_name: 'PreToolUse', tool_name: 'SendMessage', tool_input: { to, message: 'Ping.' } }) });
+      if (!r.stdout.trim()) return r.stderr ? `(stderr) ${r.stderr.slice(-300)}` : 'allowed';
+      const o = JSON.parse(r.stdout).hookSpecificOutput;
+      return o.permissionDecision === 'deny' ? 'denied' : JSON.stringify(o);
+    };
+    const toCodex = async (sid) => {
+      const [, out] = await command(b.home, sid, ['send', '--to', `codex:${CX}`], 'Over Agent Plus.\n');
+      const m = /^Sent: .* That is (\d) of the 2 messages in a row/.exec(out);
+      return m ? Number(m[1]) : /have sent each other 2 messages in a row/.test(out) ? 'refused' : out;
+    };
+    const KEY = (sid) => `claude-code:${sid}`;
+    const pairs = () => {
+      const all = messages.readPairs(b.home).pairs;
+      const n = (x, y) => { const p = all.find((e) => (e.a === x && e.b === y) || (e.a === y && e.b === x)); return p ? p.n : null; };
+      return [n(KEY(ME), KEY(PEER)), n(KEY(ME), `codex:${CX}`), n(KEY(PEER), `codex:${CX}`)];
+    };
+    try {
+      const first = [sendMessage(ME, 'peer'), sendMessage(PEER, 'mine'), sendMessage(ME, 'peer')];
+      const across = [await toCodex(ME), await toCodex(PEER), await toCodex(ME), await toCodex(ME)];
+      eq([first, across, pairs()], [['allowed', 'allowed', 'denied'], [1, 1, 2, 'refused'], [2, 2, 1]],
+        'SendMessage between two Claude Code conversations and Agent Plus\'s channel from each of them to Codex count in the same file, each pair on its own: '
+          + 'the Claude Code pair at its limit leaves both Codex pairs to count, and one Codex pair at its limit leaves the other');
+      await wrote(PEER);
+      const afterPeer = [sendMessage(ME, 'peer'), await toCodex(PEER), await toCodex(ME)];
+      eq([afterPeer, pairs()], [['allowed', 1, 'refused'], [1, 2, 1]],
+        'once the user writes in one Claude Code conversation, its SendMessage pair and its pair with Codex start again, and the other Claude Code conversation\'s pair with Codex stays at the limit');
+      await wrote(CX);
+      const afterCodex = [await toCodex(ME), sendMessage(ME, 'peer'), sendMessage(ME, 'peer')];
+      eq([afterCodex, pairs(), typed.length], [[1, 'allowed', 'denied'], [2, 1, 1], 5],
+        'once the user writes in the Codex conversation, its pairs start again and the SendMessage pair, which it is not in, counts on to its limit; Codex was typed only what was counted');
+    } finally { sleeper.kill(); b.close(); }
+  }
+
   /* ── steward-peek.py --said ── */
   {
     const config = tmp('said-config');
