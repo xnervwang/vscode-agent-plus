@@ -20,18 +20,29 @@ Version 4 keeps the leads beside the stewards: "leads" maps a key to { lead, ter
 has not been shown yet. "tickets" holds the take-over questions a steward asked: "<steward> <key>" -> { at, term }. A
 table without "leads", as version 3 writes it, has no lead for any conversation until a window assigns them.
 
-A managed conversation is a key: a Claude Code session id in lower case, or "<source id>:<session id>" for another
-agent's conversation, whose session id keeps its case (src/steward-keys.js, the same pattern). "paths" gives the plan
-file of each other agent's conversation, as the panel recorded it when the conversation was ticked; these hooks cannot
-ask Agent Plus where it is. A key holds a colon, so no file is named after one.
+A conversation is a key: a Claude Code session id in lower case, or "<source id>:<session id>" for another agent's
+conversation, whose session id keeps its case (src/steward-keys.js, the same pattern). Version 5 lets a steward be
+another agent's conversation too: a key of "stewards", the lead, "was", "pending.to" and "tell.from" of a lead entry,
+and the steward of a ticket may each be either form. A version 4 table, which names only Claude Code stewards, reads as
+it always did. "paths" gives the plan file of each other agent's conversation, as the panel recorded it when the
+conversation was ticked; these hooks cannot ask Agent Plus where it is.
+
+A Windows file name cannot hold a colon, so a file kept for a conversation or a steward is named by file_name(key): a
+bare id as it is, and any other key with its colon made "__". A source id has no underscore, so the first "__" is
+where the two parts meet; no key is ever read back from a file name.
+
+These modules are copied into every agent's plugin (Codex Plus and OpenCode Agent Plus call the supervisor functions
+too), so a Claude Code session id is matched here by a pattern of its own rather than by the agent's plan_agent.py, and
+the table is read from Claude Code Plus's data directory (claude_data_dir()) wherever the caller runs.
 """
 import json
 import os
 import re
 import time
 
-from plan_path import LOCK_SUFFIX, SESSION_NAME, listed
+from plan_path import LOCK_SUFFIX, listed
 from proc_alive import alive
+import supervisor_line
 
 STEWARDS_FILE = "stewards.json"
 WINDOWS_DIR = "windows"
@@ -41,20 +52,30 @@ MAX_MANAGED = 100
 MAX_NAME = 200
 CLAUDE = "claude-code"
 KEY = re.compile(r"^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$")
-OTHER_SOURCES = ("opencode-plus",)
-LABELS = {"opencode-plus": "OpenCode Agent Plus"}
+OTHER_SOURCES = ("opencode-plus", "codex")
+LABELS = {"opencode-plus": "OpenCode Agent Plus", "codex": "Codex Plus"}
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+# A Claude Code session id as Claude Code's plan_agent.SESSION_ID matches it, whichever agent's plugin this runs in.
+CLAUDE_ID = re.compile(r"^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$")
+DATA_NAME = "agent-work-plan-claude-code-extras"
 WHY = ("first", "opened", "new", "migrated", "takeover", "panel", "dead", "dropped", "archived", "none", "handover")
 TELL_KINDS = ("handover", "intro", "farewell")
 MAX_TELL = 4000
 TICKET_SECONDS = 30 * 60
 
 
+def claude_data_dir():
+    """Claude Code Plus's plugin data directory, where stewards.json and the relay folder are: the same directory as
+    plan_agent.FALLBACK in Claude Code's plugin, worked out the same way from any agent's."""
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    return os.path.join(base, "plugins", "data", DATA_NAME)
+
+
 def parse(key):
     """(source id, session id) of a key, or None."""
     if not isinstance(key, str):
         return None
-    if SESSION_NAME.match(key):
+    if CLAUDE_ID.match(key):
         return CLAUDE, key.lower()
     m = KEY.match(key)
     return (m.group(1), m.group(2)) if m else None
@@ -75,8 +96,15 @@ def managed_id(x):
     if not p:
         return ""
     if p[0] == CLAUDE:
-        return p[1].lower() if SESSION_NAME.match(p[1]) else ""
+        return p[1].lower() if CLAUDE_ID.match(p[1]) else ""
     return x
+
+
+def file_name(key):
+    """The name of the files kept for conversation or steward `key`: a bare id as it is, any other key with its colon
+    made "__" ("codex:abc" gives "codex__abc"); "" for what is not a key."""
+    k = managed_id(key)
+    return k.replace(":", "__") if k else ""
 
 
 def label_of(key):
@@ -109,8 +137,20 @@ def _positive(v):
     return w if w > 0 else 0
 
 
-def _steward_id(v):
-    return v.lower() if isinstance(v, str) and UUID.match(v.lower()) else ""
+def steward_key(v):
+    """A steward's key as the table names it: a Claude Code session id (a UUID) in lower case, or another agent's
+    "<source id>:<session id>" as it is; "" for anything else."""
+    if not isinstance(v, str):
+        return ""
+    if UUID.match(v.lower()):
+        return v.lower()
+    m = KEY.match(v)
+    if not m:
+        return ""
+    if m.group(1) == CLAUDE:
+        return m.group(2).lower() if UUID.match(m.group(2).lower()) else ""
+    return v
+
 
 
 def entries_of(data):
@@ -118,9 +158,9 @@ def entries_of(data):
     found = data.get("stewards") if isinstance(data, dict) else None
     out = {}
     for key, v in (found.items() if isinstance(found, dict) else []):
-        if not isinstance(key, str) or not SESSION_NAME.match(key) or not isinstance(v, dict):
+        sid = key.lower() if isinstance(key, str) and CLAUDE_ID.match(key) else steward_key(key)
+        if not sid or not isinstance(v, dict):
             continue
-        sid = key.lower()
         manages = _ids(v.get("manages"), sid)
         given = v.get("names") if isinstance(v.get("names"), dict) else {}
         names = {m: given[m][:MAX_NAME] for m in manages if isinstance(given.get(m), str)}
@@ -147,15 +187,15 @@ def leads_of(data):
         key = managed_id(k)
         if not key or not isinstance(v, dict):
             continue
-        e = {"lead": _steward_id(v.get("lead")), "term": int(_positive(v.get("term"))), "at": _positive(v.get("at")),
-             "why": v.get("why") if v.get("why") in WHY else "first", "was": _steward_id(v.get("was"))}
+        e = {"lead": steward_key(v.get("lead")), "term": int(_positive(v.get("term"))), "at": _positive(v.get("at")),
+             "why": v.get("why") if v.get("why") in WHY else "first", "was": steward_key(v.get("was"))}
         p = v.get("pending")
-        if isinstance(p, dict) and _steward_id(p.get("to")):
-            e["pending"] = {"to": _steward_id(p["to"]), "at": _positive(p.get("at")),
+        if isinstance(p, dict) and steward_key(p.get("to")):
+            e["pending"] = {"to": steward_key(p["to"]), "at": _positive(p.get("at")),
                             "by": "panel" if p.get("by") == "panel" else "consent"}
         t = v.get("tell")
         if isinstance(t, dict) and t.get("kind") in TELL_KINDS and isinstance(t.get("text"), str):
-            e["tell"] = {"kind": t["kind"], "from": _steward_id(t.get("from")), "text": t["text"][:MAX_TELL],
+            e["tell"] = {"kind": t["kind"], "from": steward_key(t.get("from")), "text": t["text"][:MAX_TELL],
                          "at": _positive(t.get("at"))}
         out[key] = e
     return out
@@ -167,7 +207,7 @@ def tickets_of(data):
     out = {}
     for k, v in (found.items() if isinstance(found, dict) else []):
         parts = str(k).split(" ")
-        s, key = _steward_id(parts[0]), managed_id(parts[1]) if len(parts) > 1 else ""
+        s, key = steward_key(parts[0]), managed_id(parts[1]) if len(parts) > 1 else ""
         if s and key and isinstance(v, dict):
             out[s + " " + key] = {"at": _positive(v.get("at")), "term": int(_positive(v.get("term")))}
     return out
@@ -352,17 +392,11 @@ def title_of(table, key):
     return ""
 
 
-# The first line that fromLine in src/stewards.js puts on a steward's message. Builds of Claude Code Plus write either
-# "supervisor" or "steward" there, and transcripts keep lines of both.
-FROM = re.compile(r'^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\)'
-                  r' for the user:[ \t]*$', re.IGNORECASE)
-
-
 def sender_of(text):
-    """(steward session id, title) named by the first line of `text`, or None."""
-    first = str(text or "").lstrip().splitlines()[0] if str(text or "").strip() else ""
-    m = FROM.match(first)
-    return (m.group(2).lower(), m.group(1) or "") if m else None
+    """(steward key, title) named by the first line of `text`, the line Claude Code Plus puts on a steward's message
+    (supervisor_line.py), or None."""
+    got = supervisor_line.sender_of(text)
+    return (got["key"], got["title"]) if got else None
 
 
 def name_of(table, sid):
