@@ -30,8 +30,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listConversations: async () => [conv(X1, 'Supervise the release', 4000)],
     listAllConversations: async () => [conv(X1, 'Supervise the release', 4000), conv(X2, 'In another window', 3000)] });
   b.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', listConversations: async () => [conv(C1, 'No features', 2000)] });
-  b.api.registerSource({ protocol: 1, id: 'opencode-plus', label: 'OpenCode', features: ['messages', 'stewards'],
-    listConversations: async () => [conv(O1, 'Other features', 1000)] });
+  const opencode = (features) => b.api.registerSource({ protocol: 1, id: 'opencode-plus', label: 'OpenCode', features,
+    listConversations: async () => [conv(O1, 'Other features', 1000)] }).registration;
+  const first = opencode(['messages', 'stewards']);
   b.api.registerSource(Object.defineProperty({ protocol: 1, id: 'throws', label: 'Throws', listConversations: async () => [conv(T1, 'Features throw', 500)] },
     'features', { get() { throw new Error('no features'); } }));
 
@@ -61,6 +62,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await wait(250);
   eq([told.length, b.api.allConversations().filter((c) => c.supervises === true).length], [1, 2],
     'a pass where nothing changed fires no change, and the entries still carry supervises');
+
+  first.dispose();
+  opencode(['messages', 'supervise']);
+  await until(() => told.length > 1 && b.api.allConversations().some((c) => c.sessionId === O1 && c.supervises === true));
+  eq([told.length > 1, b.api.allConversations().filter((c) => c.supervises === true).map((c) => c.sessionId)], [true, [X1, X2, O1]],
+    'a source registered again with \'supervise\' added gives its conversations supervises: true, and listeners are told of the change');
   sub.dispose();
   b.close();
 };

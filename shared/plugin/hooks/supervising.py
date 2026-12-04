@@ -108,7 +108,7 @@ def end(reason):
 
 
 def _seconds(n):
-    n = int(round(n))
+    n = max(1, int(round(n)))
     return "1 second" if n == 1 else "%d seconds" % n
 
 
