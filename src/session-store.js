@@ -262,4 +262,35 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
   };
 }
 
-module.exports = { createStore, projectOf, keyOf, cleanName, tempOf, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };
+/*
+ * The title colour of every conversation coloured in any project's record under `dir`, as a Map from keyOf() to a name
+ * in COLORS. A conversation coloured in two projects keeps the later change, and a later clearing removes it. A file is
+ * parsed again only when it changes.
+ */
+const colorFiles = new Map();
+const STORE_FILE = /^[0-9a-f]{16}\.json$/;
+function colorsIn(dir = path.join(sharedHome(), STORE_DIR)) {
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => STORE_FILE.test(n)); } catch (_) { names = []; }
+  const latest = new Map(), seen = new Set();
+  for (const n of names) {
+    const file = path.join(dir, n);
+    let sig = '';
+    try { const st = fs.statSync(file); sig = `${st.ino}:${st.size}:${st.mtimeMs}`; } catch (_) { continue; }
+    seen.add(file);
+    let got = colorFiles.get(file);
+    if (!got || got.sig !== sig) {
+      const s = readFile(file).s, colors = [];
+      for (const k of Object.keys(s)) if (Array.isArray(s[k].c)) colors.push([k, s[k].c[0], +s[k].c[s[k].c.length - 1] || 0]);
+      got = { sig, colors };
+      colorFiles.set(file, got);
+    }
+    for (const [k, color, at] of got.colors) { const had = latest.get(k); if (!had || !(had.at > at)) latest.set(k, { color, at }); }
+  }
+  for (const file of [...colorFiles.keys()]) if (file.startsWith(dir + path.sep) && !seen.has(file)) colorFiles.delete(file);
+  const out = new Map();
+  for (const [k, v] of latest) if (COLORS.includes(v.color)) out.set(k, v.color);
+  return out;
+}
+
+module.exports = { createStore, projectOf, keyOf, cleanName, tempOf, colorsIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };
