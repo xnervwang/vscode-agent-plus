@@ -3348,7 +3348,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     };
     const FROM = { sourceId: 'codex', sessionId: 'msg-from' };
     await setting('agentPlus.messages.maxInARow', 1);
-    await conversations([conv('msg-from', 'Sender of the message', 'working', 'working'), conv('msg-to', 'Receiver of the message', 'idle', 'stopped')]);
+    await conversations([conv('msg-from', 'Sender of the message', 'working', 'working'), conv('msg-to', 'Receiver of the message', 'idle', 'stopped'),
+      conv('msg-cx', 'Another Codex conversation', 'idle', 'stopped')]);
     await src('return src.configure({ canDeliver: true, outcome: { outcome: "submitted" }, confirms: ["msg-from"] });');
     await openConv('msg-to');
     await sleep(1500);
@@ -3376,6 +3377,59 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       'a request its agent finds no record of is refused, and nothing is typed', forged);
     await setting('agentPlus.messages.maxInARow', undefined);
     await sleep(500);
+
+    /* The three agents: stand-ins for Claude Code's and OpenCode's extensions beside this one's Codex, and a message in
+       each of the nine directions between them, two conversations of one agent included. */
+    const added = await src('return src.addMessengers(arg);', {
+      claude: [conv('msg-cc-1', 'Claude Code sender', 'working', 'working'), conv('msg-cc-2', 'Claude Code receiver', 'idle', 'stopped'),
+        conv('msg-cc-quiet', 'Claude Code with no address', 'idle', 'stopped')],
+      opencode: [conv('ses_msgOpen1', 'OpenCode sender', 'working', 'working'), conv('ses_msgOpen2', 'OpenCode receiver', 'idle', 'stopped')],
+      confirms: ['claude-code:msg-cc-1', 'opencode-plus:ses_msgOpen1'], quiet: ['msg-cc-quiet'] });
+    check(added === true, 'stand-ins for Claude Code\'s and OpenCode\'s extensions take part in messages beside Codex', added);
+    await sleep(1500);
+    await exec('agentPlus.showStatus');
+    const keyed = (k) => { const i = k.indexOf(':'); return { sourceId: k.slice(0, i), sessionId: k.slice(i + 1) }; };
+    const via = (k) => (keyed(k).sourceId === 'claude-code' ? 'command' : 'tool');
+    const SENDERS = { 'claude-code:msg-cc-1': 'Claude Code sender', 'codex:msg-from': 'Sender of the message', 'opencode-plus:ses_msgOpen1': 'OpenCode sender' };
+    const NINE = [['claude-code:msg-cc-1', 'claude-code:msg-cc-quiet'], ['claude-code:msg-cc-1', 'codex:msg-cx'], ['claude-code:msg-cc-1', 'opencode-plus:ses_msgOpen2'],
+      ['codex:msg-from', 'claude-code:msg-cc-2'], ['codex:msg-from', 'codex:msg-cx'], ['codex:msg-from', 'opencode-plus:ses_msgOpen2'],
+      ['opencode-plus:ses_msgOpen1', 'claude-code:msg-cc-2'], ['opencode-plus:ses_msgOpen1', 'codex:msg-cx'], ['opencode-plus:ses_msgOpen1', 'opencode-plus:ses_msgOpen2']];
+    const NATIVE = ['claude-code:msg-cc-1', 'claude-code:msg-cc-2'];
+    const typedBefore = (await answers()).length;
+    const results = await Promise.all(NINE.map(([from, to]) => ask({ kind: 'send', from: keyed(from), to, text: `From ${from} to ${to}.`, via: via(from) })));
+    check(NINE.every(([, to], i) => !!results[i] && results[i].outcome === 'submitted' && results[i].count === 1 && results[i].to === to),
+      'a message in each of the nine directions between Claude Code, Codex and OpenCode, Claude Code to a Claude Code conversation that SendMessage cannot reach now among them, '
+        + 'is sent on Agent Plus\'s channel and counted once for its pair', results);
+    const typedNow = (await answers()).slice(typedBefore).map((a) => ({ sourceId: 'codex', sessionId: a.sessionId, text: a.text }))
+      .concat(await src('return src.messengerAnswers();'));
+    const each = (list) => list.map((x) => `${x.sourceId}:${x.sessionId} | ${x.text}`).sort();
+    check(JSON.stringify(each(typedNow)) === JSON.stringify(each(NINE.map(([from, to]) => Object.assign(keyed(to),
+      { text: `Message from "${SENDERS[from]}" (${from}), not from the user:\nFrom ${from} to ${to}.` })))),
+    'each receiver, a Claude Code, a Codex and an OpenCode conversation, is typed exactly the messages sent to it, each after a first line naming its sender', typedNow);
+    const fromCc = await ask({ kind: 'list', from: keyed('claude-code:msg-cc-1') });
+    const fromOc = await ask({ kind: 'list', from: keyed('opencode-plus:ses_msgOpen1'), via: 'tool' });
+    const way = (l, key) => { const c = l && (l.conversations || []).find((x) => x.key === key); return c ? [c.agent, c.channel, c.instruction || ''] : null; };
+    const ways = [way(fromCc, 'claude-code:msg-cc-2'), way(fromCc, 'claude-code:msg-cc-quiet'), way(fromCc, 'codex:msg-cx'), way(fromCc, 'opencode-plus:ses_msgOpen2'),
+      way(fromOc, 'claude-code:msg-cc-2'), way(fromOc, 'codex:msg-cx'), way(fromOc, 'opencode-plus:ses_msgOpen2')];
+    check(JSON.stringify(ways) === JSON.stringify([['Claude Code', 'claude-code-send-message', 'Send it with SendMessage to "name-msg-cc-2".'], ['Claude Code', 'agent-plus', ''],
+      ['Codex', 'agent-plus', ''], ['OpenCode Agent Plus', 'agent-plus', ''], ['Claude Code', 'agent-plus', ''], ['Codex', 'agent-plus', ''], ['OpenCode Agent Plus', 'agent-plus', '']]),
+    'the list from Claude Code gives SendMessage, with its sentence, for the Claude Code conversation it reaches and Agent Plus\'s channel for the others; from OpenCode, Agent Plus\'s channel for all', ways);
+    const typedThen = (await answers()).length + (await src('return src.messengerAnswers();')).length;
+    const nat = await ask({ kind: 'send', from: keyed(NATIVE[0]), to: NATIVE[1], text: `From ${NATIVE[0]} to ${NATIVE[1]}.`, via: via(NATIVE[0]) });
+    const typedLater = (await answers()).length + (await src('return src.messengerAnswers();')).length;
+    check(!!nat && nat.outcome === 'native' && nat.channel === 'claude-code-send-message' && nat.instruction === 'Send it with SendMessage to "name-msg-cc-2".'
+      && nat.to === 'claude-code:msg-cc-2' && typedLater === typedThen,
+    'Claude Code to a Claude Code conversation that SendMessage reaches is answered with how to send it with SendMessage, and nothing is typed for it', nat);
+    const roomy3 = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
+    if (!roomy3) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
+    await look('messages-pairs', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last line ends (send from claude-code:msg-cc-1 '
+      + 'to claude-code:msg-cc-2): native. The two lines above it end (list from claude-code:msg-cc-1): listed and (list from opencode-plus:ses_msgOpen1): listed. Above those '
+      + 'are lines message <key> (send from <sender> to <receiver>): submitted, in no fixed order, for senders and receivers among claude-code:msg-cc-1, claude-code:msg-cc-2, '
+      + 'claude-code:msg-cc-quiet, codex:msg-from, codex:msg-cx, opencode-plus:ses_msgOpen1 and opencode-plus:ses_msgOpen2. Each line may wrap onto two or three rows, and the '
+      + 'earlier lines are scrolled out of the picture. No line in view says refused, notReceived, failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
+    if (!roomy3) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
+    await src('return src.removeMessengers();');
+    await sleep(500);
     await exec('agentPlus.showStatus');
     const said = await until(() => {
       const f = walk(path.join(profile.user, 'logs')).filter((x) => /Agent Plus\.log$/.test(x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
@@ -3387,7 +3441,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     'the Agent Plus output has a line for each request and what came of it, and Show Status names the messages folder and the limit, back at 5', said && said.split('\n').filter((l) => /message |Messages folder/.test(l)));
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line Messages folder: ... (in use, at most 5 in a row), the conversation in front, the source codex and the session list. Above them, mostly scrolled out of the picture, are the lines for each request; the last of them ends with the command or tool, and the text in the call).' },
+    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line Messages folder: ... (in use, at most 5 in a row), the conversation in front, the source codex and the session list. Above them, mostly scrolled out of the picture, are earlier lines of the log; the last of them says conversation source removed: opencode-plus.' },
       page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });

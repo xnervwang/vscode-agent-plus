@@ -207,6 +207,23 @@ function activate(context) {
   const thirdList = new Map();
   const thirdChanged = new vscode.EventEmitter();
   context.subscriptions.push(thirdChanged);
+  /* Two more agents that take part in messages (docs/protocol.md, Messages between conversations), registered as Claude
+     Code's and OpenCode's extensions take part: Claude Code with SendMessage as a channel of its own, on which a
+     conversation in `quiet` has no address, and OpenCode with Agent Plus's channel alone. Each records what it is typed,
+     and confirms a request from a conversation whose key is in `confirms`. */
+  const messengers = { regs: [], answers: [], lists: { 'claude-code': [], 'opencode-plus': [] }, confirms: [], quiet: [] };
+  const SEND_MESSAGE = 'claude-code-send-message';
+  const messenger = (id, label, extensionId, logo, messaging) => ({
+    protocol: 1, id, label, extensionId, features: ['messages'],
+    logo: { light: vscode.Uri.file(path.join(__dirname, logo)), dark: vscode.Uri.file(path.join(__dirname, logo)) },
+    planDir: () => plans,
+    planPath: (sid) => path.join(plans, `${id}-${sid}.json`),
+    listConversations: async () => messengers.lists[id].map((c) => Object.assign({ cwd: folder() }, c)),
+    canDeliver: (sid) => messengers.lists[id].some((c) => c.sessionId === sid),
+    deliverAnswer: async (sid, text) => { messengers.answers.push({ sourceId: id, sessionId: sid, text }); return { outcome: 'submitted' }; },
+    messaging,
+    madeRequest: async (sid) => messengers.confirms.includes(`${id}:${sid}`),
+  });
   const otherState = { calls: [], sidebar: [], place: {}, imported: null, account: null, accountEv: new vscode.EventEmitter() };
   const thirdState = { calls: [], sidebar: [], place: {}, imported: null, account: null, accountEv: new vscode.EventEmitter() };
   context.subscriptions.push(otherState.accountEv, thirdState.accountEv);
@@ -296,6 +313,28 @@ function activate(context) {
       return r.accepted;
     },
     removeThird() { if (third) third.dispose(); third = null; return true; },
+    /* Registers the two agents that take part in messages, with `spec` { claude, opencode, confirms, quiet }; the second
+       source, which also goes by claude-code, is taken out first. */
+    addMessengers(spec) {
+      if (messengers.regs.length) return true;
+      if (other) { other.dispose(); other = null; }
+      messengers.lists['claude-code'] = (spec.claude || []).map((c) => Object.assign({}, c));
+      messengers.lists['opencode-plus'] = (spec.opencode || []).map((c) => Object.assign({}, c));
+      messengers.confirms = (spec.confirms || []).slice();
+      messengers.quiet = (spec.quiet || []).slice();
+      messengers.answers = [];
+      const results = [
+        core.registerSource(messenger('claude-code', 'Claude Code', 'xnervwang.claude-code-plus', 'logo-claude.svg', { generic: true,
+          channels: [{ id: SEND_MESSAGE, send: true, receive: true, reach: 'machine' }],
+          addressOf: (c, sid) => (c === SEND_MESSAGE && !messengers.quiet.includes(sid) ? `name-${sid}` : ''),
+          instructionFor: (c, a) => `Send it with SendMessage to "${a}".` })),
+        core.registerSource(messenger('opencode-plus', 'OpenCode Agent Plus', 'xnervwang.opencode-agent-plus', 'logo-opencode.svg', { generic: true, channels: [] })),
+      ];
+      for (const r of results) if (r.registration) messengers.regs.push(r.registration);
+      return results.every((r) => r.accepted === true) || results.map((r) => r.reason);
+    },
+    removeMessengers() { for (const r of messengers.regs.splice(0)) r.dispose(); return true; },
+    messengerAnswers: () => messengers.answers.slice(),
     setOther(which, conversations) {
       const [m, ev] = which === 'opencode' ? [thirdList, thirdChanged] : [otherList, otherChanged];
       m.clear();
