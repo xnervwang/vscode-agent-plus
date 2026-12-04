@@ -23,8 +23,6 @@ For another agent's conversation, whose key is "<source id>:<session id>" (stewa
 Agent Plus's attention files (agent_states.py) and the plan from the path the Supervisor panel recorded in stewards.json.
 The latest reply and --said come from <session id>.reply.json, which its agent writes beside that plan at the end of
 each turn: { format, at, lastUserAt, said: [{ text, at }], reply }.
-
-The reading is peeking.peek(), which the supervisor tools of Codex Plus and OpenCode Agent Plus call as well.
 """
 
 import os

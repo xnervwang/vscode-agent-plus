@@ -5,8 +5,8 @@
 'use strict';
 /*
  * `supervises` on allConversations() entries (src/views.js, src/host.js): an entry carries `supervises: true` when its
- * source lists 'supervise' in its features, for the machine-wide list and this window's alike, and has no such field
- * otherwise; the entries stay frozen, and the core lists the feature.
+ * source lists 'supervise' in its features, in both the machine-wide list and this window's, and has no such field
+ * otherwise.
  */
 const fs = require('fs');
 const path = require('path');
@@ -48,8 +48,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const has = (c) => Object.prototype.hasOwnProperty.call(c, 'supervises');
   eq(list.map((c) => [c.sourceId, c.sessionId, has(c) ? c.supervises : 'none']),
     [['codex', X1, true], ['codex', X2, true], ['claude-code', C1, 'none'], ['opencode-plus', O1, 'none'], ['throws', T1, 'none']],
-    'each conversation of a source that lists \'supervise\' has supervises: true, from its machine-wide list and this window\'s; the others, '
-      + 'a source with no features, one with other features and one whose features throw, have no supervises field');
+    'each conversation of a source that lists \'supervise\' has supervises: true, from its machine-wide list and this window\'s; and conversations of sources '
+      + 'with no features, other features or features that throw have no such field');
   const x1 = list.find((c) => c.sessionId === X1);
   eq([Object.keys(x1), x1.color], [['sourceId', 'label', 'sessionId', 'title', 'steward', 'cwd', 'lastActiveAt', 'color', 'supervises'], 'green'],
     'supervises comes after the other fields, beside a colour when the conversation has one');

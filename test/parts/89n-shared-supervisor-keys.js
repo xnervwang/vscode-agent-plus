@@ -5,9 +5,10 @@
 'use strict';
 /*
  * Supervisors of any agent in the shared Python: steward_table.py reads a version 5 table, whose supervisors, leads and
- * tickets may name another agent's conversation, and a version 4 one as before; file_name() and claude_data_dir(); and
- * the supervisor's first line, written and read by the same rules in shared/plugin/hooks/supervisor_line.py and
- * src/supervisor-line.js, for a Claude Code supervisor, a Codex one and an OpenCode one.
+ * tickets may name another agent's conversation, and a version 4 one as before. It also covers file_name(),
+ * claude_data_dir() and the supervisor's first line, written and read by the same rules in
+ * shared/plugin/hooks/supervisor_line.py and src/supervisor-line.js, for a Claude Code supervisor, a Codex one and an
+ * OpenCode one.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -71,10 +72,10 @@ print(json.dumps([sorted(table), t.lead_entry(table, "${M}"), t.lead_of(table, "
       CX, 'lead', 'observer', S(9), OC, '', { [`${OC} ${M}`]: { at: 40, term: 4 }, [`${CX} ${CXM}`]: { at: 50, term: 2 } }, 5,
       [OC], [CX], true, `"Codex supervisor" (${CX})`, { [OCM]: path.join(d, 'ses_Managed03.json') }, '', S(9)];
     eq(read(hooks), want,
-      'a version 5 table takes a Codex or OpenCode conversation as a supervisor, a lead, the lead before, the one a hand-over goes to, the one '
-        + 'a note is from and the supervisor of a ticket, each with its session id\'s case kept; a Claude Code id reads in lower case, also '
+      'a version 5 table takes a Codex or OpenCode conversation as a supervisor, a lead, in was, pending.to and '
+        + 'tell.from, and as the supervisor of a ticket, each with its session id\'s case kept; a Claude Code id reads in lower case, also '
         + 'after "claude-code:"; a source id in upper case or a "claude-code:" key that is no UUID names nobody');
-    eq(read(opencode), want, 'and the same table reads the same in OpenCode\'s plugin, whose plan_agent.py does not match a Claude Code session id');
+    eq(read(opencode), want, 'and OpenCode\'s plugin reads that table the same way');
   }
   {
     const d = tmp('keys-table');
@@ -176,7 +177,7 @@ print(json.dumps({
 }))`, [JSON.stringify({ titles, keys, lines, texts, three: [LEAD, CX, OC] })]);
     for (const k of Object.keys(js)) eq(got[k], js[k], `supervisor_line.py and src/supervisor-line.js agree on every example of ${k}`);
     eq(got.messaging, js.clean, 'and a title is cleaned as messaging.py cleans the title of a message between conversations');
-    eq([js.parse.filter(Boolean).length, js.parse.length - js.parse.filter(Boolean).length], [12, 13], 'and the lines hold both kinds: first lines and lines that are not');
+    eq([js.parse.filter(Boolean).length, js.parse.length - js.parse.filter(Boolean).length], [12, 13], 'and the examples include lines that are first lines and lines that are not');
     eq([line.firstLine({ title: 'Release supervisor', key: LEAD }), line.firstLine({ title: 'Codex "one"', key: CX }), line.firstLine({ title: OC, key: OC }),
       line.firstLine({ title: '', key: LEAD.toUpperCase() }), line.firstLine({ title: 'X', key: 'CODEX:x' })],
     [`Sent by the supervisor "Release supervisor" (${LEAD}) for the user:`, `Sent by the supervisor "Codex 'one'" (${CX}) for the user:`,

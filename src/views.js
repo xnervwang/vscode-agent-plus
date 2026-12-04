@@ -447,7 +447,7 @@ function create(host, opts = {}) {
   /* The list given to a dependent extension that links to conversations (src/host.js): each source's machine-wide list
      and this window's, each conversation once, with the title colour the user gave it in any project's session list,
      and `supervises: true` when its source lists 'supervise' in the features read on that pass. Listeners hear of a
-     change only when a conversation comes, goes, or changes its title, folder or colour. */
+     change only when a conversation comes, goes, or changes its title, folder, colour or `supervises`. */
   const everyone = host.everyone || { wanted: () => false, set() {} };
   let everyoneKey = JSON.stringify([]);
   const publishEveryone = (gathered) => {

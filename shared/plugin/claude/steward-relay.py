@@ -143,9 +143,9 @@ conversation is open. Agent Plus refuses it while the conversation waits for the
 question. A rename request carries "source", the key's source id, and the window passes it to Agent Plus's rename().
 
 A plain message, --rename, --take, --drop, --all, --new, --take-lead and --hand-over go through the shared functions in
-supervising.py, which Codex Plus's and OpenCode Agent Plus's supervisor tools call too: they make the checks above
-before writing a request, write it with the caller's key, "command" as `via` and the call as given, and wait for the
-window's answer. This script prints what supervising.describe() says of it.
+supervising.py, which Codex Plus's and OpenCode Agent Plus's supervisor tools call too. They make the checks above,
+write the request with the caller's key, "command" as `via` and the call as given, and wait for the window's answer.
+This script prints what supervising.describe() says of it.
 
 Prints what happened and exits 0 when it was done, 1 otherwise.
 """
@@ -201,7 +201,7 @@ GONE = {
     "anyway": "only a conversation's lead sends it messages",
     "to": "a hand-off always goes to the conversation's lead supervisor",
 }
-# The actions supervising.py carries out, each with the kind of its function.
+# Each action supervising.py carries out, with the kind of request function that runs it.
 SHARED = {"": "relay", "--rename": "relay", "--take": "manage", "--drop": "manage", "--all": "manage", "--new": "manage",
           "--take-lead": "take-lead", "--hand-over": "hand-over"}
 TEMPORARY = " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
@@ -850,10 +850,9 @@ def main(argv):
 
 
 def shared(action, me, given, text, data, said_at_ms, asking, other):
-    """A plain message, --rename, --take, --drop, --all, --new, --take-lead or --hand-over, through supervising.py, which
-    makes the checks, writes the request and waits; `given` is the conversation, or on or off, as the command named it."""
+    """Runs `action` through supervising.py; `given` is the conversation, or on or off, as the command named it."""
     kind = SHARED[action]
-    # A request waits as long for a window to take it as for the answer once one has.
+    # The command waits the same time for a window to take the request and, once one has, for its answer.
     wait = OTHER_WAIT_SECONDS if other and action != "--take-lead" else WAIT_SECONDS
     how = {"via": "command", "data": data, "wait": wait, "claimed_wait": wait}
     if kind == "relay":

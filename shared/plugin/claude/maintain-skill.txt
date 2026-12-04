@@ -44,7 +44,7 @@ gives the user nothing to act on.
 === table-waiting
 | An agreed, started row is held up by someone or something outside this conversation | Move it to `waiting` when that happens, with `--waiting-on`, and `--question` when it waits on the user |
 | You put a decision on a `discussing` row to the user and cannot go on without it | Give it `--waiting-on user` and the `--question` you asked |
-| A row waits on the user for something only they can do (run a script handed off to them, grant a permission, a decision you cannot go on without), a lead supervisor watches this conversation, and you are about to ask the user again in a reply | Tell the lead supervisor once instead: load the messages skill and send it a message the way the lead's line in the list says, which is SendMessage when the lead is a Claude Code conversation. Say what is held up, what exactly the user has to do and where, and the row's number. That is not a status message. Ask the user again only if the row is still waiting after that |
+| A row waits on the user for something only they can do (run a script handed off to them, grant a permission, a decision you cannot go on without), a lead supervisor watches this conversation, and you are about to ask the user again in a reply | Tell the lead supervisor once instead: load the messages skill and send the lead a message. Say what is held up, what exactly the user has to do and where, and the row's number. That is not a status message. Ask the user again only if the row is still waiting after that |
 
 === table-watermark
 | A hook says the context has passed a water mark | For every `doing` row, `set <row> --detail TEXT`: the exact next step, anything not to do, and the user's own words written nowhere else |

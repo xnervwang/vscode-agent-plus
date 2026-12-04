@@ -5,16 +5,15 @@
 'use strict';
 /*
  * confirmRequest(sourceId, sessionId, kind, text, details) (docs/protocol.md): whether a conversation made a request
- * that a supervisor's tool or command wrote, asked of that conversation's source through its madeRequest, the same way
- * a message is confirmed (src/messages.js). It is for an extension that depends on Agent Plus and takes those requests,
- * when the supervisor is a conversation of another agent.
+ * that a supervisor's tool or command wrote. It is for an extension that depends on Agent Plus and takes those
+ * requests, when the supervisor is a conversation of another agent.
  *
  * No editor API here: the tests load this file directly.
  */
 const sources = require('./sources');
 const messages = require('./messages');
 
-/* The kinds of request a source is asked about, each named after the supervisor's tool that makes it. */
+/* The four request kinds, named after the supervisor tools that make them. */
 const KINDS = Object.freeze(['relay', 'manage', 'take-lead', 'hand-over']);
 const MAX_TEXT = 20000;
 const MAX_REASON = 200;

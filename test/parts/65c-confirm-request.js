@@ -6,9 +6,8 @@
 /*
  * confirmRequest(sourceId, sessionId, kind, text, details) (src/confirm-request.js, src/host.js): true only when the
  * conversation's source lists 'supervise' and its madeRequest answers true within 10 seconds for one of the four kinds,
- * with usable ids, a text of at most 20000 characters and a plain object of details, of which the source is handed a
- * frozen copy with only the scalar fields. Every other case, Restricted Mode and a closing window included, is false,
- * and the promise never rejects. The 10 seconds run on a stand-in clock.
+ * with usable ids, a text of at most 20000 characters and a plain object of details; the source gets a frozen copy of
+ * its scalar fields. Every other case is false, and the promise never rejects. The 10 seconds run on a stand-in clock.
  */
 const path = require('path');
 const { boot } = require('../boot');
@@ -20,7 +19,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const AT = 1767225600000;
   const S = 'thread-0199aaaa';
 
-  /* The madeRequest asker that src/messages.js and src/confirm-request.js share. */
+  /* madeRequestOf(), which src/messages.js and src/confirm-request.js share. */
   {
     let reads = 0;
     const counted = Object.defineProperty({}, 'madeRequest', { get() { reads++; return () => true; } });
@@ -64,7 +63,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([calls.every((c) => Object.isFrozen(c[3])), calls.every((c, i) => c[3] !== asked[i][3])], [true, true],
       'the details it was handed are a frozen copy, not the caller\'s object');
     eq([timers.length, timers.every((t) => t.ms === 10000), timers.every((t) => t.cancelled)], [4, true, true],
-      'each answer is waited for 10 seconds, and the wait is put away once the answer is in');
+      'each answer gets 10 seconds, and the timer is cleared once it comes');
     eq(said.some((m) => m === `confirm request relay from codex:${S}: confirmed`), true, 'the output channel says what was confirmed');
   }
 
@@ -99,7 +98,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     answer = () => true;
   }
 
-  /* Arguments it does not take, each false without asking the source. */
+  /* Arguments it refuses without asking the source. */
   {
     const n = calls.length;
     const no = async (...args) => ask(...args);
@@ -134,7 +133,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'false for a source not registered here, for one that does not list \'supervise\' (its madeRequest is not asked) and for one with no madeRequest');
   }
 
-  /* The details the source is handed. */
+  /* What the source receives as details. */
   {
     const sym = Symbol('key');
     const given = { to: 'codex:abc', action: 'rename', asked: true, at: AT, via: 'tool', zero: 0, negative: -1.5, empty: '', nan: NaN, inf: Infinity,
@@ -189,10 +188,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const yes = await p;
     eq([typeof b.api.confirmRequest, p instanceof Promise, yes, JSON.stringify(got), Object.isFrozen(got[0][3])],
       ['function', true, true, JSON.stringify([['ses_SUP', 'take-lead', '', { key: 'codex:0199cccc', ask: false, at: AT, via: 'tool' }]]), true],
-      'the interface has confirmRequest(); it asks the registered source and resolves to its answer, handing it the scalar details frozen');
+      'the interface has confirmRequest(); it asks the registered source and resolves to its answer, handing it a frozen copy of the scalar details');
     eq([await b.api.confirmRequest('opencode-plus', 'ses_SUP', 'manage', '', { op: 'drop', key: 'x', value: '' }), await b.api.confirmRequest(),
       await b.api.confirmRequest('codex', 'S', 'relay', 'x', {})], [false, false, false],
-    'its source\'s false is false, as are no arguments at all and a source not registered in this window');
+    'a source answering false gives false, as do no arguments at all and a source not registered in this window');
     b.close();
     eq(await b.api.confirmRequest('opencode-plus', 'ses_SUP', 'take-lead', '', {}), false, 'once the window is closing it is false');
 

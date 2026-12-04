@@ -243,7 +243,7 @@ function madeRequestOf(source, { ms = VERIFY_MS, later = setTimeout, cancel = cl
 }
 
 /*
- * What one window does with the requests. `registry` holds the registered sources; `deliver(target)` is deliver() with
+ * What one window does with the requests. `deliver(target)` is deliver() with
  * the record marked as a message; `index()` gives every conversation this window knows of, on this machine, as
  * [{ sourceId, sessionId, title, label, open, running, lastActiveAt, lastUserAt }]; `showsSender(sourceId, sessionId)`
  * whether this window shows that conversation; `claiming()` whether this window may take requests now (not in

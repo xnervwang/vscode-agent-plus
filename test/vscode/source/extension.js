@@ -224,7 +224,7 @@ function activate(context) {
   });
   /* An agent whose conversations can supervise (docs/protocol.md, Supervisors in any agent), registered as OpenCode Agent
      Plus's extension registers: it lists 'supervise', keeps each supervise_* tool call its conversations make, and its
-     madeRequest finds the call a request names, made by a tool before the request and no more than 5 minutes before it,
+     madeRequest finds the call a request names, made by a tool in the 5 minutes before the request,
      with the same text and every other parameter the same, defaults filled in. While it is registered it listens for
      every conversation, which keeps allConversations() current. */
   const SUPERVISE = { relay: ['supervise_relay', { to: undefined, action: 'send', asked: false }], manage: ['supervise_manage', { op: undefined, key: '', value: '' }],
@@ -349,7 +349,7 @@ function activate(context) {
     },
     removeMessengers() { for (const r of messengers.regs.splice(0)) r.dispose(); return true; },
     messengerAnswers: () => messengers.answers.slice(),
-    /* Registers the agent whose conversations can supervise, with these conversations; the messengers, of which one
+    /* Registers the supervising agent with these conversations; the messengers, of which one
        also goes by opencode-plus, are taken out first. */
     addSupervisor(conversations) {
       if (supervisor.reg) return true;
@@ -377,7 +377,6 @@ function activate(context) {
       supervisor.listening = supervisor.reg = null;
       return true;
     },
-    /* Records that conversation `sessionId` of the supervising agent called `tool` with `params`, `ago` milliseconds back. */
     supervisorCalled({ sessionId, tool, params, ago }) { supervisor.calls.push({ sessionId, tool, params, at: Date.now() - (ago || 1000) }); return true; },
     supervisorAnswers: () => supervisor.answers.slice(),
     /* allConversations() as Agent Plus gives it, with 'none' where an entry has no supervises field. */

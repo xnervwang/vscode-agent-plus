@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The supervisor's requests in the shared Python (shared/plugin/hooks/supervising.py): request_relay, request_manage,
- * request_take_lead and request_hand_over against a stand-in window, each answered, not taken, taken without an answer,
- * refused before a request is written and not written at all; the request's caller, via and call; describe() for a tool;
- * steward-relay.py writing through them the request it always wrote with those three fields more; and the injection's
+ * request_take_lead and request_hand_over against a stand-in window: answered, never taken, taken and left unanswered,
+ * refused before a request is written, and not written at all; the request's caller, via and call; describe() for a
+ * tool; steward-relay.py writing through them the request it always wrote, plus those three fields; and the injection's
  * check for a supervisor in another agent's plugin.
  */
 const cp = require('child_process');
@@ -178,37 +178,37 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       ['submitted', 1, { id: true, action: 'send', to: CXM, text: 'Run the tests.', at: true, steward: CX, term: 2, caller: CX, via: 'tool',
         call: { tool: 'supervise_relay', text: '  Run the tests.\n', to: ` ${CXM}`, action: 'send', asked: false }, seq: 1 }, [],
       'Sent: it reached the conversation as the user\'s message.', true],
-    'request_relay writes the request with the caller\'s key as steward and caller, "tool" as via and the call as the tool got it, '
-      + 'the conversation\'s key and the text trimmed beside them; it passes the window\'s answer back as it is and leaves no file');
+    'request_relay writes the request with the caller\'s key as steward and caller, "tool" as via and the call as given, '
+      + 'and passes the window\'s answer back unchanged, leaving no file');
     const elsewhere = 'no VS Code window took the request within 1 second. A supervisor outside Claude Code acts through Claude Code Plus, '
-      + 'so it needs Claude Code Plus installed on this machine and open in a VS Code window.';
+      + 'so it needs that extension installed on this machine and open in a VS Code window.';
     eq([g.untaken.outcome, g.untaken.reason, g.untaken.left, g.untaken.quick, g.untaken.said, g.untaken.ok],
       ['untaken', elsewhere, [], true, `Not done: ${elsewhere}`, false],
       'a request of another agent\'s supervisor that no window takes is withdrawn and comes back untaken, saying it needs a VS Code window with Claude Code Plus');
     eq([g.unclear.outcome, g.unclear.reason, g.unclear.left.map((n) => /\.taken-123$/.test(n)), g.unclear.quick, g.unclear.said],
       ['unclear', 'a VS Code window took the request but gave no answer within 1 second.', [true], true,
         'Unclear whether it was done: a VS Code window took the request but gave no answer within 1 second.'],
-      'a request a window took and did not answer comes back unclear once the wait after taking it is over, not the first wait');
+      'a request a window took and did not answer comes back unclear once the wait for its answer runs out');
     eq([g.handedBack.outcome, g.handedBack.left], ['untaken', []],
       'a request a window put back without carrying it out is withdrawn at the end of the wait, and comes back untaken');
     eq([g.claudeUntaken.reason, g.claudeUntakenTool.reason],
       ['no VS Code window that shows that conversation took the request. If no window has it open, --resume opens it.',
         'no VS Code window that shows that conversation took the request.'],
       'a Claude Code supervisor\'s message no window took says as steward-relay.py does that none shows the conversation, and names --resume only for the command');
-    const observed = `"Fix the build" is led by "Release supervisor" (${LEAD}); you observe it. To act on it, call supervise_take_lead with key ${M} and ask true, and ask the user.`;
+    const observed = `"Fix the build" is led by "Release supervisor" (${LEAD}); you observe it. To act on it, call supervise_take_lead with key ${M} and ask true.`;
     eq(['observer', 'noCaller', 'noAction', 'noKey', 'source', 'empty', 'dated'].map((k) => [g[k].outcome, g[k].check, g[k].request, g[k].ok]),
       ['lead', 'caller', 'action', 'key', 'source', 'text', 'title'].map((c) => ['refused', c, null, false]),
-      'request_relay refuses before it writes a request: a conversation the caller observes, a caller or a conversation that is no key, an action '
+      'request_relay refuses before it writes a request: a conversation the caller observes, a caller or a conversation that is not a key, an action '
         + 'other than send and rename, a source no supervisor reaches, an empty text and a title the rules refuse');
     eq([g.observer.reason, g.observer.said, g.source.said, g.empty.said, /^Not done: the title has "2026-11-30", a date, which goes stale/.test(g.dated.said)],
       [observed, `Not sent: ${observed}`, 'Not done: a supervisor cannot send to conversations of gemini.', 'Not done: the message is empty.', true],
       'the reasons are steward-relay.py\'s, with the supervise tool named where the script names a command');
-    eq([g.usersTitle.check, g.usersTitle.said.endsWith('. Suggest the title to the user in your reply instead. Once they agree, rename it with supervise_relay, action rename and asked true.'),
+    eq([g.usersTitle.check, g.usersTitle.said.endsWith('; suggest the new title in your reply instead. Once the user agrees, rename it with supervise_relay, action rename and asked true.'),
       /the user named this conversation/.test(g.usersTitle.said)], ['title', true, true],
     'a rename of a conversation whose title the user set says to suggest it first and how to rename once the user agrees, with the tool');
     eq([req(g.asked.request), g.askedNotRecorded], [{ id: true, action: 'rename', to: CXM, text: 'Parser port', at: true, steward: CX, term: 2, asked: true, source: 'codex',
       caller: CX, via: 'tool', call: { tool: 'supervise_relay', text: 'Parser port', to: CXM, action: 'rename', asked: true }, seq: 1 }, false],
-    'a rename the user asked for goes past the user\'s title with asked and no saidAt, carries the source of another agent\'s conversation, and is not recorded as the supervisor\'s');
+    'a rename the user asked for is not stopped by the user\'s title, has asked and no saidAt, carries the source of another agent\'s conversation, and is not recorded as the supervisor\'s');
     eq([g.renamed.said, g.recorded, /^Your last rename or title suggestion was under a minute ago\..*\nRenamed\.$/s.test(g.renamedAgain.said)],
       ['Renamed. It is now ticked for you in the Supervisor panel.', CXM, true],
       'a supervisor\'s own rename is recorded in its titling record, named after its key, and the next one within 30 minutes says to ask the user first');
@@ -222,7 +222,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
         call: { tool: 'supervise_manage', text: '', op: 'all', key: '', value: 'on' }, seq: 1 }, 'Done: Turned on.'],
     'request_manage writes the change of list with no lead term, the conversation as named or on or off in `to`, and the call with op, key and value');
     eq([g.manageUntaken.outcome, ['noOp', 'noName', 'noValue'].map((k) => [g[k].check, g[k].said])],
-      ['untaken', [['op', "Not done: there is no op 'close'; it is take, drop, all or new."], ['key', 'Not done: no conversation was named.'],
+      ['untaken', [['op', "Not done: there is no op 'close'; use take, drop, all or new."], ['key', 'Not done: no conversation was named.'],
         ['value', 'Not done: op all takes on or off.']]],
       'request_manage comes back untaken when no window takes it, and refuses an op it does not know, no conversation, and a switch that is neither on nor off');
 
@@ -235,7 +235,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
     eq([g.noTicket.said, g.already.outcome, g.already.said, g.already.ok, g.already.request],
       [`Not done: you have not asked the user whether to take over "Fix the build". Ask the user again with supervise_take_lead, key ${M} and ask true.`,
         'already', 'You already lead "Port the parser"; act on it as the user asked.', true, null],
-      'a take-over the user was not asked about is refused before a request is written, and one of a conversation the caller leads already writes none');
+      'a take-over the user was not asked about is refused before a request is written, and one of a conversation the caller already leads writes no request');
     eq([g.pending.said, g.leadNow.said],
       [`Agreed: "Release supervisor" (${LEAD}) is asked to hand "Fix the build" over to you, and leads it until then, at most 10 minutes. A notice tells you when you lead it; send it nothing before that.`,
         'You lead "Fix the build" now. A notice asks you to tell the conversation so; do that before you go on with what the user asked.'],
@@ -248,11 +248,11 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       `Handed over: "Port the parser" is not open in a VS Code window, so it is shown the note at its next turn; "OpenCode supervisor" (${OC}) leads it now and you observe it.`, true],
     'request_hand_over writes the note with the lead term and says who leads the conversation now, also when the note waits for its next turn');
     eq([g.notTheLead.said, g.noNote.said, g.handUnclear.outcome],
-      [`Not done: Only "Codex supervisor" (${CX}), the lead handing "Port the parser" over, can hand it over.`, 'Not done: the note is empty.', 'unclear'],
-      'a hand-over by anyone but the lead handing the conversation over, or with no note, is refused; one taken without an answer is unclear');
+      [`Not done: Only "Codex supervisor" (${CX}), the lead handing "Port the parser" over, can call supervise_hand_over for it.`, 'Not done: the note is empty.', 'unclear'],
+      'a hand-over by anyone but the outgoing lead, or with no note, is refused; one taken without an answer is unclear');
   }
 
-  /* ── steward-relay.py through the functions: the request it always wrote, with caller, via and call ── */
+  /* ── steward-relay.py through the functions ── */
   {
     const data = tmp('requests-relay');
     fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify(table({ leads: { [M]: { lead: LEAD, term: 3, at: 1, why: 'first',
@@ -306,7 +306,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
       [0, sorted(Object.assign({}, base, { action: 'hand-over', to: M, text: 'Over to the night supervisor.', term: 3,
         call: { tool: 'supervise_hand_over', text: 'Over to the night supervisor.', key: M } }))]],
     'steward-relay.py writes each of its plain message, rename, --take, --all, --take-lead and --hand-over requests with the fields it always had, '
-      + 'and caller, "command" as via and the call as the command got it');
+      + 'and caller, "command" as via and the call as given');
     eq(runs.map((r) => r.out), ['Sent: it was typed into the conversation\'s message input and sent as the user\'s message.', 'Renamed.', 'Done: submitted.',
       'Done: submitted.', 'Not done: submitted.', `Handed over: the note was sent to "Fix the build", and "Night supervisor" (${OBS}) leads it now; you observe it.`],
     'and prints what it always printed for the window\'s answer');
