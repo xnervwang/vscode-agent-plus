@@ -46,6 +46,9 @@ const MEMBERS = ['extensions', 'start', 'settings', 'stop', 'open', 'send', 'las
    kinds of bar are checked. */
 const COLOURS = { 'claude-code A': 'purple', 'opencode-plus A': 'orange', 'claude-code B': 'cyan' };
 const SCALE = 2;
+/* The smallest window, in CSS pixels, the cells run in. The agents' own window tests draw theirs at 1600 x 1000; in a
+   much smaller one an agent's page in the editor can be as narrow as its side bar's, which a module tells it apart by. */
+const MIN_WINDOW = [1280, 800];
 const NO_PROXY_TO = 'http://127.0.0.1:9';
 const ASK_TOKEN = 'Some features add text to the agent\'s context and use tokens.';
 const CORE = 'const core = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
@@ -204,6 +207,15 @@ async function windowStage({ agents, p, exe, out, playwright, dev, optsOf, root,
   const { page, call } = w;
   try {
     await w.hostUp();
+    const [wide, high] = await page.evaluate(() => [innerWidth, innerHeight]);
+    console.log(`window ${wide} x ${high} CSS pixels`);
+    if (wide < MIN_WINDOW[0] || high < MIN_WINDOW[1]) {
+      throw new Error(`the window is ${wide} x ${high} CSS pixels, smaller than ${MIN_WINDOW.join(' x ')}`
+        + (LOOK ? `; --look draws it at scale ${SCALE}, so the screen has to be at least ${MIN_WINDOW[0] * SCALE} x ${MIN_WINDOW[1] * SCALE} (xvfb-run -s '-screen 0 3200x2000x24')` : ''));
+    }
+    /* No cell uses the side bar, and the agents' pages often share the editor in two groups: Claude Code locks the
+       group its tabs are in (claudeCode.lockEditorGroups), so another agent's page opens in a group beside it. */
+    await call('await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;');
     await page.mouse.move(5, 5);
     await cells({ agents, p, out, shotsDir, page, call, results });
   } finally {

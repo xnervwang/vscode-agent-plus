@@ -15,11 +15,17 @@ node test/vscode/peers.js build/xnervwang.agent-plus-<version>.vsix --local --lo
 ```
 
 As with `test/vscode/run.js`, Node must be able to find `@vscode/test-electron` and `playwright-core` on `NODE_PATH`.
-On Linux, run with a display:
+On Linux, run with a display. `--look` draws the window at twice its size, so the screen is twice as wide and twice as
+high as without it:
 
 ```bash
-xvfb-run -a -s '-screen 0 1600x1000x24' node test/vscode/peers.js build/xnervwang.agent-plus-<version>.vsix --local --look --out <folder>
+xvfb-run -a -s '-screen 0 3200x2000x24' node test/vscode/peers.js build/xnervwang.agent-plus-<version>.vsix --local --look --out <folder>
 ```
+
+The runner stops if the window is smaller than 1280 x 800 CSS pixels. In a smaller window an agent's page in the
+editor can be as narrow as the one in its side bar, and a module may not tell the two apart. For the same reason the
+runner closes the primary side bar once the window is up: Claude Code locks the editor group its tabs are in, so
+another agent's page often opens in a second group beside it.
 
 | Item | Rule |
 |---|---|
