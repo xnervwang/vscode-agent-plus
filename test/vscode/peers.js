@@ -169,7 +169,13 @@ async function main() {
   const by = (r) => results.filter((c) => c.result === r).length;
   console.log(`\npeers: ${passed} passed, ${failed} failed; cells ${by('pass')} pass, ${by('fail')} fail, ${by('not run')} not run; table in ${path.join(out, 'peers.md')}`);
   process.exitCode = failed ? 1 : 0;
-  if (!out.startsWith(root + path.sep) && process.env.CI !== 'true' && !process.env.AGENT_PLUS_UI_KEEP) fs.rmSync(root, { recursive: true, force: true });
+  if (!out.startsWith(root + path.sep) && process.env.CI !== 'true' && !process.env.AGENT_PLUS_UI_KEEP) {
+    fs.rmSync(root, { recursive: true, force: true });
+    /* A process the window started can still be exiting and write under HOME once the folder is gone (Codex writes its
+       thread-writer lock), so the folder is removed again after a moment. */
+    await sleep(5000);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 }
 
 async function windowStage({ agents, p, exe, out, playwright, dev, optsOf, root, results }) {
