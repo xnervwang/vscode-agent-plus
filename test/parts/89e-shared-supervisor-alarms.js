@@ -6,8 +6,8 @@
 /*
  * The supervisor skill's alarms: for one result a command can check, a background command that exits when it is in
  * instead of an alarm; one every 15 to 30 minutes while a plan row waits on something no command checks, deleted once
- * none does; one every 5 minutes while the user is away, until the user says to stop and made again when it expires
- * before then; never two at once. Codex's fill says the same of its wake-up.
+ * none does; one every 5 minutes while the user is away, until the user says to stop; never two at once.
+ * The 5-minute one is set again if it expires before the user is back, in Claude Code's fill and in Codex's.
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,14 +28,12 @@ module.exports = async ({ eq, root }) => {
     '`CronList`', '`CronCreate`', 'not a message from the user'];
   eq([!!alarms.trim(), want.filter((x) => !alarms.includes(x))], [true, []],
     'the supervisor skill has an Alarms section: a background command for one awaited result, an alarm every 15 to 30 minutes '
-      + 'for rows on build or other that no command checks, one every 5 minutes while the user is away, made again when Claude Code '
-      + 'deletes it, when to delete each, one alarm at a time, and a prompt that says it is not the user');
+      + 'for rows on build or other that no command checks, one every 5 minutes while the user is away, when to delete each, one '
+      + 'alarm at a time, and a prompt that says it is not the user');
 
-  /* Codex Plus deletes a wake-up seven days after it is set and says nothing, so the fill says to set it again in time. */
   const wakeups = section(rendered('codex'));
   const codex = ['`set_wakeup`', '`clear_wakeup`', 'expires seven days after it was set', 'leaving or going to sleep',
     'every 5 minutes', 'when the user tells you to stop', 'set the 15-to-30-minute wake-up again', 'set it again before then'];
   eq([!!wakeups.trim(), codex.filter((x) => !wakeups.includes(x))], [true, []],
-    "Codex's supervisor skill has an Alarms section with its wake-up: every 5 minutes while the user is away, until they say "
-      + 'to stop, and set again before its seven days are up');
+    "Codex's fill tells a supervisor to set its 5-minute wake-up again before the seven days are up");
 };
