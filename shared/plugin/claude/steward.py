@@ -8,7 +8,7 @@
 state of each; for a managed conversation, name its lead, the one steward that acts on it.
 
     python3 steward.py [<plugin data directory>] < hook input
-    python3 steward.py --key <key> [<plugin data directory>]
+    python3 steward.py --key <key> [--list] [<plugin data directory>]
 
 Claude Code runs it as a hook: it takes the conversation's session id from the hook's input and prints the hook's
 output. Codex Plus and OpenCode Agent Plus run it with --key, the key of their conversation ("codex:<thread>",
@@ -16,6 +16,8 @@ output. Codex Plus and OpenCode Agent Plus run it with --key, the key of their c
 to add to the turn. The table is then read from Claude Code Plus's plugin data directory (steward_table.claude_data_dir())
 and the directory given is that agent's own, where its plans and their compaction marks are. The words that name what a
 supervisor runs name steward-relay.py for a Claude Code conversation and the supervise_* tools for another agent's.
+With --list it gives the whole list whatever the last turn saw, and records nothing, so that a tool listing the
+conversations on request leaves the next turn's account of what changed as it was.
 
 Claude Code Plus's Supervisor panel keeps who manages whom in stewards.json in this plugin's data directory
 (src/stewards.js in the extension).
@@ -231,9 +233,9 @@ def tell_key(tell):
     return "%s:%s" % (tell["at"], hashlib.sha1(tell["text"].encode("utf-8")).hexdigest()[:8])
 
 
-def managed_note(directory, sid, table, compacted):
+def managed_note(directory, sid, table, compacted, record=True):
     """What managed conversation `sid` is told this turn about its lead, or "". The told file in TOLD_DIR keeps a
-    record of it."""
+    record of it, unless `record` is false."""
     entry = steward_table.lead_entry(table, sid) or {}
     over = steward_table.stewards_of(table, sid)
     tell = entry.get("tell")
@@ -263,13 +265,13 @@ def managed_note(directory, sid, table, compacted):
         open_now = lead_open(directory, lead)
         lines.append(watched(lead, table, open_now, sid) if first or changed or told.get("compacted", "") != compacted
                      else still_led(lead, table, open_now))
-    record = {"lead": lead, "term": term, "title": title if lead else "", "tell": shown, "compacted": compacted}
-    if record != told:
+    kept = {"lead": lead, "term": term, "title": title if lead else "", "tell": shown, "compacted": compacted}
+    if record and kept != told:
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
         except OSError:
             pass
-        write_quietly(path, json.dumps(record, ensure_ascii=False))
+        write_quietly(path, json.dumps(kept, ensure_ascii=False))
     return "\n".join(lines)
 
 
@@ -386,14 +388,15 @@ def compacted_mark(directory, sid, table, own=None):
         return ""
 
 
-def turn_text(sid, directory, own=None):
-    """What this turn of conversation `sid` (a key) is told, or "". `directory` holds the supervisors' table."""
+def turn_text(sid, directory, own=None, record=True):
+    """What this turn of conversation `sid` (a key) is told, or "". `directory` holds the supervisors' table. Without
+    `record`, the whole list as it is now, with nothing about the previous turn and nothing written."""
     table = steward_table.read(directory)
     elsewhere = steward_table.is_other(sid)
     ids, names, paths = managed_by(table, sid)
     compacted = compacted_mark(directory, sid, table, own)
     if not ids:
-        return managed_note(directory, sid, table, compacted)
+        return managed_note(directory, sid, table, compacted, record)
     now = states()
     if any(steward_table.is_other(m) for m in ids):
         found = agent_states.read()
@@ -407,6 +410,8 @@ def turn_text(sid, directory, own=None):
             last = json.load(fh)
         last = last if isinstance(last, dict) else {}
     except (OSError, ValueError):
+        last, known = {}, False
+    if not record:
         last, known = {}, False
     # Older builds stored the states map on its own.
     seen = last.get("states") if isinstance(last.get("states"), dict) else ({} if "digest" in last else last)
@@ -422,9 +427,11 @@ def turn_text(sid, directory, own=None):
     version = skill_version()
     if version and known and last.get("skill") != version:
         text += "\n" + (SKILL_CHANGED_ELSEWHERE if elsewhere else SKILL_CHANGED) % version
-    note = managed_note(directory, sid, table, compacted)
+    note = managed_note(directory, sid, table, compacted, record)
     if note:
         text += "\n" + note
+    if not record:
+        return text
     write_quietly(seen_path, json.dumps({"states": {m: now.get(m, STOPPED) for m in ids}, "digest": digest, "compacted": compacted,
                                          "skill": version, "roles": {m: roles[m][0] for m in ids}}))
     return text
@@ -444,10 +451,11 @@ def main(argv=None):
     if "--key" in args:
         i = args.index("--key")
         key = steward_table.managed_id(args[i + 1]) if i + 1 < len(args) else ""
-        if not key:
-            sys.stderr.write("usage: steward.py --key <key> [<plugin data directory>]\n")
+        rest = [a for a in args[:i] + args[i + 2:] if a != "--list"]
+        if not key or any(not os.path.isabs(a) for a in rest):
+            sys.stderr.write("usage: steward.py --key <key> [--list] [<plugin data directory>]\n")
             return 2
-        text = turn_text(key, steward_table.claude_data_dir(), own_dir(args[:i] + args[i + 2:]))
+        text = turn_text(key, steward_table.claude_data_dir(), own_dir(rest), "--list" not in args)
         if text:
             print(text)
         return 0
