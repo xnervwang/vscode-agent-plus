@@ -1,0 +1,43 @@
+{
+  "name": "peer-opencode-plus",
+  "displayName": "Agent Plus peer test: OpenCode stand-in",
+  "description": "A stand-in for OpenCode's extension in test/vscode/peers.js: a conversation source that sends and receives messages between conversations.",
+  "publisher": "agent-plus-test",
+  "version": "0.0.1",
+  "private": true,
+  "license": "BSD-3-Clause",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "main": "extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionDependencies": [
+    "xnervwang.agent-plus"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "The peer test runs in a trusted window only."
+    }
+  },
+  "agentPlus": {
+    "protocol": 1
+  },
+  "contributes": {
+    "configuration": {
+      "title": "OpenCode (peer test stand-in)",
+      "properties": {
+        "agentPlusPeerTest.opencodePlus.control": {
+          "type": "string",
+          "default": "",
+          "description": "The folder through which the stand-in module of test/vscode/peers.js drives this extension."
+        }
+      }
+    }
+  }
+}
