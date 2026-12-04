@@ -21,6 +21,7 @@ const dependents = require('./dependents');
 const compat = require('./compat');
 const PACKAGE = require('../package.json');
 const noticeTime = require('./notice-time');
+const confirmRequest = require('./confirm-request');
 
 const FAMILY = 'agent-plus';
 /*
@@ -153,6 +154,9 @@ function start(context, log, opts = {}) {
       return Promise.resolve(views.answerDraft(target)).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
     } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
   };
+  /* confirmRequest(sourceId, sessionId, kind, text, details) resolves to a boolean and never rejects (docs/protocol.md,
+     src/confirm-request.js). */
+  const confirm = confirmRequest.create({ registry, trusted: () => host.trusted(), closing: () => closing, say });
   /* Asks only a source registered in this window; anything but an absolute path comes back as ''. */
   const planPathOf = (a, b) => {
     const one = a && typeof a === 'object';
@@ -452,6 +456,8 @@ function start(context, log, opts = {}) {
     deliver: deliverTo,
     /* With 'answerDraft'. */
     answerDraft: answerDraftTo,
+    /* With 'confirmRequest': whether that conversation made that supervisor's request, by its source's madeRequest. */
+    confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(sourceId, sessionId, kind, text, details),
     /* With 'planPathOf'. */
     planPathOf,
     /* With 'stewards': the steward of that conversation, its lead when a source marks one, as a frozen

@@ -445,8 +445,9 @@ function create(host, opts = {}) {
   const withQuestions = (sourceId, list) => list.map((c) => (c.running && c.lastUserAt > 0
     ? conversations.withPlan(c, planOf(sourceId, c.sessionId).plan) : c));
   /* The list given to a dependent extension that links to conversations (src/host.js): each source's machine-wide list
-     and this window's, each conversation once, with the title colour the user gave it in any project's session list.
-     Listeners hear of a change only when a conversation comes, goes, or changes its title, folder or colour. */
+     and this window's, each conversation once, with the title colour the user gave it in any project's session list,
+     and `supervises: true` when its source lists 'supervise' in the features read on that pass. Listeners hear of a
+     change only when a conversation comes, goes, or changes its title, folder or colour. */
   const everyone = host.everyone || { wanted: () => false, set() {} };
   let everyoneKey = JSON.stringify([]);
   const publishEveryone = (gathered) => {
@@ -455,13 +456,14 @@ function create(host, opts = {}) {
     try { colors = sessionStore.colorsIn(shared(sessionStore.STORE_DIR)); } catch (_) { /* listed without colours */ }
     for (const { entry, list, all } of gathered) {
       const label = sources.labelOf(entry.source);
+      const supervises = sources.supports(entry.source, 'supervise');
       for (const c of all.concat(list)) {
         const key = entry.id + '\n' + c.sessionId;
         if (seen.has(key)) continue;
         seen.add(key);
         const color = colors.get(sessionStore.keyOf(entry.id, c.sessionId));
         out.push(Object.assign({ sourceId: entry.id, label, sessionId: c.sessionId, title: c.title, steward: c.steward, cwd: c.cwd,
-          lastActiveAt: c.lastActiveAt }, color ? { color } : {}));
+          lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}));
       }
     }
     const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '']));

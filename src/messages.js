@@ -231,8 +231,20 @@ function within(p, ms, fallback, later = setTimeout, cancel = clearTimeout) {
 }
 
 /*
- * What one window does with the requests. `deliver(target)` is deliver() with the record marked as a message;
- * `index()` gives every conversation this window knows of, on this machine, as
+ * The source's madeRequest, read once, as a function (sessionId, kind, text, details) that resolves to true only when
+ * the source answers `true`, or a promise of it, within `ms`; any other answer, a throw, a rejection or no answer in
+ * time is false. Null when the source gives no madeRequest. src/confirm-request.js asks it the same way.
+ */
+function madeRequestOf(source, { ms = VERIFY_MS, later = setTimeout, cancel = clearTimeout } = {}) {
+  const made = sources.get(source, 'madeRequest');
+  if (typeof made !== 'function') return null;
+  return (sessionId, kind, text, details) => within(Promise.resolve().then(() => made.call(source, sessionId, kind, text, details)),
+    ms, false, later, cancel).then((v) => v === true);
+}
+
+/*
+ * What one window does with the requests. `registry` holds the registered sources; `deliver(target)` is deliver() with
+ * the record marked as a message; `index()` gives every conversation this window knows of, on this machine, as
  * [{ sourceId, sessionId, title, label, open, running, lastActiveAt, lastUserAt }]; `showsSender(sourceId, sessionId)`
  * whether this window shows that conversation; `claiming()` whether this window may take requests now (not in
  * Restricted Mode, not closing).
@@ -269,11 +281,9 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const text = r.text;
     if (!text.trim()) return refused('the message is empty');
     if (text.length > MAX_TEXT) return refused(`the message is ${text.length} characters long; at most ${MAX_TEXT} fit`);
-    const made = sources.get(from.source, 'madeRequest');
-    if (typeof made !== 'function') return refused(`${from.label}'s extension cannot confirm that this conversation asked to send it`);
-    const confirmed = await within(Promise.resolve().then(() => made.call(from.source, from.sessionId, 'send', text, { to: r.to.trim(), at: r.at, via: r.via })),
-      verifyMs, false, later, cancel);
-    if (confirmed !== true) {
+    const made = madeRequestOf(from.source, { ms: verifyMs, later, cancel });
+    if (!made) return refused(`${from.label}'s extension cannot confirm that this conversation asked to send it`);
+    if (!(await made(from.sessionId, 'send', text, { to: r.to.trim(), at: r.at, via: r.via }))) {
       return refused(`${from.label} found no record that this conversation asked to send this message`);
     }
     const to = party(list, target.sourceId, target.sessionId);
@@ -374,4 +384,4 @@ function writeRequest(home, request, at = Date.now()) {
 }
 
 module.exports = { DIR, FORMAT, GENERIC, PAIRS, MAX_TEXT, DEFAULT_MAX, CLAIM_LATER_MS, VERIFY_MS, LATE_MS, KEEP_MS, MAX_LIST,
-  messagingOf, receivesGeneric, route, readPairs, countMessage, giveBack, writeMax, limitReason, parseKey, createMessages, writeRequest };
+  messagingOf, receivesGeneric, route, readPairs, countMessage, giveBack, writeMax, limitReason, parseKey, madeRequestOf, createMessages, writeRequest };

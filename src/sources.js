@@ -29,9 +29,10 @@ const ACCEPTS = [1];
    mark their lead either way: a core without the feature drops the mark and keeps the order. With 'heldMessage' the
    notices name a wait of kind heldMessage, and a source can drop its agent's own notice of one. With 'messages' the core
    takes the requests that conversations write to message each other and reads a source's `messaging` and
-   `madeRequest` (src/messages.js). */
+   `madeRequest` (src/messages.js). With 'supervise' an allConversations() entry carries `supervises: true` when its
+   source lists 'supervise', and 'confirmRequest' adds confirmRequest() (src/confirm-request.js). */
 const FEATURES = ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage',
-  'messages'];
+  'messages', 'supervise', 'confirmRequest'];
 /* A source never reports `needs`; the host derives it from the questions in the plan. */
 const STATES = ['prompt', 'working', 'unread', 'idle'];
 /* What a conversation is doing; whether it has an unread reply is separate. A source that gives no activity has one
