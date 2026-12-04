@@ -339,6 +339,9 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
   };
   const send = (from, to, text) => within(() => from.agent.m.send(page, from.agent.handle, from.key, to.key, text), 120000, `${from.agent.label}: send()`);
   const lastReceived = (conv) => within(() => conv.agent.m.lastReceived(page, conv.agent.handle, conv.key), 40000, `${conv.agent.label}: lastReceived()`);
+  /* The conversations that have shown a message from another conversation in this run, for what a picture expects
+     above the newest one. */
+  const delivered = new Set();
   /* Waits for `to` to show `text` as its newest message from another conversation, and checks how it is drawn. */
   const received = async (c, from, to, text, kind) => {
     let last = null, error = '';
@@ -347,6 +350,7 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       return last && last.text === text ? last : null;
     }, 40000, 700);
     if (!ok(c, !!got, `${to.title} shows the message`, error || last)) return null;
+    delivered.add(to.key);
     ok(c, got.kind === kind, kind === 'supervisor' ? 'as one from its supervisor' : 'as one from another conversation', got.kind);
     ok(c, typeof got.label === 'string' && got.label.includes(from.title), `labelled with the sender's title, ${from.title}`, got.label);
     const bar = kind === 'supervisor' ? await supervisorBar() : await barOf(from.colour);
@@ -510,6 +514,7 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
         }, 15000, 300);
         ok(c, named, `Agent Plus names ${sup.title} among the supervisors of ${to.title}`, leads);
         const before = attentionOf(to.key);
+        const earlier = delivered.has(to.key);
         const t0 = Date.now();
         const r = await send(sup, to, text);
         c.via = (r && r.via) || '';
@@ -517,7 +522,9 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
         await received(c, sup, to, text, 'supervisor');
         await turned(c, to, before, t0);
         await show(to);
-        await look(c.name, `The editor shows the ${to.agent.label} conversation "${to.title}" in front. Its newest message from another conversation is "${text}", from "${sup.title}", drawn as one from its supervisor: its label names ${sup.title} as the supervisor and says the message did not come from the user, and its bar is the supervisor's purple, not the supervisor's title colour. An earlier message from another conversation above it keeps its own label.`);
+        await look(c.name, `The editor shows the ${to.agent.label} conversation "${to.title}" in front. Its newest message from another conversation is "${text}", from "${sup.title}", drawn as one from its supervisor: its label names ${sup.title} as the supervisor and says the message did not come from the user, and its bar is the supervisor's purple, not the supervisor's title colour. ${earlier
+          ? 'An earlier message from another conversation above it keeps its own label.'
+          : `No earlier cell sent ${to.title} a message, so no other message from another conversation is drawn above it.`}`);
       });
     }
   }
