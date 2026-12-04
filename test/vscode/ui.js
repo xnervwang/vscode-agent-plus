@@ -1958,6 +1958,12 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     conv('sl-month', SLT.month, 'idle', 'stopped', false, { running: false, lastActiveAt: t - 30 * DAY }),
     conv('sl-weeks', SLT.weeks, 'idle', 'stopped', false, { running: false, lastActiveAt: t - 21 * DAY, worktree: 'feature-x', processes: 2 }),
   ];
+  /* The Claude Code and OpenCode stand-ins' lists; `steward` makes the first conversation of each a supervisor. */
+  const slClaude = (t, steward = false) => [conv('cc-1', SLT.cc, 'working', 'working', false, { lastActiveAt: t - 90e3, steward }),
+    conv('cc-2', SLT.ccStop, 'idle', 'stopped', false, { running: false, lastActiveAt: t - 2 * HOUR })];
+  const slOpenCode = (t, steward = false) => [conv('oc-1', SLT.oc, 'idle', 'stopped', false, { running: false, lastActiveAt: t - 150e3, steward }),
+    conv('oc-term', SLT.ocTerm, 'working', 'working', false, { lastActiveAt: t - 200e3, elsewhere: [{ kind: 'terminal', label: 'terminal pts/3', detail: ['opencode in /work/expense-tracker'], running: true }] }),
+    conv('oc-old', SLT.ocOld, 'idle', 'stopped', false, { running: false, lastActiveAt: t - 60 * DAY })];
   const slPlans = (t) => {
     for (const id of ['sl-ask', 'sl-askrun']) writePlan(id, { nodes: [{ title: 'Pick the branch', state: 'waiting', waitingOn: 'user', question: 'Main or the hotfix branch?', since: iso(t - 60e3), opened: iso(t - HOUR) }] });
   };
@@ -1971,15 +1977,12 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     slAt = Date.now();
     slPlans(slAt);
     await conversations(slConvs(slAt));
-    await src('return src.addOther(arg);', [conv('cc-1', SLT.cc, 'working', 'working', false, { lastActiveAt: slAt - 90e3 }),
-      conv('cc-2', SLT.ccStop, 'idle', 'stopped', false, { running: false, lastActiveAt: slAt - 2 * HOUR })]);
+    await src('return src.addOther(arg);', slClaude(slAt));
     /* Opened before the conversations in a terminal and in another window show up. With the newest time of the three,
        it is then first among the open rows whatever 15-minute slots their times fall in. */
     await openConv('sl-run');
-    await src('return src.addThird(arg[0], arg[1]);', [[conv('oc-1', SLT.oc, 'idle', 'stopped', false, { running: false, lastActiveAt: slAt - 150e3 }),
-      conv('oc-term', SLT.ocTerm, 'working', 'working', false, { lastActiveAt: slAt - 200e3, elsewhere: [{ kind: 'terminal', label: 'terminal pts/3', detail: ['opencode in /work/expense-tracker'], running: true }] }),
-      conv('oc-old', SLT.ocOld, 'idle', 'stopped', false, { running: false, lastActiveAt: slAt - 60 * DAY })],
-    { archived: [{ sessionId: 'oc-old', at: slAt - 60 * DAY }], groups: [], pinned: [], colors: {} }]);
+    await src('return src.addThird(arg[0], arg[1]);', [slOpenCode(slAt),
+      { archived: [{ sessionId: 'oc-old', at: slAt - 60 * DAY }], groups: [], pinned: [], colors: {} }]);
     otherWindow(['sl-other']);
     await showSessions('agentPlus.sessions');
     await sideBarWidth(420);
@@ -2061,6 +2064,22 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await sleep(300);
     await look('sessions-elsewhere', { expect: 'The list in the side bar, framed as in the picture before. The rows Open in another window and OpenCode in a terminal stand out as open somewhere else at a glance: an outlined stripe at the start of the row, greyed title and logo, and an icon just before the time at the right (two windows on Open in another window, a terminal on OpenCode in a terminal), while the other rows are not greyed and have no such icon. Judge whether that mark is noticeable without being told to look for it.' },
       sidebarBox());
+
+    /* A supervisor in each of the three agents: a row whose source reports steward true has the crown after its title. */
+    const crowned = (on) => Promise.all([patch('sl-run', { steward: on }), src('return src.setOther(arg[0], arg[1]);', ['claude-code', slClaude(slAt, on)]),
+      src('return src.setOther(arg[0], arg[1]);', ['opencode', slOpenCode(slAt, on)])]);
+    const crowns = () => sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r.querySelector('.sl-crown svg'))
+      .map((r) => [r.querySelector('.sl-title').textContent, r.querySelector('.sl-crown').title]));
+    await crowned(true);
+    const three = await until(async () => { const c = await crowns(); return c.length === 3 && c; }, 15000, 300) || await crowns();
+    check(sameList(three.map((c) => c[0]).sort(), [SLT.run, SLT.cc, SLT.oc].sort()) && three.every((c) => c[1] === 'A supervisor: it looks after other conversations'),
+      'a supervisor\'s row has the crown after its title whichever agent it belongs to, Codex, Claude Code or OpenCode, and no other row has one', three);
+    await sl.evaluate(() => { const r = document.querySelector('.sl-section[data-key="ungrouped"] .sl-row'); if (r) r.scrollIntoView({ block: 'nearest' }); });
+    await sleep(300);
+    await look('sessions-supervisors', { expect: 'The list in the side bar, framed as in the picture before. Three rows have a small yellow crown (a filled crown with three points over a short line) right after the title: Fix the sessions page filter with the Codex logo, A Claude Code conversation with the Claude Code logo and An OpenCode conversation with the OpenCode logo. No other row has a crown. Each crown sits on its title\'s line, does not cover the title or the time, and is easy to see against the row.' },
+      sidebarBox());
+    await crowned(false);
+    check(!!await until(async () => (await crowns()).length === 0, 15000, 300), 'and once the sources report steward false again, no row has a crown', await crowns());
   });
 
   await step('sessions-themes', async () => {
