@@ -349,7 +349,9 @@ class AnswerView {
      keeps a wider margin on the right. */
   @media (max-width: 240px) { body { padding-right: 26px; } }
   #empty { color: var(--vscode-descriptionForeground); margin-top: 4px; }
-  #main { display: none; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
+  /* Like the brief, the question scrolls inside the page's margins: a scroll bar of the whole page would sit in the
+     strip a panel can cut off. */
+  #main { display: none; flex-direction: column; gap: 6px; flex: 1; min-height: 0; overflow: auto; }
   #conversation { font-weight: 600; }
   #row { color: var(--vscode-descriptionForeground); }
   #question { white-space: pre-wrap; }
