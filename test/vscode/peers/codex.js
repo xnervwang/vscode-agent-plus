@@ -3,5 +3,6 @@
 // All rights reserved.
 
 'use strict';
-/* The Codex stand-in module of test/vscode/peers.js (the shared command, as a tool); see stand-in-module.js. */
+/* The Codex stand-in module of test/vscode/peers.js (the shared command and a supervisor's tools, as tools); see
+   stand-in-module.js. */
 module.exports = require('./stand-in-module').standIn('codex');

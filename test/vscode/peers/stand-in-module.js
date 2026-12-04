@@ -11,7 +11,10 @@
  *
  * Its model sends as a real one does: it lists the conversations it can reach and then sends the way that row gives.
  * On a native channel it goes no further than the sentence on how to send there, so send() answers
- * { outcome: 'native', via, instruction } for it, and `standIn` tells the runner to accept that.
+ * { outcome: 'native', via, instruction } for it, and `standIn` tells the runner to accept that. say() types into a
+ * conversation as its user would. The Codex and OpenCode stand-ins give a supervisor's members too (manage, relay, peek,
+ * lastNotice), whose model calls the supervise_* tool in stand-in/supervising.js; the Claude Code one's supervise()
+ * takes a supervisor of any agent (supervisesAnyAgent).
  */
 const fs = require('fs');
 const path = require('path');
@@ -75,8 +78,31 @@ function standIn(sourceId) {
     }),
     draft: (page, handle, key) => read(page, handle, key, () => document.getElementById('draft').value),
     setInbound: (handle, key, how) => handle.ask('inbound', Object.assign({ id: idOf(key) }, how || {})),
+    /* As the user would: types `text` into the conversation and waits for the turn it starts to end. */
+    say: async (page, handle, key, text) => { await handle.ask('say', { id: idOf(key), text }, 30000); },
   };
-  if (sourceId === 'claude-code') mod.supervise = (page, handle, supervisorKey, key) => handle.ask('supervise', { supervisor: idOf(supervisorKey), key });
+  if (sourceId === 'claude-code') {
+    /* The supervisor may be a conversation of any agent; the stand-in plays the part of Claude Code Plus that takes its
+       requests (stand-in/supervising.js). */
+    mod.supervise = (page, handle, supervisorKey, key) => handle.ask('supervise', { supervisor: supervisorKey, key });
+    mod.supervisesAnyAgent = true;
+  } else {
+    /* A supervisor's tools: the model calls one in conversation `supKey` and the call resolves to what it answered. */
+    const tool = (handle, supKey, name, params) => handle.ask('tool', { id: idOf(supKey), tool: name, params }, 150000);
+    Object.assign(mod, {
+      manage: (page, handle, supKey, key, op) => {
+        if (op === 'take' || op === 'drop') return tool(handle, supKey, 'supervise_manage', { op, key });
+        if (op === 'all' || op === 'new') return tool(handle, supKey, 'supervise_manage', { op, value: key });
+        throw new Error(`manage: op is take, drop, all or new, not ${JSON.stringify(op)}`);
+      },
+      relay: (page, handle, supKey, key, text) => tool(handle, supKey, 'supervise_relay', { to: key, text }),
+      peek: (page, handle, supKey, key) => tool(handle, supKey, 'supervise_peek', { key }),
+      lastNotice: (page, handle, supKey) => read(page, handle, supKey, () => {
+        const all = document.querySelectorAll('.entry.notice');
+        return all.length ? all[all.length - 1].querySelector('.text').textContent : null;
+      }),
+    });
+  }
   return mod;
 }
 

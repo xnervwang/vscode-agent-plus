@@ -36,10 +36,13 @@ another agent's page often opens in a second group beside it.
 | `--vscode <executable>` | Use a VS Code executable already on disk. By default the runner downloads the newest stable release. |
 | `--local` | Required outside CI. |
 
-If you omit a module, its stand-in plays that agent. A run can mix real modules and stand-ins. Pair cell names have the
-form `<sender>-to-<receiver>`, using the agent IDs `claude-code`, `codex` and `opencode-plus`. For example,
-`codex-to-claude-code` selects the cell where Codex sends to Claude Code. The other cells are `bypass`, `limit` and
-`supervisor`.
+If you omit a module, its stand-in plays that agent. A run can mix real modules and stand-ins. Pair cell names use the
+form `<sender>-to-<receiver>` with the agent IDs `claude-code`, `codex` and `opencode-plus`. For example,
+`codex-to-claude-code` selects the cell where Codex sends to Claude Code.
+
+`--cells supervises` selects the four cells with a supervisor of another agent: `codex-supervises-claude-code`,
+`codex-supervises-opencode-plus`, `opencode-plus-supervises-codex` and `opencode-plus-supervises-claude-code`. The other
+cells are `bypass`, `limit` and `supervisor`.
 
 The runner sets `agentPlus.webviewRequestLimit` to `leave` so it does not change the VS Code installation's files.
 As in `test/vscode/run.js`, `HOME` and VS Code's folders point into a new folder under `RUNNER_TEMP` or the system's
@@ -48,7 +51,8 @@ temporary folder. The runner removes that folder at the end unless `--out` point
 
 The `--out` folder contains:
 
-- `peers.md`: one row per sender and one column per receiver, followed by the three other cells and any failures.
+- `peers.md`: one row per sender and one column per receiver, followed by results for `bypass`, `limit` and
+  `supervisor`, a table of the four cells selected by `--cells supervises`, and any failures.
 - `peers.json`: the same results as data.
 - `shots/`: a picture of the whole window for each cell.
 - `logs/`: VS Code's logs.
@@ -88,6 +92,41 @@ A real module must send on the native channel. An outcome of `native` fails its 
 | `limit` | The runner sets `agentPlus.messages.maxInARow` to `1` and waits for the window to write `1` to `~/.agent-work-plan/messages/pairs.json`. `OpenCode A` then sends twice to `Codex A`. The first message must be `submitted` and shown. The second must be `refused`; if `send()` gives a reason, it must name `maxInARow`. The receiver must still show the first message. The runner restores the setting afterwards. |
 | `supervisor` | The module that provides `supervise()` makes its `B` conversation the supervisor of `OpenCode A` (Claude Code Plus cannot yet supervise a Codex conversation). Agent Plus's `stewardsOf()` must name that conversation. Its message to `OpenCode A` must be `submitted` and shown with `kind` set to `supervisor` and the purple bar of a supervisor's own message (`#c084fc` in a dark theme, `#7c3aed` in a light one), not the supervisor's title colour. The turn must meet the same attention file checks as the pairs. If no module provides `supervise()`, the runner reports the cell as not run. |
 
+### Supervisors of other agents
+
+Agent Plus describes the protocol in `docs/protocol.md` under "Supervisors in any agent". Claude Code Plus keeps the
+supervisors' table and carries out their requests in its VS Code window. A run that tests Claude Code Plus itself needs
+the real Claude Code module.
+
+Before the supervisor's first cell, its module opens the supervisor conversation with `open()`, which types the title in
+the Supervisor column below as the user's first message.
+
+| Cell | Supervisor | Looked after |
+|---|---|---|
+| `codex-supervises-claude-code` | `Codex supervisor` | `Claude Code A` |
+| `codex-supervises-opencode-plus` | `Codex supervisor` | `OpenCode B` |
+| `opencode-plus-supervises-codex` | `OpenCode supervisor` | `Codex B` |
+| `opencode-plus-supervises-claude-code` | `OpenCode supervisor` | `Claude Code A` |
+
+A cell runs only if Agent Plus lists both core features, `'supervise'` and `'confirmRequest'`, and each module provides
+the members the cell needs (see "What a module gives"):
+
+- the supervisor's module: `manage`, `relay`, `peek` and `lastNotice`;
+- the looked-after conversation's module: `say`;
+- the Claude Code module: `supervise`, with `supervisesAnyAgent` set.
+
+Otherwise the runner reports the cell as not run and names each missing member and its module.
+
+Each cell runs these steps in order:
+
+| Step | Rule |
+|---|---|
+| Tick | The Claude Code module's `supervise()` makes the supervisor the conversation's lead, as the user does in the Supervisor panel. Agent Plus's `stewardsOf()` must list the supervisor with `lead` set to `true`. The supervisor's entry in `allConversations()` must have `supervises: true`. Claude Code Plus tells a lead about a turn the user typed only if an open row in the lead's plan names the looked-after conversation. The runner writes the supervisor's plan at the path `planPathOf()` returns. It includes one open row with the conversation's title and key. If `planPathOf()` returns no path, the runner notes this in the result. |
+| Pass on | `relay()` sends a message for the user and must return the `supervise_relay` tool's answer, starting with `Sent: `. `lastReceived()` must return the message with `kind` set to `supervisor`, a `label` containing the supervisor's title, and the supervisor's purple bar. Agent Plus counts the message as the user's own (see `docs/protocol.md`, `lastTurnByUser` under Conversations and User message time under Messages in a row). The turn it starts must advance `lastUserAt` in the attention file. The file must not report `lastTurnByUser` as `false`. |
+| Peek | `peek()` must name the conversation by its title in quotes. An answer of `Not done` fails the check. The `latest reply:` line must be followed by a reply; `(none found)` fails the check. The reply is to the message the supervisor passed on, which counts as the user's last message. |
+| Notice | `say()` types a line into the conversation. The attention file must report the turn as the user's. Within 90 seconds after `say()` returns, `lastNotice()` must return a new notice that starts with `Supervisor notice from `, contains the conversation's session ID and quotes the line typed. Agent Plus's supervisor skill (`shared/plugin/skills/supervisor/SKILL.md`) describes this notice under "A turn the user typed directly". |
+| List | After `manage(..., 'drop')`, `stewardsOf()` must no longer list the supervisor. After `manage(..., 'take')`, it must list the supervisor again. Both `manage()` calls must answer `Done: `. Claude Code Plus makes either change only if the user's latest message in the supervisor conversation is less than 30 minutes old. If the message is older, the runner notes this in the result. Each cell ends with a final `drop`. `Claude Code A` is looked after in two cells, so the runner takes it off the supervisor's list at the end of each cell. |
+
 ## What a module gives
 
 A module file exports an object with these members:
@@ -103,14 +142,33 @@ A module file exports an object with these members:
 | `lastReceived(page, handle, key)` | Returns a `Promise` for `{ text, kind, label, barColor }` for the newest message from another conversation shown on the conversation's page, or `null` if there is none. `text` excludes the first line. `kind` is `peer` or `supervisor`. `label` is the label as drawn, and `barColor` is the bar's computed colour (`rgb(...)`). |
 | `draft(page, handle, key)` | Returns a `Promise` for the text in the conversation's input box. |
 | `setInbound(handle, key, { mode, crossSessionInbound })` | Sets how the conversation takes messages and returns a `Promise`. `mode` is `bypass` (the agent bypasses permission prompts) or `default`. Claude Code's `crossSessionInbound` setting takes `accept`, `hold` or `refuse`. |
-| `supervise(page, handle, supervisorKey, key)` | Optional. Makes `supervisorKey`, a conversation of this agent, the lead supervisor of `key`. Returns a `Promise`. Only Claude Code keeps supervisors. |
+| `supervise(page, handle, supervisorKey, key)` | Optional. Makes `supervisorKey` the lead supervisor of `key`. In Claude Code Plus's Supervisor panel, the user does this by ticking `key` for that supervisor. Returns a `Promise`. Only Claude Code keeps the supervisors' table. Without `supervisesAnyAgent`, `supervisorKey` must name a conversation of this agent. |
+| `supervisesAnyAgent` | Optional. Set to `true` if `supervise()` accepts a supervisor key from another agent, starting with `codex:` or `opencode-plus:`. For all four cells, the Claude Code module must export `supervisesAnyAgent` as `true`. |
+| `say(page, handle, key, text)` | Optional. Types `text` into the conversation's message box as the user would and sends it. Returns a `Promise` that resolves when the resulting turn ends. In the four cells with a supervisor of another agent, the looked-after conversation's module must provide this member. |
+| `manage(page, handle, supKey, key, op)` | Optional. In `supKey`, a conversation of this agent, the fake model calls `supervise_manage` in its own turn. For `op` values `take` and `drop`, `key` names the conversation. For `all` and `new`, the Supervisor panel's "All, including new ones" and "New conversations" switches, set `key` to `on` or `off`. Returns a `Promise` for the text of the tool's answer. |
+| `relay(page, handle, supKey, key, text)` | Optional. Works like `manage()` but calls `supervise_relay` to pass `text` on to `key` for the user. |
+| `peek(page, handle, supKey, key)` | Optional. Works like `manage()` but calls `supervise_peek` to read the title, state, plan and latest reply of `key`. |
+| `lastNotice(page, handle, supKey)` | Optional. Returns a `Promise` for the text of the newest supervisor notice or hand-off on the page for `supKey`, including its first line. The result is `null` if the page has neither. A notice starts with `Supervisor notice from `. A hand-off starts with `Handoff from `. |
 | `ready(page, handle)` | Optional. Called once for each module after the window opens and before any conversation does. Use it to close what the extension shows on a first start, such as a dialog that would cover the window for the other modules. Returns a `Promise`. |
 | `standIn` | Optional. Set to `true` only for stand-ins. |
 
-`opts` is `{ home, folder, out }`: `home` is the `HOME` shared by VS Code and the three agents, `folder` is the
-workspace folder the window opens, and `out` is the module's own results folder. The time limit per call is 10
-minutes for `extensions()`, 2 minutes for `start()` and `send()`, 150 seconds for `open()`, 40 seconds for
-`lastReceived()` and `draft()`, and 30 seconds for `settings()`, `stop()`, `setInbound()` and `supervise()`.
+`opts` has three members:
+
+- `home`: the `HOME` that VS Code and the three agents share.
+- `folder`: the workspace folder the window opens.
+- `out`: the module's own results folder.
+
+Each call has a time limit:
+
+| Member | Time limit |
+|---|---|
+| `extensions()` | 10 minutes |
+| `manage()`, `relay()`, `peek()` | 3 minutes |
+| `start()`, `send()` | 2 minutes |
+| `ready()` | 60 seconds |
+| `open()`, `say()` | 150 seconds |
+| `lastReceived()`, `draft()`, `lastNotice()` | 40 seconds |
+| `settings()`, `stop()`, `setInbound()`, `supervise()` | 30 seconds |
 
 ## The real modules
 
@@ -132,11 +190,13 @@ In `test/vscode/peers/`, `stand-in-module.js` makes the three stand-in modules:
 
 Each module loads `test/vscode/peers/stand-in/<agent id>/` as a development extension. The three extensions share
 `test/vscode/peers/stand-in/source.js`. Each registers a conversation source for its agent with the `messages` feature
-and `generic` set to `true`. Claude Code's stand-in also registers the native channel `claude-code-send-message` and
-keeps supervisors through the `stewards` and `stewardList` features.
+and sets `generic` to `true`. Claude Code's stand-in also registers the native channel `claude-code-send-message` and
+keeps the supervisors' table through the `stewards` and `stewardList` features. Like Claude Code, it uses UUIDs for
+conversation session IDs. The Codex and OpenCode stand-ins list `supervise`.
 
 Each conversation has a webview tab with the user's and agent's lines and an input box. A message from another
-conversation appears in a shaded box with a label and a bar in the sender's title colour.
+conversation appears in a shaded box with a label and a bar in the sender's title colour, or in the supervisor's purple
+for a message from the conversation's supervisor.
 
 In place of a fake backend, the module drives its extension through a control folder
 (`test/vscode/peers/control.js`). A user setting from `settings()` names that folder. The stand-in's model writes list
@@ -144,6 +204,38 @@ and send requests to `~/.agent-work-plan/messages/` and waits for the answer the
 `shared/plugin/hooks/messaging.py` does. Its `madeRequest()` confirms only a request the conversation made with that
 text.
 
-A message from another conversation starts a turn with `lastTurnByUser` set to `false` and leaves `lastUserAt`
-unchanged. If the conversation is in `bypass` mode or `crossSessionInbound` is `hold`, the message goes into the input
-box only (`drafted`). With `crossSessionInbound` set to `refuse`, the conversation turns it down (`notReceived`).
+| What comes in | What the stand-in does |
+|---|---|
+| A message from another conversation | Starts a turn with `lastTurnByUser` set to `false` and leaves `lastUserAt` unchanged. |
+| The same, in `bypass` mode or with `crossSessionInbound` set to `hold` | Puts the message in the input box only (`drafted`). |
+| The same, with `crossSessionInbound` set to `refuse` | Turns the message down (`notReceived`). |
+| A notice | Takes it as a message from another conversation and draws it in a dashed box. |
+| A message a supervisor passes on for the user | Takes it as the user's own and draws it with the supervisor's purple bar. |
+| Text typed with `say()` | Takes it as the user's own. |
+
+### Supervisors in the stand-ins
+
+The JavaScript tools in `test/vscode/peers/stand-in/supervising.js` write the same request fields as
+`shared/plugin/hooks/supervising.py` and use the wording from its `describe()` function to report results.
+`supervise_relay` and `supervise_manage` write a request to Claude Code Plus's relay folder,
+`~/.claude/plugins/data/agent-work-plan-claude-code-extras/relay/`, and wait for an answer. `supervise_peek` uses the
+answer format from `shared/plugin/hooks/peeking.py`.
+
+Each Claude Code conversation has a transcript under `~/.claude/projects/`. For Codex and OpenCode, the conversation's
+`planPath()` names the plan. The conversation writes `<session id>.reply.json` beside that plan at the end of each turn.
+`supervise_peek` and Claude Code Plus read the transcript of a Claude Code conversation and the reply file of a Codex or
+OpenCode one.
+
+Claude Code's stand-in handles requests and notices for supervisors that are Codex or OpenCode conversations. The
+stand-in writes the supervisors' table as `stewards.json` version 5, the format Claude Code Plus writes, and updates it
+for `supervise()` calls and requests that change a supervisor's list. For each Codex or OpenCode conversation, the table
+records the plan path from Agent Plus's `planPathOf()`.
+
+The stand-in calls Agent Plus's `confirmRequest()` to ask the supervisor's agent to confirm each request in the relay
+folder from a Codex or OpenCode supervisor. The stand-in carries out the `send` action of `supervise_relay` and the
+`take` and `drop` actions of `supervise_manage`, and refuses other actions. List changes require the user's latest
+message in the supervisor conversation to be less than 30 minutes old.
+
+If a message the lead passes on for the user starts a turn, the stand-in notifies the lead through `deliver()` when the
+turn ends. If the user types a message directly, the stand-in also notifies the lead at the end of that turn, but only
+if an open row in the lead's plan names the looked-after conversation. That notice quotes the first line the user typed.

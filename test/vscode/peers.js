@@ -13,7 +13,10 @@
  * the runner checks what the receiving conversation shows and what Agent Plus's attention file says of the turn it
  * started. Three cells more: a receiver that bypasses permission prompts gets the message in its input box
  * only, a supervisor's message is drawn as one, and with agentPlus.messages.maxInARow at 1 the second message in a row
- * is refused.
+ * is refused. Four cells have a Codex or an OpenCode conversation supervise a conversation of another agent: the user's
+ * tick makes it the lead, it passes a message on for the user, peeks at the reply, is told when the user types in the
+ * conversation directly, and takes the conversation off its list and back (peers/README.md, "Supervisors of other
+ * agents"); Claude Code Plus's window carries out what such a supervisor asks.
  *
  * An agent whose module is not given, by its flag or its AGENT_PLUS_PEER_* variable, is played by its stand-in in
  * peers/. --cells (or AGENT_PLUS_PEER_CELLS) runs only the cells whose names match. The results go to <out>/peers.md
@@ -42,6 +45,18 @@ const AGENTS = [
 ];
 const NATIVE = 'claude-code-send-message';
 const MEMBERS = ['extensions', 'start', 'settings', 'stop', 'open', 'send', 'lastReceived', 'draft', 'setInbound'];
+/* The cells where another agent's conversation supervises: [supervisor's agent, looked-after conversation's agent], and
+   which conversation of each agent is looked after. The supervisors are conversations of their own, opened for these
+   cells, so that none is on another's list. */
+const SUPERVISES = [['codex', 'claude-code'], ['codex', 'opencode-plus'], ['opencode-plus', 'codex'], ['opencode-plus', 'claude-code']];
+const LOOKED_AFTER = { 'claude-code': 'A', codex: 'B', 'opencode-plus': 'B' };
+const SUPERVISOR_MEMBERS = ['manage', 'relay', 'peek', 'lastNotice'];
+/* The core features the cells need (docs/protocol.md, "Supervisors in any agent"). */
+const SUPERVISOR_FEATURES = ['supervise', 'confirmRequest'];
+const NOTICE = 'Supervisor notice from ';
+/* Claude Code Plus takes a change of its list from such a supervisor only within this time of the user's last message
+   in the supervisor conversation. */
+const SAID_MS = 30 * 60000;
 /* The title colours the senders get before the cells, by agent and conversation; the others have none, so that both
    kinds of bar are checked. */
 const COLOURS = { 'claude-code A': 'purple', 'opencode-plus A': 'orange', 'claude-code B': 'cyan' };
@@ -534,6 +549,130 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       });
     }
   }
+
+  /* ── Supervisors of other agents ── */
+  const coreOf = await call(`${CORE} return { version: core.version || '', features: Array.from(core.features || []) };`).catch(() => ({ version: '', features: [] }));
+  const byId = Object.fromEntries(agents.map((a) => [a.id, a]));
+  /* Each supervisor's agent opens one conversation for its cells, "<agent> supervisor"; the user's first message there
+     is what lets it change its list (SAID_MS). */
+  const supervisors = {};
+  const supervisorOf = async (a) => {
+    if (supervisors[a.id]) return supervisors[a.id];
+    const title = `${a.label} supervisor`;
+    const key = await within(() => a.m.open(page, a.handle, title), 150000, `${a.label}: open()`);
+    if (typeof key !== 'string' || !key.startsWith(`${a.id}:`)) throw new Error(`${a.label}: open() gave ${JSON.stringify(key)}, not ${a.id}:<session id>`);
+    console.log(`  ${title}: ${key}`);
+    supervisors[a.id] = { key, title, agent: a, sessionId: key.slice(a.id.length + 1), colour: '' };
+    return supervisors[a.id];
+  };
+  const stewardsNow = (x) => call(`${CORE} return core.stewardsOf(arg[0], arg[1]);`, [x.agent.id, x.sessionId]).catch(() => []);
+  const isOn = (list, s) => (list || []).find((e) => e.sourceId === s.agent.id && e.sessionId === s.sessionId) || null;
+  const tool = (s, name, fn, ms = 180000) => within(fn, ms, `${s.agent.label}: ${name}()`);
+  /* The part of a supervise_peek answer after its "latest reply:" line (peeking.py). */
+  const latestIn = (said) => { const lines = String(said || '').split('\n'); const i = lines.indexOf('latest reply:'); return i < 0 ? '' : lines.slice(i + 1).join('\n').trim(); };
+  for (const [sid, tid] of SUPERVISES) {
+    const S = byId[sid], T = byId[tid];
+    const to = conv(T, LOOKED_AFTER[tid]);
+    const c = cell(`${sid}-supervises-${tid}`, `${S.label} supervisor of a ${T.label} conversation`, null, to);
+    Object.assign(c, { from: `${S.label} supervisor`, fromAgent: sid, supervises: true });
+    if (only && !only.test(c.name)) continue;
+    const missing = [];
+    const lacking = SUPERVISOR_MEMBERS.filter((m) => typeof S.m[m] !== 'function');
+    if (lacking.length) missing.push(`the ${S.label} module gives no ${lacking.join(', ')}`);
+    if (typeof T.m.say !== 'function') missing.push(`the ${T.label} module gives no say`);
+    if (typeof cc.m.supervise !== 'function') missing.push('the Claude Code module gives no supervise');
+    else if (cc.m.supervisesAnyAgent !== true) missing.push('the Claude Code module does not set supervisesAnyAgent, so its supervise may not take another agent\'s supervisor');
+    const features = SUPERVISOR_FEATURES.filter((f) => !coreOf.features.includes(f));
+    if (features.length) missing.push(`Agent Plus ${coreOf.version} lists no ${features.join(' or ')} feature`);
+    if (missing.length) {
+      c.note = missing.join('; ');
+      console.log(`\n── ${c.name}: not run, as ${c.note}`);
+      continue;
+    }
+    await run(c, async () => {
+      const sup = await supervisorOf(S);
+      const short = sup.title.split(' ')[0];
+
+      /* The user ticks the conversation for the supervisor, which leads it. */
+      await within(() => cc.m.supervise(page, cc.handle, sup.key, to.key), 30000, `${cc.label}: supervise()`);
+      let leads = [];
+      const led = await until(async () => { leads = await stewardsNow(to); const e = isOn(leads, sup); return e && e.lead === true ? e : null; }, 15000, 300);
+      ok(c, !!led, `Agent Plus names ${sup.title} the lead supervisor of ${to.title}`, leads);
+      let everyone = [];
+      const flagged = await until(async () => {
+        everyone = await call(`${CORE} return core.allConversations().map((x) => ({ key: x.sourceId + ':' + x.sessionId, supervises: x.supervises }));`);
+        const e = everyone.find((x) => x.key === sup.key);
+        return e && e.supervises === true ? e : null;
+      }, 15000, 300);
+      ok(c, !!flagged, `allConversations() marks ${sup.title} with supervises: true`, everyone.find((x) => x.key === sup.key) || everyone);
+      /* Claude Code Plus tells a lead of a turn the user typed in a conversation only when an open row of the lead's own
+         plan names it, so the supervisor's plan gets one, where Agent Plus's planPathOf() says it is. */
+      const plan = await call(`${CORE} return typeof core.planPathOf === 'function' ? core.planPathOf(arg[0], arg[1]) : '';`, [S.id, sup.sessionId]).catch(() => '');
+      if (plan && path.isAbsolute(plan)) {
+        fs.mkdirSync(path.dirname(plan), { recursive: true });
+        fs.writeFileSync(plan, JSON.stringify({ format: 1, nodes: [{ title: `Look after "${to.title}" (${to.key}) until its checks pass`, state: 'doing' }] }, null, 2));
+      } else {
+        c.note = [c.note, `Agent Plus gives no plan path for ${sup.title}, so its plan names no conversation`].filter(Boolean).join('; ');
+      }
+
+      /* A message passed on for the user is the user's (docs/protocol.md, Conversations, lastTurnByUser; Messages in a
+         row, User message time): the turn it starts moves lastUserAt and is not reported as lastTurnByUser false. */
+      const text = `${short} asks for you: please run the checks on ${to.title} again.`;
+      const t0 = Date.now();
+      const said = await tool(sup, 'relay', () => S.m.relay(page, S.handle, sup.key, to.key, text));
+      ok(c, typeof said === 'string' && /^Sent: /.test(said), 'supervise_relay answers that the message was sent', said);
+      await received(c, sup, to, text, 'supervisor');
+      const it = await until(() => { const x = attentionOf(to.key); return x && x.lastActiveAt >= t0 && x.lastUserAt >= t0 ? x : null; }, 30000, 500);
+      ok(c, !!it, 'Agent Plus\'s attention file reports the turn it started with a lastUserAt the message moved, as a message sent for the user counts as the user\'s', attentionOf(to.key));
+      ok(c, !!it && it.lastTurnByUser === true, 'and does not report lastTurnByUser false for that turn', it);
+      await show(to);
+      await look(`${c.name}-passed-on`, `The editor shows the ${T.label} conversation "${to.title}" in front. Its newest message from another conversation is "${text}", which the ${S.label} conversation "${sup.title}" passed on for the user: it is drawn as a supervisor's message, with the supervisor's fixed purple bar down its left side and a label or badge that names "${sup.title}". A reply from ${T.label} follows it. Earlier messages from other conversations may be above it, each with its own label. Nothing in the page is cut off, and there is no error text.`);
+
+      /* What the supervisor reads of the conversation: its title, and the reply it wrote after the user's last message,
+         which is now the message passed on. */
+      const seen = await tool(sup, 'peek', () => S.m.peek(page, S.handle, sup.key, to.key));
+      ok(c, typeof seen === 'string' && !/^Not done/.test(seen) && seen.includes(`"${to.title}"`), `supervise_peek reads ${to.title}, naming it by its title`, seen);
+      const latest = latestIn(seen);
+      ok(c, !!latest && latest !== '(none found)', 'and gives the reply to the message passed on as its latest reply', seen);
+
+      /* The user types in the conversation directly; Claude Code Plus tells the lead, quoting the line typed. */
+      const prior = await tool(sup, 'lastNotice', () => S.m.lastNotice(page, S.handle, sup.key), 40000);
+      const typed = `Typed in ${to.title} directly: look at the slow test as well.`;
+      const t1 = Date.now();
+      await tool(to, 'say', () => T.m.say(page, T.handle, to.key, typed), 150000);
+      const own = await until(() => { const x = attentionOf(to.key); return x && x.lastUserAt >= t1 ? x : null; }, 30000, 500);
+      ok(c, !!own && own.lastTurnByUser === true, `what say() typed starts a turn of the user's in ${to.title}`, attentionOf(to.key));
+      let notice = null;
+      const told = await until(async () => {
+        notice = await tool(sup, 'lastNotice', () => S.m.lastNotice(page, S.handle, sup.key), 40000).catch(() => null);
+        const t = typeof notice === 'string' ? notice.trim() : '';
+        return t && t !== (prior || '').trim() && t.startsWith(NOTICE) && t.includes(to.sessionId) && t.includes(typed) ? t : null;
+      }, 90000, 1500);
+      ok(c, !!told, `${sup.title} gets a notice from Claude Code Plus that names ${to.title} and quotes what the user typed there`, { prior, newest: notice });
+      await show(sup);
+      await look(`${c.name}-told`, `The editor shows the ${S.label} conversation "${sup.title}" in front. Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user" and says that "${to.title}" finished a turn the user started by typing in it directly, not through the supervisor, quoting "${typed}". Above it are the supervisor's earlier turns, among them its supervise_relay and supervise_peek calls. Nothing in the page is cut off, and there is no error text.`);
+
+      /* The supervisor changes its own list, which needs the user's message in the supervisor conversation to be under
+         30 minutes old; the first message, typed when it was opened, is one. */
+      const userAt = (attentionOf(sup.key) || {}).lastUserAt || 0;
+      if (Date.now() - userAt >= SAID_MS) c.note = [c.note, `the user's last message in ${sup.title} is more than 30 minutes old, so Claude Code Plus refuses a change of its list`].filter(Boolean).join('; ');
+      const off = async (what) => {
+        const r = await tool(sup, 'manage', () => S.m.manage(page, S.handle, sup.key, to.key, 'drop'));
+        ok(c, typeof r === 'string' && /^Done: /.test(r), `supervise_manage drop answers done${what}`, r);
+        let now = [];
+        const gone = await until(async () => { now = await stewardsNow(to); return isOn(now, sup) ? null : true; }, 15000, 300);
+        ok(c, !!gone, `and Agent Plus names ${sup.title} no more among the supervisors of ${to.title}`, now);
+      };
+      await off('');
+      const back = await tool(sup, 'manage', () => S.m.manage(page, S.handle, sup.key, to.key, 'take'));
+      ok(c, typeof back === 'string' && /^Done: /.test(back), 'supervise_manage take answers done', back);
+      let now = [];
+      const again = await until(async () => { now = await stewardsNow(to); return isOn(now, sup); }, 15000, 300);
+      ok(c, !!again, `and Agent Plus names ${sup.title} among the supervisors of ${to.title} again`, now);
+      /* Off the list once more, so the next cell finds the conversation as this one did. */
+      await off(' again, leaving the conversation as the cell found it');
+    });
+  }
 }
 
 /* The table of the nine pairs, the three other cells, and what failed, in peers.md and peers.json. */
@@ -542,6 +681,7 @@ function writeResults(agents, results, out) {
     if (!c) return 'not run';
     if (c.result === 'fail') return `FAIL: ${c.failures[0]}${c.failures.length > 1 ? ` (and ${c.failures.length - 1} more)` : ''}`;
     if (c.result === 'not run') return `not run${c.note ? `: ${c.note}` : ''}`;
+    if (c.supervises) return `pass${c.note ? `, ${c.note}` : ''}`;
     return `pass, ${c.via === 'generic' ? 'Agent Plus\'s channel' : c.via}${c.note ? `, ${c.note}` : ''}`;
   };
   const find = (name) => results.find((c) => c.name === name);
@@ -554,6 +694,13 @@ function writeResults(agents, results, out) {
   for (const name of ['bypass', 'limit', 'supervisor']) {
     const c = find(name);
     lines.push(`| ${c ? c.title : name} | ${(c && c.from) || ''} | ${(c && c.to) || ''} | ${say(c)} |`);
+  }
+  const label = Object.fromEntries(agents.map((a) => [a.id, a.label]));
+  lines.push('', 'Codex and OpenCode conversations supervising conversations of other agents:', '',
+    '| cell | supervisor | looked after | result |', '| --- | --- | --- | --- |');
+  for (const [sid, tid] of SUPERVISES) {
+    const c = find(`${sid}-supervises-${tid}`);
+    lines.push(`| \`${sid}-supervises-${tid}\` | ${(c && c.from) || `${label[sid]} supervisor`} | ${(c && c.to) || label[tid]} | ${say(c)} |`);
   }
   const failing = results.filter((c) => c.failures.length);
   lines.push('', `${passed} checks passed, ${failed} failed.`);
