@@ -179,7 +179,7 @@ print(json.dumps([M.describe(c, how) for c in cases]))`);
         + '- "Beta" (claude-code:b), Claude Code: Send it with SendMessage to "Beta".\n'
         + '- "Gamma" (opencode-plus:c), OpenCode Agent Plus, not seen open in a VS Code window, so a message may not reach it: send with message.py send --to opencode-plus:c\n'
         + '- "Delta" (old:d), Old Plus: cannot be messaged (Old Plus\'s extension does not take messages)\n'
-        + 'Two conversations may send each other at most 5 messages in a row; the count starts again when the user writes in either.',
+        + '\nTwo conversations may send each other at most 5 messages in a row; the count starts again when the user writes in either.',
       'No other conversation on this machine can be messaged now.',
       'Sent: "Alpha" (codex:a) has the message. That is message 2 of the 5 the two conversations may send in a row.',
       'Not sent yet: the message is in the input box of "Alpha" (codex:a), and its user decides whether to send it.',
