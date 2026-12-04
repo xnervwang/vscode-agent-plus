@@ -50,12 +50,15 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       'Message from "A" (codex:x) (codex:y), not from the user:', 'Message from "A\tB" (codex:x), not from the user:', `Message from "\u{1F600}" (codex:x), not from the user:`, ''];
     const texts = ['Message from "A" (codex:x), not from the user:\nline one\nline two', 'Message from "A" (codex:x), not from the user:',
       'hello\nMessage from "A" (codex:x), not from the user:', 'Message from "A" (codex:x), not from the user:\r\nbody'];
+    /* With no title the session id stands in for it, so an id with a double quote in it must still give a line that parses. */
+    const untitled = ids.concat([['codex', 'a"b'], ['codex', '"'], ['codex', 'q"'.repeat(100)]]);
     const js = {
       clean: titles.map((t) => line.cleanTitle(t, 'sid')),
       first: titles.map((t) => line.firstLine({ title: t, sourceId: 'codex', sessionId: 'sid' })).concat(ids.map(([s, i]) => line.firstLine({ title: 'T', sourceId: s, sessionId: i }))),
       parse: lines.map((l) => line.parse(l)),
       from: texts.map((t) => line.messageFrom(t)),
       within: texts.map((t) => line.messagesIn(t).map((m) => m.key)),
+      untitled: untitled.map(([s, i]) => { const l = line.firstLine({ title: '', sourceId: s, sessionId: i }); return [l, line.parse(l)]; }),
     };
     const got = py('claude', `
 import json
@@ -67,9 +70,13 @@ print(json.dumps({
   "parse": [M.parse_line(l) for l in d["lines"]],
   "from": [M.message_from(t) for t in d["texts"]],
   "within": [[m["key"] for m in M.messages_in(t)] for t in d["texts"]],
-}))`, [JSON.stringify({ titles, ids, lines, texts })]);
+  "untitled": [[l, M.parse_line(l)] for l in [M.first_line("", s, i) for s, i in d["untitled"]]],
+}))`, [JSON.stringify({ titles, ids, lines, texts, untitled })]);
     for (const k of Object.keys(js)) eq(got[k], js[k], `messaging.py and src/message-line.js agree on every example of ${k}`);
     eq([js.parse[0] && js.parse[0].key, js.parse.filter(Boolean).length], ['codex:x', 7], 'and some of the example lines are first lines and some are not');
+    const quoted = js.untitled.slice(ids.length);
+    eq(quoted.map(([l, p]) => [!!l, p && p.key, p && p.title]), [[true, 'codex:a"b', "a'b"], [true, 'codex:"', "'"], [true, `codex:${'q"'.repeat(100)}`, "q'".repeat(100)]],
+      'an untitled message from a conversation whose id has a double quote gets a first line that parses back to that id, with the quote as an apostrophe in the title');
   }
 
   /* ── request_message against a stand-in window ── */

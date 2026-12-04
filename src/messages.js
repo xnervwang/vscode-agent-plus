@@ -152,8 +152,8 @@ function writePairs(home, d) {
 }
 
 /*
- * Counts one message between conversations `a` and `b` (keys) unless the pair has reached its limit. `userAt` is the
- * latest time the user wrote in either. Resolves to { counted, n, max }.
+ * Counts one message between the conversations with keys `a` and `b`, unless the pair has reached its limit. `userAt`
+ * is the latest time the user wrote in either. Resolves to { counted, n, max }.
  */
 function countMessage(home, a, b, userAt, at = Date.now()) {
   return withLock(home, () => {
