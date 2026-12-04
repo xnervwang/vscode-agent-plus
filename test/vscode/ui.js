@@ -3562,8 +3562,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       + 'From the top they say: confirm request relay from opencode-plus:ses_supLead1: confirmed; twice confirm request relay from opencode-plus:ses_supLead1: not confirmed; '
       + 'confirm request relay from opencode-plus:ses_supOther: not confirmed; confirm request: no, relay from codex:sup-cx: its extension does not list \'supervise\'; '
       + 'message for opencode-plus: submitted; confirm request relay from opencode-plus:ses_supLead1: confirmed; message for codex: submitted; and last, confirm request relay '
-      + 'from opencode-plus:ses_supLead1: not confirmed. The line above them, partly scrolled out of the picture, ends conversation source registered: OpenCode Agent Plus (opencode-plus). '
-      + 'No line in view says failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
+      + 'from opencode-plus:ses_supLead1: not confirmed. The first of them may be partly scrolled above the picture, and the line above them, which ends conversation source registered: '
+      + 'OpenCode Agent Plus (opencode-plus), may be partly or wholly out of view. No line in view says failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
     await src('return src.removeSupervisor();');
   });
