@@ -142,6 +142,11 @@ through the window that shows the steward, and Agent Plus sends the message as t
 conversation is open. Agent Plus refuses it while the conversation waits for the user to approve a tool or answer a
 question. A rename request carries "source", the key's source id, and the window passes it to Agent Plus's rename().
 
+A plain message, --rename, --take, --drop, --all, --new, --take-lead and --hand-over go through the shared functions in
+supervising.py, which Codex Plus's and OpenCode Agent Plus's supervisor tools call too: they make the checks above
+before writing a request, write it with the caller's key, "command" as `via` and the call as given, and wait for the
+window's answer. This script prints what supervising.describe() says of it.
+
 Prints what happened and exits 0 when it was done, 1 otherwise.
 """
 
@@ -155,13 +160,14 @@ import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plan_path import SESSION_NAME, listed, write_atomic  # noqa: E402
-from plan_common import (check_title, epoch, note_renamed, note_suggestion, open_tail, read_title,  # noqa: E402
-                         recent_titling, title_fault, title_rule, utc_minute)
+from plan_path import SESSION_NAME, listed  # noqa: E402
+from plan_common import epoch, note_suggestion, open_tail, read_title, title_fault, utc_minute  # noqa: E402
 import plan_agent as A  # noqa: E402
 import steward_table  # noqa: E402
+import supervising  # noqa: E402
+from supervising import (DROPPED, RELAY_DIR, SAID, TICKED, end, not_lead, old_build, plan_of, shows, soon_note,  # noqa: E402
+                         title, write_request)
 
-RELAY_DIR = "relay"
 # Claude Code Plus stops taking a request after 60 seconds; the answer panel waits up to 15 seconds for a send.
 WAIT_SECONDS = 40
 OPEN_WAIT_SECONDS = 50
@@ -172,25 +178,8 @@ RESUME_WAIT_SECONDS = 110
 # 40 for Agent Plus's deliver() to settle.
 OTHER_WAIT_SECONDS = 55
 TAIL_BYTES = 256 * 1024
-SAID = {
-    "submitted": "Sent: it was typed into the conversation's message input and sent as the user's message.",
-    "notReceived": "Not sent",
-    "uncertain": "Unclear whether it was sent",
-    "refused": "Not sent",
-    # The panel did not answer, so Claude Code Plus keeps the message to send it once the panel does (src/relay.js).
-    "queued": "Queued, not sent yet",
-}
-DROPPED = "This message replaces your earlier one, which the panel had not taken yet: %s."
-SENT_OTHER = "Sent: it reached the conversation as the user's message."
-DRAFTED = "Not sent: the text was left in the conversation's message input as a draft."
 NO_ACTIONS = ("Not done: a supervisor can only send plain messages to %(label)s conversations and rename them; the user "
               "closes or reopens one in %(label)s.")
-# Printed before a rename or a title suggestion that comes less than 30 minutes after this steward's last one.
-SOON = ("Your last rename or title suggestion was %s ago. Within 30 minutes of one, rename or suggest another title "
-        "only after the user agrees.")
-# Added to a refusal while the user's title stands.
-SUGGEST_FIRST = (" Record it first with steward-relay.py --suggest-title %s, the title on the first line and the reason "
-                 "after it. Once the user agrees, rename with --rename %s --said-at <the time of their message>.")
 SUGGESTED = ('Not renamed: "%s" is kept as a suggestion for %s. Put it to the user once in your reply with the reason. If '
              "they agree, rename it with --rename %s --said-at <the time of their message>.")
 
@@ -212,15 +201,13 @@ GONE = {
     "anyway": "only a conversation's lead sends it messages",
     "to": "a hand-off always goes to the conversation's lead supervisor",
 }
-# Windows of older builds take only <id>.json, so they never run a request that carries a lead term.
-REQUEST_SUFFIX = ".v4.json"
-RESULT_SUFFIX = ".result.json"
-TICKED = " It is now ticked for you in the Supervisor panel."
+# The actions supervising.py carries out, each with the kind of its function.
+SHARED = {"": "relay", "--rename": "relay", "--take": "manage", "--drop": "manage", "--all": "manage", "--new": "manage",
+          "--take-lead": "take-lead", "--hand-over": "hand-over"}
 TEMPORARY = " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
 NOT_TEMPORARY = " It could not be made temporary (%s)."
 LEADS = " You are its lead supervisor."
 DONE = {
-    "--rename": "Renamed.",
     "--close": "Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.",
     "--open": "Opened: a new conversation was started and its first message sent.",
 }
@@ -234,9 +221,6 @@ DRAFT_NOT = {
 HANDED = ("Handed off to your lead supervisor %s, marked as not from the user. Tell the user so in one sentence and leave "
           "the rest to the supervisor.")
 NOT_HANDED = " Say in your reply where it seems to belong, so the user decides."
-# A window of an older build shows the conversation but leaves a <id>.v4.json request alone.
-OLD_BUILD = (' The VS Code window "%s" shows it but took no request; it may run an older build of Claude Code Plus, which does '
-             "not take requests from this one. Ask the user to reload that window.")
 HEAD_BYTES = 64 * 1024
 CWD = re.compile(r'"cwd":"((?:[^"\\]|\\.)*)"')
 
@@ -306,31 +290,8 @@ def opens_here(path, w):
     return filed_under(name, first) or filed_under(name, os.path.realpath(first))
 
 
-def shows(w, sid):
-    return sid in [str(s).lower() for s in listed(w.get("sessions"))]
-
-
 stewards_table = steward_table.read
 manages = steward_table.manages
-
-
-def title(table, key):
-    """How the window names conversation `key` in its reasons: the title the table records, else the key."""
-    return steward_table.title_of(table, key) or key
-
-
-def not_lead(table, me, key):
-    """The window's reason for refusing what steward `me` asks of `key` when another steward leads it and `me` only
-    observes it; "" when `me` leads it or does not manage it, or when the table as read now gives it no lead."""
-    lead = steward_table.lead_of(table, key)
-    if steward_table.role_of(table, me, key) != "observer" or not lead:
-        return ""
-    pending = (steward_table.lead_entry(table, key) or {}).get("pending") or {}
-    old = steward_table.name_of(table, lead)
-    if pending.get("to") == me:
-        return '"%s" is being handed over from %s to you; send it nothing until a notice says you lead it.' % (title(table, key), old)
-    return ('"%s" is led by %s; you observe it. To act on it, run steward-relay.py --take-lead %s --ask and ask the user.'
-            % (title(table, key), old, key))
 
 
 def resume_check(data, sid):
@@ -368,69 +329,6 @@ def handoff_check(data, me):
     if not any(shows(w, lead) for w in windows(data)):
         return "Not done: its lead supervisor is not open in a VS Code window." + NOT_HANDED, lead
     return "", lead
-
-
-def take_lead_check(table, me, key, asking):
-    """Why --take-lead cannot go ahead with the table as it is now, as (line, exit code); None when the window decides."""
-    t = title(table, key)
-    if steward_table.lead_of(table, key) == me:
-        return 'You already lead "%s"; act on it as the user asked.' % t, 0
-    if asking or getattr(table, "version", 0) < 4:
-        return None
-    again = " Ask the user again with --take-lead %s --ask." % key
-    pending = (steward_table.lead_entry(table, key) or {}).get("pending") or {}
-    lead = steward_table.lead_of(table, key)
-    if pending and lead:
-        old = steward_table.name_of(table, lead)
-        if pending.get("to") == me:
-            return '"%s" is being handed over from %s to you; send it nothing until a notice says you lead it.' % (t, old), 0
-        return 'Not done: "%s" is being handed over from %s to %s.' % (t, old, steward_table.name_of(table, pending.get("to"))), 1
-    ticket = getattr(table, "tickets", {}).get(me + " " + key)
-    if not ticket:
-        return 'Not done: you have not asked the user whether to take over "%s".%s' % (t, again), 1
-    if time.time() * 1000 - ticket["at"] >= steward_table.TICKET_SECONDS * 1000:
-        return 'Not done: you asked the user about taking over "%s" more than 30 minutes ago.%s' % (t, again), 1
-    if ticket["term"] != steward_table.term_of(table, key):
-        return 'Not done: the lead of "%s" changed after you asked the user.%s' % (t, again), 1
-    return None
-
-
-def hand_over_check(table, me, key):
-    """The window's reason for refusing a hand-over of `key` from `me`, when the table shows another steward is the
-    lead handing it over, or ""."""
-    e = steward_table.lead_entry(table, key) or {}
-    lead = steward_table.lead_of(table, key)
-    if not e.get("pending") or not lead or lead == me:
-        return ""
-    return "Only %s, the lead handing \"%s\" over, can run --hand-over." % (steward_table.name_of(table, lead), title(table, key))
-
-
-def next_seq(directory, target):
-    """One more than the highest sequence number among the requests for `target` still in the relay folder, taken,
-    being carried out or not. Best effort: a request written at the same moment can get the same number, and the window then orders by time."""
-    top = 0
-    try:
-        names = os.listdir(directory)
-    except OSError:
-        return 1
-    for name in names:
-        if name.endswith(RESULT_SUFFIX) or name.endswith(".tmp") or not (name.endswith(".json") or ".taken-" in name or ".doing-" in name):
-            continue
-        try:
-            with open(os.path.join(directory, name), encoding="utf-8") as fh:
-                r = json.load(fh)
-        except (OSError, ValueError):
-            continue
-        seq = r.get("seq") if isinstance(r, dict) and r.get("to") == target else None
-        if isinstance(seq, int) and not isinstance(seq, bool) and seq > top:
-            top = seq
-    return top + 1
-
-
-def old_build(data, sid):
-    """OLD_BUILD for the first window that shows `sid`, or "" when none does."""
-    name = next((w.get("name") or "(untitled)" for w in windows(data) if shows(w, sid)), None)
-    return OLD_BUILD % name if name is not None else ""
 
 
 def taken_by(directory, rid):
@@ -485,15 +383,6 @@ def gone(args):
     """The usage error for a flag this script no longer takes, or ""."""
     flag = next((a[2:] for a in args if a.startswith("--") and a[2:] in GONE), "")
     return "usage error: --%s is gone: %s.\n%s" % (flag, GONE[flag], USAGE) if flag else ""
-
-
-def write_request(directory, request):
-    """Write `request` with its id, lead term and sequence number; (request file, result file)."""
-    os.makedirs(directory, exist_ok=True)
-    request["seq"] = next_seq(directory, request["to"])
-    request_file = os.path.join(directory, request["id"] + REQUEST_SUFFIX)
-    write_atomic(request_file, json.dumps(request, ensure_ascii=False))
-    return request_file, os.path.join(directory, request["id"] + RESULT_SUFFIX)
 
 
 def archive(args):
@@ -688,73 +577,6 @@ def transfer(args):
     return 1
 
 
-def end(reason):
-    """`reason` as the end of a sentence: the window's reasons end with their own full stop, older ones do not."""
-    reason = str(reason).rstrip()
-    return reason if reason.endswith((".", "?", "!")) else reason + "."
-
-
-def take_lead_said(r, table, key):
-    outcome, t = r.get("outcome", ""), title(table, key)
-    if outcome == "ask" and isinstance(r.get("question"), str) and r["question"].strip():
-        return ("Ask the user this, word for word, and end your turn without acting on the conversation:\n\n%s\n\n"
-                "Only a clear yes in the user's next message counts. Then run steward-relay.py --take-lead %s, without "
-                "--ask. Otherwise take nothing over, and say so in one line." % (r["question"].strip(), key)), True
-    if outcome == "pending":
-        lead = str(r.get("lead") or "").lower()
-        who = '"%s" (%s)' % (r.get("leadTitle"), lead) if r.get("leadTitle") else steward_table.name_of(table, lead) if lead else "its lead"
-        return ('Agreed: %s is asked to hand "%s" over to you, and leads it until then, at most 10 minutes. A notice tells '
-                "you when you lead it; send it nothing before that." % (who, t)), True
-    if outcome == "lead":
-        return ('You lead "%s" now. A notice asks you to tell the conversation so; do that before you go on with what '
-                "the user asked." % t), True
-    return "Not done: %s" % end(r.get("reason") or outcome or "no answer"), False
-
-
-def hand_over_said(r, table, key):
-    outcome, t = r.get("outcome", ""), title(table, key)
-    to = str(r.get("lead") or ((steward_table.lead_entry(table, key) or {}).get("pending") or {}).get("to") or "").lower()
-    who = '"%s" (%s)' % (r.get("leadTitle"), to) if r.get("leadTitle") else steward_table.name_of(table, to) if to else "the other supervisor"
-    if outcome == "submitted":
-        return 'Handed over: the note was sent to "%s", and %s leads it now; you observe it.' % (t, who), True
-    if outcome == "kept":
-        return ('Handed over: "%s" is not open in a VS Code window, so it is shown the note at its next turn; %s leads it '
-                "now and you observe it." % (t, who)), True
-    if outcome == "uncertain":
-        return "Unclear whether it was handed over: %s" % end(r.get("reason") or outcome), False
-    return "Not done: %s" % end(r.get("reason") or outcome or "no answer"), False
-
-
-def plan_of(data, table, key):
-    """The plan file of conversation `key`, beside which its title records are kept: in `data` for a Claude Code
-    conversation, where the supervisors' table recorded it for another agent's, or "" when the table has none."""
-    if steward_table.is_other(key):
-        return next((t["paths"][key] for t in table.values() if t["paths"].get(key)), "")
-    return os.path.join(data, key + ".json")
-
-
-def title_refusal(plan, key, text, asked):
-    """The line that refuses `text` as the new title of `key`, or "" when check_title passes it."""
-    if plan:
-        fault = check_title(os.path.basename(plan)[:-len(".json")], text, os.path.dirname(plan), asked)
-    else:
-        fault = title_fault(text, asked)
-    if not fault:
-        return ""
-    rule = title_rule(read_title(plan)) if plan and not asked else None
-    return "Not done: %s.%s" % (fault, SUGGEST_FIRST % (key, key) if rule and rule[0] == "user" else "")
-
-
-def minutes(n):
-    return "under a minute" if n < 1 else "1 minute" if n == 1 else "%d minutes" % n
-
-
-def soon_note(mine):
-    """SOON for this steward's titling record `mine`, or "" when its last rename or suggestion is 30 minutes old or more."""
-    n = recent_titling(mine)
-    return SOON % minutes(n) if n is not None else ""
-
-
 def suggest_title(args):
     """--suggest-title, as the paragraph about it at the top of this file says."""
     rest = [a for a in args if a != "--suggest-title"]
@@ -842,7 +664,6 @@ def main(argv):
             print('Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-01-15 09:30:00 UTC".')
             return 2
         args = args[:i] + args[i + 2:]
-    asked = bool(said_at_ms)
     action = next((a for a in args if a in FLAGS), "")
     confirmed = "--confirmed" in args
     listing = "--windows" in args
@@ -913,35 +734,15 @@ def main(argv):
         print("Not done: no conversation was named.")
         return 1
     data = rest[1] if len(rest) > 1 else A.FALLBACK
-    target = target if opening or naming else valued[action] if switching else "" if handing \
-        else steward_table.managed_id(target)
+    if action in SHARED:
+        return shared(action, me, valued[action] if switching else target, text, data, said_at_ms, asking, other)
+    target = target if opening else "" if handing else steward_table.managed_id(target)
     table = stewards_table(data)
-    # Only the actions on a conversation are refused for an observer; a list change is the steward's own.
-    acting = not opening and not handing and not naming and not switching
     cwd = ""
-    if acting and not taking and not giving:
+    if not opening and not handing:
         refused = not_lead(table, me, target)
         if refused:
-            print("%s: %s" % ("Not sent" if not action else "Not done", refused))
-            return 1
-    mine = os.path.join(data, me + ".json")
-    if renaming:
-        refused = title_refusal(plan_of(data, table, target), target, text, asked)
-        if refused:
-            print(refused)
-            return 1
-        soon = "" if asked else soon_note(mine)
-        if soon:
-            print(soon)
-    if taking:
-        said = take_lead_check(table, me, target, asking)
-        if said:
-            print(said[0])
-            return said[1]
-    if giving:
-        refused = hand_over_check(table, me, target)
-        if refused:
-            print("Not done: " + refused)
+            print("Not done: %s" % refused)
             return 1
     if resuming:
         said, cwd = resume_check(data, target)
@@ -954,18 +755,10 @@ def main(argv):
             print(said)
             return 1
     rid = str(uuid.uuid4())
-    request = {"id": rid, "action": action[2:] if action else "send", "to": target, "text": text,
-               "at": int(time.time() * 1000)}
-    request["from" if action == "--handoff" else "steward"] = me
-    if acting or handing:
+    request = {"id": rid, "action": action[2:], "to": target, "text": text, "at": int(time.time() * 1000)}
+    request["from" if handing else "steward"] = me
+    if not opening:
         request["term"] = steward_table.term_of(table, me if handing else target)
-    if taking:
-        request["ask"] = asking
-    if renaming and asked:
-        request["asked"] = True
-        request["saidAt"] = said_at_ms
-    if renaming and other:
-        request["source"] = steward_table.parse(target)[0]
     if drafting:
         request["row"] = row
     if confirmed:
@@ -976,7 +769,7 @@ def main(argv):
     request_file, result = write_request(directory, request)
     # An open also waits for the new tab to send its first message, and a resume for the panel to show the conversation.
     deadline = time.time() + (RESUME_WAIT_SECONDS if resuming else OPEN_WAIT_SECONDS if opening
-                              else OTHER_WAIT_SECONDS if other and not taking else WAIT_SECONDS)
+                              else OTHER_WAIT_SECONDS if other else WAIT_SECONDS)
     while time.time() < deadline:
         if os.path.exists(result):
             try:
@@ -996,10 +789,6 @@ def main(argv):
                 line, done = resume_said(r, name, text)
                 print(line)
                 return 0 if done else 1
-            if taking or giving:
-                line, done = (take_lead_said if taking else hand_over_said)(r, table, target)
-                print(line)
-                return 0 if done else 1
             if handing:
                 sid = r.get("steward") or target
                 if outcome == "submitted":
@@ -1014,23 +803,10 @@ def main(argv):
                 said = DRAFT_NOT.get(outcome, "Not drafted: %s.")
                 print(said % end(reason or outcome).rstrip(".") if "%s" in said else said)
                 return 1
-            if action in LIST:
-                print("%s: %s" % ("Done" if outcome == "submitted" else "Not done", end(reason or outcome)))
-                return 0 if outcome == "submitted" else 1
-            if renaming:
-                said = r.get("said") if isinstance(r.get("said"), dict) else {}
-                if said.get("text"):
-                    print('The user\'s message that asked for it: %s UTC, "%s"' % (
-                        time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime((said.get("at") or 0) / 1000)), said["text"]))
-                if outcome == "submitted" and not asked:
-                    try:
-                        note_renamed(mine, target)
-                    except OSError as e:
-                        print("Your titling record could not be written (%s)." % e)
             if outcome == "submitted":
                 made = "" if not temporary else TEMPORARY if r.get("temporary") is True \
                     else NOT_TEMPORARY % (r.get("temporaryReason") or "the window did not say why")
-                print(DONE.get(action, SENT_OTHER if other else SAID["submitted"]) + (TICKED if r.get("ticked") is True else "")
+                print(DONE.get(action, SAID["submitted"]) + (TICKED if r.get("ticked") is True else "")
                       + (LEADS if opening else "") + made)
                 dropped = [d for d in r.get("dropped") or [] if isinstance(d, str)]
                 if dropped:
@@ -1039,14 +815,7 @@ def main(argv):
                     sid = r.get("sessionId") or ""
                     print("Session id: %s" % sid if sid else "Its session id was not known yet; it is in the Supervisor panel.")
                 return 0
-            if outcome == "drafted" and not action:
-                print(DRAFTED)
-                return 1
-            if outcome == "queued" and not action:
-                print("%s: %s" % (SAID["queued"], end(reason or outcome)))
-                return 0
-            line = SAID.get(outcome, "Not sent") if not action else ("Not done" if outcome != "uncertain" else SAID["uncertain"])
-            print("%s: %s" % (line, reason or outcome))
+            print("%s: %s" % ("Not done" if outcome != "uncertain" else SAID["uncertain"], reason or outcome))
             return 1
         time.sleep(0.25)
     try:
@@ -1061,7 +830,7 @@ def main(argv):
         elif handing:
             print("Not done: no VS Code window showing its lead supervisor took the request." + old_build(data, target)
                   + NOT_HANDED)
-        elif action in LIST or other or taking or giving or drafting:
+        elif other or drafting:
             print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(data, me))
         else:
             older = old_build(data, target)
@@ -1078,6 +847,26 @@ def main(argv):
         else:
             print("Unclear whether it was done: a window took the request but gave no answer in time.")
     return 1
+
+
+def shared(action, me, given, text, data, said_at_ms, asking, other):
+    """A plain message, --rename, --take, --drop, --all, --new, --take-lead or --hand-over, through supervising.py, which
+    makes the checks, writes the request and waits; `given` is the conversation, or on or off, as the command named it."""
+    kind = SHARED[action]
+    # A request waits as long for a window to take it as for the answer once one has.
+    wait = OTHER_WAIT_SECONDS if other and action != "--take-lead" else WAIT_SECONDS
+    how = {"via": "command", "data": data, "wait": wait, "claimed_wait": wait}
+    if kind == "relay":
+        got = supervising.request_relay(me, given, text, action="rename" if action else "send", said_at=said_at_ms or None, **how)
+    elif kind == "manage":
+        switch = action in SWITCHES
+        got = supervising.request_manage(me, action[2:], key="" if switch else given, value=given if switch else "", **how)
+    elif kind == "take-lead":
+        got = supervising.request_take_lead(me, given, ask=asking, **how)
+    else:
+        got = supervising.request_hand_over(me, given, text, **how)
+    print(supervising.describe(got, kind))
+    return 0 if supervising.succeeded(got, kind) else 1
 
 
 if __name__ == "__main__":
