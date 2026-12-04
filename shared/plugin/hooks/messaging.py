@@ -24,7 +24,7 @@ import re
 import time
 
 import plan_agent as A
-from plan_common import SESSION_NAME, write_atomic
+from plan_common import LOCK_SUFFIX, SESSION_NAME, write_atomic
 
 PREFIX = 'Message from "'
 MIDDLE = '" ('
@@ -261,7 +261,7 @@ def _count(v):
 
 def _lock(home=None):
     """Takes the lock; True when held. A lock older than PAIRS_LOCK_STALE was left by a process that died."""
-    lock = _pairs_path(home) + ".lock"
+    lock = _pairs_path(home) + LOCK_SUFFIX
     end = time.time() + PAIRS_LOCK_WAIT
     while True:
         try:
@@ -284,7 +284,7 @@ def _lock(home=None):
 
 def _unlock(home=None):
     try:
-        os.rmdir(_pairs_path(home) + ".lock")
+        os.rmdir(_pairs_path(home) + LOCK_SUFFIX)
     except OSError:
         pass
 

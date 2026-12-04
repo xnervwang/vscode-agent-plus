@@ -416,4 +416,22 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
     const r = cp.spawnSync(python, ['-B', path.join(hooksOf.claude, 'steward-peek.py'), '--said', SID], { encoding: 'utf8', env: env({ CLAUDE_CONFIG_DIR: config }) });
     eq(r.stdout.trim(), '2026-01-01 10:00:00 UTC:\n  Ship it once the tests pass.', '--said leaves out a message another conversation sent, which speaks for nobody but itself');
   }
+
+  /* ── The lock suffix and the time parser come from plan_common.py ── */
+  {
+    const own = ['hooks', 'claude', 'codex', 'opencode'].flatMap((d) => fs.readdirSync(path.join(shared, d))
+      .filter((f) => f.endsWith('.py') && f !== 'plan_common.py').map((f) => `${d}/${f}`))
+      .filter((f) => /["']\.lock["']|strptime\(/.test(fs.readFileSync(path.join(shared, f), 'utf8')));
+    eq(own, [], 'no other shared Python script spells the lock suffix or parses a time with strptime');
+    const config = tmp('typed-config');
+    const file = path.join(config, 'typed.jsonl');
+    fs.mkdirSync(config, { recursive: true });
+    fs.writeFileSync(file, [{ type: 'user', timestamp: '2026-01-01T10:00:00Z', message: { role: 'user', content: 'First.' } },
+      { type: 'user', timestamp: '2026-01-02T08:30:15.250Z', message: { role: 'user', content: 'Second.' } }].map((r) => JSON.stringify(r)).join('\n') + '\n');
+    const got = py('claude', `import importlib.util, json
+spec = importlib.util.spec_from_file_location("guard", sys.argv[1]); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+print(json.dumps([g.typed_at("x", sys.argv[2]), g.typed_at("x", sys.argv[3])]))`, [path.join(hooksOf.claude, 'steward-send-guard.py'), file, path.join(config, 'none.jsonl')]);
+    eq(got, [Date.parse('2026-01-02T08:30:15Z'), 0],
+      "the SendMessage check reads when the user last wrote from the transcript's latest user message, to the second, and 0 with no transcript");
+  }
 };

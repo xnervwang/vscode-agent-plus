@@ -25,7 +25,6 @@ conversation's transcript, read by the same rules as steward-peek.py --said, so 
 a notice do not count as the user's.
 """
 
-import datetime
 import json
 import os
 import re
@@ -33,7 +32,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plan_common import data_dir, read_payload  # noqa: E402
+from plan_common import data_dir, epoch, read_payload  # noqa: E402
 from proc_alive import alive  # noqa: E402
 import messaging  # noqa: E402
 import peeking  # noqa: E402
@@ -90,8 +89,8 @@ def typed_at(sid, path=None):
         found = peeking.user_said(path) if path else []
         if not found or not found[-1][0]:
             return 0
-        at = datetime.datetime.strptime(found[-1][0], "%Y-%m-%d %H:%M:%S").replace(tzinfo=datetime.timezone.utc)
-        return int(at.timestamp() * 1000)
+        at = epoch(found[-1][0])
+        return int(at * 1000) if at is not None else 0
     except Exception:
         return 0
 
