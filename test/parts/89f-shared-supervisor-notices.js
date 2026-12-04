@@ -13,7 +13,10 @@ const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, root }) => {
-  const skill = fs.readFileSync(path.join(root, 'shared', 'plugin', 'claude', 'steward-skill.md'), 'utf8');
+  /* Claude Code's supervisor skill, made as sync-shared.js makes it from the template and Claude Code's fill. */
+  const plugin = path.join(root, 'shared', 'plugin');
+  const skill = require(path.join(root, 'shared', 'build', 'sync-shared.js')).render(
+    fs.readFileSync(path.join(plugin, 'skills', 'supervisor', 'SKILL.md'), 'utf8'), fs.readFileSync(path.join(plugin, 'claude', 'supervisor-skill.txt'), 'utf8'));
   /* The file wraps its lines. */
   const flat = (s) => s.replace(/\s+/g, ' ');
   const step7 = flat((/^7\. Tell the user in one line what you sent[\s\S]*?(?=^8\. )/m.exec(skill) || [''])[0]);

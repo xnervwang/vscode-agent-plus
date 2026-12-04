@@ -14,7 +14,8 @@ const { render } = require('../../shared/build/sync-shared');
 module.exports = async ({ eq, root }) => {
   const plugin = path.join(root, 'shared', 'plugin');
   const flat = (s) => s.replace(/\s+/g, ' ');
-  const steward = fs.readFileSync(path.join(plugin, 'claude', 'steward-skill.md'), 'utf8');
+  const steward = render(fs.readFileSync(path.join(plugin, 'skills', 'supervisor', 'SKILL.md'), 'utf8'),
+    fs.readFileSync(path.join(plugin, 'claude', 'supervisor-skill.txt'), 'utf8'));
   const renaming = flat((steward.split(/^### Renaming$/m)[1] || '').split(/^## /m)[0]);
   const want = ['a notice about the conversation arrives', 'Do not look for titles to change', 'If you observe the conversation, do not rename it',
     'The title started out generic or as a placeholder', 'clearly turned to different work', 'sums up the conversation\'s work as a whole',
