@@ -72,7 +72,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       made.claude.includes('source=opencode-plus&session')],
     [true, [], [], [], [], false],
     'Claude Code\'s supervisor skill works through steward-relay.py and steward-peek.py, names none of the supervise tools, still covers every '
-      + 'relay option a supervisor runs, and covers Codex conversations beside OpenCode ones: their codex: key, the list line, what the user '
+      + 'relay option a supervisor runs, and treats Codex conversations as it treats OpenCode ones: the codex: key, the list line, what the user '
       + 'does in Codex Plus, no SendMessage, and the link by source id');
     for (const agent of ['codex', 'opencode']) {
       const s = made[agent];

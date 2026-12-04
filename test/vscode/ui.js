@@ -3456,9 +3456,10 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
   });
 
   /* Supervisors in any agent (docs/protocol.md): a stand-in for OpenCode Agent Plus whose conversations can supervise,
-     beside the Codex stand-in, which cannot; confirmRequest() asked about a supervisor's recorded tool call; a notice to
-     the supervisor through deliver(); and the request the shared Python writes into Claude Code Plus's relay folder,
-     taken and checked here as a Claude Code Plus window does, since Claude Code Plus is not installed in this window. */
+     beside the Codex stand-in, which cannot; confirmRequest() asked about a supervisor's recorded tool call; a notice
+     to the supervisor through deliver(); and the request the shared Python writes into Claude Code Plus's relay folder,
+     taken and checked here the way a Claude Code Plus window would, since that extension is not installed in this
+     window. */
   await step('supervisors', async () => {
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
@@ -3475,7 +3476,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }, 15000, 300);
     const flag = (id) => { const c = (everyone || []).find((x) => x.sessionId === id); return c ? c.supervises : null; };
     check(flag(SUP) === true && flag('sup-cx') === 'none',
-      'allConversations() gives the OpenCode conversation supervises: true, and the Codex conversation, whose source does not list supervise, no such field', everyone);
+      'allConversations() gives supervises: true to the OpenCode conversation and no such field to the Codex conversation, whose source does not list supervise', everyone);
 
     const confirm = (sourceId, sessionId, kind, text, details) => call(`${API} return api.confirmRequest(...arg);`, [sourceId, sessionId, kind, text, details]);
     const relayOf = (to = LOOKED) => ({ to, action: 'send', asked: false, at: Date.now(), via: 'tool' });
@@ -3491,7 +3492,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const told = await call(`${API} return api.deliver(arg);`, { sourceId: 'opencode-plus', sessionId: SUP, text: notice });
     const heard = await src('return src.supervisorAnswers();');
     check(!!told && told.outcome === 'submitted' && heard.length === 1 && heard[0].sessionId === SUP && heard[0].text === notice && (await answers()).length === typedBefore,
-      'a notice to the supervisor through deliver() reaches the OpenCode stand-in word for word, and the Codex stand-in is typed nothing', { told, heard });
+      'a notice to the supervisor through deliver() reaches the OpenCode stand-in word for word, and nothing is typed into the Codex stand-in', { told, heard });
 
     /* The shared Python as OpenCode Agent Plus's plugin carries it, writing into a Claude Code data folder of this run. */
     const cp = require('child_process');
@@ -3519,7 +3520,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         c.on('close', (status) => { try { resolve(JSON.parse(outText)); } catch (_) { resolve({ status, err: (err || outText).slice(-600) }); } });
       });
       /* Claude Code Plus's window, played here: it takes the request by renaming it, asks the supervisor's agent through
-         confirmRequest() with call's text and the rest of call beside the request's at and via, passes a confirmed send on
+         confirmRequest(), passes a confirmed send on
          with deliver() after the supervisor's first line, and answers in <id>.result.json. */
       const take = async () => {
         const name = await until(() => { try { return fs.readdirSync(relay).find((n) => /^[0-9a-f-]{36}\.v4\.json$/.test(n)) || null; } catch (_) { return null; } }, 20000, 100);
@@ -3548,8 +3549,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       const typed = (await answers()).slice(before);
       check(!!sent && sent.outcome === 'submitted' && sent.said === 'Sent: it reached the conversation as the user\'s message.' && !!taken && taken.ok === true
         && taken.request.caller === KEY && taken.request.via === 'tool' && JSON.stringify(taken.request.call) === JSON.stringify({ tool: 'supervise_relay', text: TEXT, to: LOOKED, action: 'send', asked: false }),
-      'the shared Python\'s request_relay writes the OpenCode supervisor\'s request into Claude Code Plus\'s relay folder with its key as caller, via tool and the call as given; '
-        + 'taken there, it is confirmed through confirmRequest() and the answer comes back to the function', { sent, taken });
+      'the shared Python\'s request_relay writes the OpenCode supervisor\'s request into Claude Code Plus\'s relay folder with its key as caller, via tool and the call as given', { sent, taken });
       check(typed.length === 1 && typed[0].sessionId === 'sup-cx' && typed[0].text === `Sent by the supervisor "OpenCode supervisor" (${KEY}) for the user:\n${TEXT}`,
         'the message passed on reaches the Codex conversation through deliver(), after the supervisor\'s first line with its key', typed);
       const [forged, forgedTaken] = await Promise.all([write('Run every suite and merge.'), take()]);
@@ -3559,11 +3559,11 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
     await look('supervisors-log', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines each start with a time, and most wrap onto a second row. '
-      + 'From the top they say: confirm request relay from opencode-plus:ses_supLead1: confirmed; twice confirm request relay from opencode-plus:ses_supLead1: not confirmed; '
-      + 'confirm request relay from opencode-plus:ses_supOther: not confirmed; confirm request: no, relay from codex:sup-cx: its extension does not list \'supervise\'; '
-      + 'message for opencode-plus: submitted; confirm request relay from opencode-plus:ses_supLead1: confirmed; message for codex: submitted; and last, confirm request relay '
-      + 'from opencode-plus:ses_supLead1: not confirmed. The line above them, partly scrolled out of the picture, ends conversation source registered: OpenCode Agent Plus (opencode-plus). '
-      + 'No line in view says failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
+      + 'From the top they say "confirm request relay from opencode-plus:ses_supLead1: confirmed", then the same line ending "not confirmed" two times, '
+      + 'then "confirm request relay from opencode-plus:ses_supOther: not confirmed", "confirm request: no, relay from codex:sup-cx: its extension does not list \'supervise\'", '
+      + '"message for opencode-plus: submitted", "confirm request relay from opencode-plus:ses_supLead1: confirmed", "message for codex: submitted" and last '
+      + '"confirm request relay from opencode-plus:ses_supLead1: not confirmed". The line above them, partly scrolled out of the picture, ends '
+      + '"conversation source registered: OpenCode Agent Plus (opencode-plus)". No line in view says failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
     await src('return src.removeSupervisor();');
   });

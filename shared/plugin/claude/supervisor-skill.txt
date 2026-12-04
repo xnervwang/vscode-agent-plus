@@ -469,11 +469,10 @@ Read with it rather than opening transcripts yourself. Keep what you learn in yo
 conversation's own plan is where its work is recorded, and a copy in yours would go stale.
 
 === other-agents
-Codex Plus and OpenCode Agent Plus are two other VS Code extensions whose conversations you can manage. Codex Plus is
-for Codex conversations. All three extensions use the Agent Plus extension, which passes your messages to Codex Plus and
-OpenCode Agent Plus.
+Codex Plus, for Codex conversations, and OpenCode Agent Plus are two other VS Code extensions whose conversations you
+can manage.
 
-A Codex conversation's key is `codex:` followed by its thread id. An OpenCode Agent Plus conversation's key is
+A Codex conversation's key is `codex:` followed by its thread id, and an OpenCode Agent Plus conversation's is
 `opencode-plus:` followed by its session id. In the list you get at the start of each turn, the key takes the place of
 the session id and is followed by the extension's name:
 

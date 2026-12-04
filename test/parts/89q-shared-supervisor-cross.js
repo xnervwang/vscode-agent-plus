@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Supervisors and the conversations they look after across Claude Code, Codex and OpenCode (docs/protocol.md,
- * "Supervisors in any agent"), in five pairings: a Codex supervisor with a Claude Code and with an OpenCode
- * conversation, an OpenCode supervisor with a Codex and with a Claude Code conversation, and a Claude Code supervisor
- * with a Codex conversation. Three stand-ins are registered as the three agents' extensions register, each listing
+ * "Supervisors in any agent"), in five pairings of supervisor and conversation: Codex and Claude Code, Codex and
+ * OpenCode, OpenCode and Codex, OpenCode and Claude Code, and Claude Code and Codex. Three stand-ins register as the
+ * agents' extensions do, each listing
  * 'supervise' and keeping a record of its conversations' supervise_* tool calls, which its madeRequest looks up field
  * by field. The shared Python runs as each agent's plugin carries it (shared/plugin/hooks/supervising.py, peeking.py),
  * and the test plays the Claude Code Plus window, which is not in this repository: it takes each request from the relay
@@ -15,7 +15,7 @@
  * Claude Code caller's transcript check is not modelled here), and sends notices and passed-on messages with deliver().
  *
  * For each pairing: a notice reaches the supervisor's agent alone, a message passed on is confirmed and a forged one is
- * not, peek() reads the conversation's latest reply, and a change of the supervisor's list is taken.
+ * not, peek() reads the conversation's latest reply, and a change of the supervisor's list goes through.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -47,7 +47,6 @@ const NAMES = { relay: ['to', 'action', 'asked'], manage: ['op', 'key', 'value']
 const DEFAULTS = { relay: { action: 'send', asked: false }, manage: { key: '', value: '' }, 'take-lead': { ask: false }, 'hand-over': {} };
 const NO_TEXT = ['manage', 'take-lead'];
 const FIVE_MINUTES = 5 * 60e3;
-/* The kind of each action a request names. */
 const KIND = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead', 'hand-over': 'hand-over' };
 const NO_RECORD = 'the supervisor\'s agent has no record of that call.';
 
@@ -56,9 +55,9 @@ const plugin = (key) => ({ 'claude-code': 'claude', codex: 'codex', 'opencode-pl
 
 /*
  * A stand-in for one agent's extension: what deliver() typed into each of its conversations, and the supervise_* tool
- * calls they made. madeRequest finds a call of the kind's tool by that conversation, made by the same means, before the
- * request and no earlier than 5 minutes before it, whose text and every other parameter, defaults filled in, equal the
- * request's; a request with a field that is not one of the tool's parameters matches nothing.
+ * calls they made. madeRequest looks for a call of the kind's tool by that conversation, by the same means, in the 5
+ * minutes before the request, whose text and other parameters equal the request's once defaults are filled in; a
+ * request with a field that is not one of the tool's parameters matches nothing.
  */
 const agent = (id, label, sessions) => {
   const calls = [], typed = [], asked = [];
@@ -77,7 +76,6 @@ const agent = (id, label, sessions) => {
       if (Object.keys(d).filter((k) => k !== 'at' && k !== 'via').sort().join() !== NAMES[kind].slice().sort().join()) return false;
       return calls.some((c) => matches(c, sid, kind, text, d));
     } };
-  /* What the agent records when its conversation `sid` calls `tool` with `params`, `ago` milliseconds back. */
   const called = (sid, tool, params, ago = 1000) => { calls.push({ sessionId: sid, tool, params, at: Date.now() - ago, via }); };
   return { source, typed, asked, called, forget: () => { calls.length = 0; } };
 };
@@ -115,7 +113,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   });
   fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify(table));
   /* What each conversation last said: a Claude Code conversation in its transcript, another agent's in the reply file
-     beside where its plan would be, the plan not written yet. */
+     next to its plan path, before the plan exists. */
   const project = path.join(config, 'projects', '-work');
   fs.mkdirSync(project, { recursive: true });
   for (const c of CELLS) {
@@ -139,10 +137,10 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const typedCount = () => Object.fromEntries(Object.entries(agents).map(([id, a]) => [id, a.typed.length]));
 
   /*
-   * Claude Code Plus's window, played here: it takes each <id>.v4.json by renaming it, checks a caller with a bare id by
-   * its transcript (taken as confirmed here) and any other through confirmRequest(), with call's text and the rest of
-   * call beside the request's at and via, and answers in <id>.result.json. A send it confirmed to another agent's
-   * conversation goes through deliver() after the supervisor's first line.
+   * The Claude Code Plus window this test stands in for: it takes each <id>.v4.json by renaming it, checks a caller
+   * with a bare id by its transcript (taken as confirmed here) and any other through confirmRequest(), and answers in
+   * <id>.result.json. A send it confirmed to
+   * another agent's conversation goes through deliver() after the supervisor's first line.
    */
   const taker = { on: true, busy: false, seen: [], checked: [] };
   const carry = async (r) => {
@@ -188,7 +186,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const timer = setInterval(() => { pump().catch(() => {}); }, 30);
 
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: b.home };
-  /* The shared Python in `name`'s plugin, run without holding up the window played above. */
+  /* The shared Python in `name`'s plugin, run without blocking the stand-in window above. */
   const pyLater = (name, code, args = []) => new Promise((resolve) => {
     const c = cp.spawn(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooksOf[name])})\n${code}`, ...args], { env });
     let out = '', err = '';
@@ -222,7 +220,7 @@ print(json.dumps(out))`;
       const after = typedCount();
       eq([got.outcome, agents[sourceId].typed.slice(before[sourceId]), Object.keys(agents).filter((id) => id !== sourceId).every((id) => after[id] === before[id])],
         ['submitted', [[sessionId, text]], true],
-        `${c.name}: Claude Code Plus's notice goes through deliver() to the supervisor's own agent, word for word, and no other agent's extension is typed anything`);
+        `${c.name}: Claude Code Plus's notice goes through deliver() to the supervisor's own agent word for word, and nothing goes to the other agents' extensions`);
     }
 
     /* ── Passing a message on, and forged requests ── */
@@ -251,7 +249,7 @@ print(json.dumps(out))`;
       ['submitted', other ? 'Sent: it reached the conversation as the user\'s message.' : 'Sent: it was typed into the conversation\'s message input and sent as the user\'s message.', true,
         [c.sup, c.sup, 'tool', { tool: 'supervise_relay', text: asText, to: c.key, action: 'send', asked: false }, c.key],
         { action: 'send', how: 'confirmRequest', yes: true }, [sessionId, 'relay']],
-      `${c.name}: request_relay names the supervisor's key as caller with via tool and the call as the tool got it; the window confirms it with the supervisor's agent through confirmRequest() and its answer comes back to the function`);
+      `${c.name}: request_relay names the supervisor's key as caller, with via tool and the call as given; the window confirms it through confirmRequest() with the supervisor's agent, and the function returns its answer`);
       if (other) {
         const typed = agents[keySource].typed.slice(before[keySource]);
         eq([typed, line.senderOf(typed[0] && typed[0][1])],
@@ -263,7 +261,7 @@ print(json.dumps(out))`;
       eq([forged, checks, Object.keys(agents).filter((id) => id !== keySource).every((id) => after[id] === before[id]),
         agents[keySource].typed.length - before[keySource]],
       [Array(4).fill(['refused', NO_RECORD, false]), Array(4).fill({ action: 'send', how: 'confirmRequest', yes: false }), true, other ? 1 : 0],
-      `${c.name}: a request with no such call in the record, with a text one character off, to another conversation, or of a call more than 5 minutes old is not confirmed and is refused, and nothing is passed on`);
+      `${c.name}: a request with no such call in the record, with a text one character off, to another conversation, or of a call more than 5 minutes old is not confirmed, so it is refused and nothing is passed on`);
     }
     {
       /* A Claude Code supervisor: its own agent is never asked, and a key in the claude-code:<id> form is the bare id. */
@@ -299,7 +297,7 @@ print(json.dumps(out))`;
         eq([lines[0], at > 0 && lines.slice(at + 1).join('\n'), c.key.includes(':') ? fs.existsSync(planOf(c.key)) : false],
           [head, REPLIES[c.key], false],
           `${c.name}: peek() in the supervisor's plugin reads the conversation's latest reply, ${c.key.includes(':')
-            ? 'from the reply file beside where the table records its plan, the plan not written yet' : 'from its transcript'}`);
+            ? 'from the reply file next to the plan path the table records, before the plan exists' : 'from its transcript'}`);
       });
     }
 
@@ -315,17 +313,17 @@ print(json.dumps(out))`;
           [['take', c.title, c.sup, via, { tool: 'supervise_manage', text: '', op: 'take', key: ` ${c.title} `, value: '' }],
             ['all', 'on', c.sup, via, { tool: 'supervise_manage', text: '', op: 'all', key: '', value: 'on' }]],
           Array(2).fill(null).map((_, i) => ({ action: i ? 'all' : 'take', how: via === 'tool' ? 'confirmRequest' : 'transcript', yes: true }))],
-        `${c.name}: request_manage take and all on are taken by the window with the call as given, ${via === 'tool'
-          ? 'confirmed with the supervisor\'s agent' : 'checked by the transcript'}, and succeed`);
+        `${c.name}: request_manage take and all on succeed: the window takes them with the call as given and ${via === 'tool'
+          ? 'confirms them with the supervisor\'s agent' : 'checks them by the transcript'}`);
       taker.on = false;
       const alone = await ask(c.sup, [['manage', [c.sup, 'take'], { key: c.title, via, wait: 1 }]]);
       taker.on = true;
       const r = alone.got[0] || {};
       eq([r.outcome, r.reason, r.ok, alone.seen.length, leftover()],
         ['untaken', via === 'tool' ? 'no VS Code window took the request within 1 second. A supervisor outside Claude Code acts through Claude Code Plus, '
-          + 'so it needs Claude Code Plus installed on this machine and open in a VS Code window.' : 'no VS Code window showing this supervisor conversation took the request.',
+          + 'so it needs that extension installed on this machine and open in a VS Code window.' : 'no VS Code window showing this supervisor conversation took the request.',
         false, 0, []],
-        `${c.name}: with no window to take it, the request is withdrawn and comes back untaken, ${via === 'tool'
+        `${c.name}: with no window to take it, the request is withdrawn, ${via === 'tool'
           ? 'saying a VS Code window with Claude Code Plus open is needed' : 'saying no window shows the supervisor'}`);
     }
   } finally {
