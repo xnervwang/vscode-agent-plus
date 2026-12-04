@@ -145,6 +145,13 @@ print(json.dumps([P.peek("", k["M"], data=sys.argv[2]), P.peek("", k["M"], said=
       + 'and what only a Claude Code supervisor can do, and keeps what it saw under the key\'s file name');
     const again = run('codex', 'steward.py', ['--key', CX]);
     eq(again.out.endsWith('Nothing has changed since your previous turn.'), true, 'the next turn with nothing new says so in one sentence');
+    const seen = path.join(data, 'codex__019a-Thread1.steward-seen');
+    const seenBefore = fs.readFileSync(seen, 'utf8');
+    const listed = [run('codex', 'steward.py', ['--key', CX, '--list']), run('codex', 'steward.py', ['--key', CX, '--list'])];
+    eq([listed.map((r) => r.code), listed[0].out === listed[1].out, listed[0].out.includes('Where they stand now:'), lines(listed[0].out),
+      fs.readFileSync(seen, 'utf8') === seenBefore, run('codex', 'steward.py', ['--key', CX, '--list', 'not a folder']).code],
+    [[0, 0], true, true, cxWant, true, 2],
+    'with --list it gives the whole list each time and records nothing, so a tool that lists on request leaves the next turn\'s account of changes alone');
     const own = tmp('peek-codex-own');
     fs.writeFileSync(path.join(own, '019a-Thread1.compacted'), '2026-12-04T10:00:00.000Z\n');
     const compacted = run('codex', 'steward.py', ['--key', CX, own]);
