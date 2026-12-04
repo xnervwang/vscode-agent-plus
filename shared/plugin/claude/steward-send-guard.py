@@ -5,17 +5,27 @@
 # Source: vscode-agent-plus shared/plugin/claude/steward-send-guard.py; sync-shared.js copies it, so edit it there.
 
 """PreToolUse hook on SendMessage: refuses a steward's message to a conversation that another steward leads, or that
-has no lead. steward-relay.py is refused at the window for the same reason; SendMessage reaches
-the other session directly, so it is refused here, before the call.
+has no lead, and any message between two Claude Code conversations that have sent each other as many in a row as Agent
+Plus allows. steward-relay.py is refused at the window for the same reason; SendMessage reaches the other session
+directly, so it is refused here, before the call.
 
 SendMessage takes as its recipient the name of a running Claude Code session, with " [ref]" after it when two share
-the name, or a session id. Each running session keeps a record in ~/.claude/sessions/<pid>.json with its
-"name", "sessionId" and "messagingSocketPath". The call is denied only when this conversation is a steward and every
-live session the recipient names is on some steward's list (steward_table.py) and is not led by this steward. Any
-other recipient is let through: a subagent, a teammate, "main", a session on another machine, a name that no record
-has, or a name two sessions share when not both are managed. So is any call from a conversation that is not a steward.
+the name, "uds:" and the session's messaging socket, or a session id. Each running session keeps a record in
+~/.claude/sessions/<pid>.json with its "name", "sessionId" and "messagingSocketPath". The steward rule denies a call only
+when this conversation is a steward and every live session the recipient names is on some steward's list
+(steward_table.py) and is not led by this steward. Any other recipient is let through: a subagent, a teammate, "main",
+a session on another machine, a name that no record has, or a name two sessions share when not both are managed. So is
+any call from a conversation that is not a steward.
+
+The limit applies to every call that names exactly one other live session: the pair's count in Agent Plus's
+messages/pairs.json (messaging.count_message), the same count Agent Plus keeps for its own channel. A call over the
+limit is denied; any other is counted. The count of a pair starts again once the user writes in either conversation:
+the time comes from the attention files Agent Plus's windows write and from each conversation's transcript, read as
+steward-peek.py --said reads it, so a message from another conversation and a notice do not count as the user's.
 """
 
+import datetime
+import importlib.util
 import json
 import os
 import re
@@ -25,7 +35,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_common import data_dir, read_payload  # noqa: E402
 from proc_alive import alive  # noqa: E402
+import messaging  # noqa: E402
 import steward_table  # noqa: E402
+
+CLAUDE = steward_table.CLAUDE
 
 # A name two sessions share, followed by the " [ref]" that SendMessage adds to tell them apart.
 REF = re.compile(r"^(.*\S)\s*\[[0-9a-f]{6,12}\]$")
@@ -36,7 +49,7 @@ def claude_dir():
 
 
 def sessions():
-    """The records of the running Claude Code sessions: (name, session id), the id in lower case."""
+    """The records of the running Claude Code sessions: (name, session id, messaging socket), the id in lower case."""
     out = []
     folder = os.path.join(claude_dir(), "sessions")
     try:
@@ -53,7 +66,7 @@ def sessions():
             continue
         sid = str(rec.get("sessionId") or "").lower()
         if steward_table.UUID.match(sid):
-            out.append((str(rec.get("name") or ""), sid))
+            out.append((str(rec.get("name") or ""), sid, str(rec.get("messagingSocketPath") or "")))
     return out
 
 
@@ -62,9 +75,48 @@ def recipients(to, found):
     to = str(to or "").strip()
     if steward_table.UUID.match(to.lower()):
         return [to.lower()]
+    if to.startswith("uds:"):
+        return [sid for _, sid, socket in found if socket and socket == to[len("uds:"):]]
     m = REF.match(to)
     want = " ".join((m.group(1) if m else to).split()).casefold()
-    return [sid for name, sid in found if want and " ".join(name.split()).casefold() == want]
+    return [sid for name, sid, _ in found if want and " ".join(name.split()).casefold() == want]
+
+
+def _peek():
+    """steward-peek.py as a module, for how it reads the user's messages in a transcript."""
+    spec = importlib.util.spec_from_file_location("steward_peek", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                                                "steward-peek.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def typed_at(sid, path=None):
+    """When the user last wrote in Claude Code conversation `sid`, by its transcript, in epoch milliseconds, or 0."""
+    try:
+        peek = _peek()
+        path = path or peek.transcript(sid)
+        found = peek.said(path) if path else []
+        if not found or not found[-1][0]:
+            return 0
+        at = datetime.datetime.strptime(found[-1][0], "%Y-%m-%d %H:%M:%S").replace(tzinfo=datetime.timezone.utc)
+        return int(at.timestamp() * 1000)
+    except Exception:
+        return 0
+
+
+def user_at(sid, path=None):
+    """The later of what Agent Plus's windows report and the transcript says."""
+    return max(messaging.last_user_at("%s:%s" % (CLAUDE, sid)), typed_at(sid, path))
+
+
+def over_limit(me, other, names, transcript=None):
+    """Why the message from `me` to `other` (live Claude Code sessions) is over the limit, or "" once it is counted."""
+    counted, n, limit = messaging.count_message("%s:%s" % (CLAUDE, me), "%s:%s" % (CLAUDE, other),
+                                                max(user_at(me, transcript), user_at(other)))
+    if counted:
+        return ""
+    return "Not sent: %s." % messaging.limit_reason(n, limit, names.get(other) or other)
 
 
 def listed(table, key):
@@ -100,17 +152,19 @@ def main():
     me = str(payload.get("session_id") or "").lower()
     if not isinstance(args, dict) or not steward_table.UUID.match(me):
         return 0
+    found = sessions()
+    ids = recipients(args.get("to"), found)
     table = steward_table.read(data_dir())
-    if me not in table:
-        return 0
-    ids = recipients(args.get("to"), sessions())
-    why = [reason(table, me, sid) for sid in ids]
-    if not why or not all(why):
+    why = [reason(table, me, sid) for sid in ids] if me in table else []
+    denied = why[0] if why and all(why) else ""
+    if not denied and len(set(ids)) == 1 and ids[0] != me:
+        denied = over_limit(me, ids[0], {sid: name for name, sid, _ in found}, payload.get("transcript_path"))
+    if not denied:
         return 0
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": payload.get("hook_event_name", "PreToolUse"),
         "permissionDecision": "deny",
-        "permissionDecisionReason": why[0],
+        "permissionDecisionReason": denied,
     }}))
     return 0
 

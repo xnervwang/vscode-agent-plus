@@ -12,6 +12,8 @@ import re
 
 AGENT = "Claude Code"
 SETTING_PREFIX = "claudeCodePlus"
+# The id its VS Code extension registers its conversations under in Agent Plus (messaging.py names the sender with it).
+SOURCE_ID = "claude-code"
 
 # The platform gives every plugin a data directory named <plugin>-<marketplace>, and hooks.json passes ours in as
 # ${CLAUDE_PLUGIN_DATA}. This is that same name spelled out, for the case where the expansion did not happen. It is

@@ -12,6 +12,8 @@ import re
 
 AGENT = "Codex"
 SETTING_PREFIX = "codexPlus"
+# The id its VS Code extension registers its conversations under in Agent Plus (messaging.py names the sender with it).
+SOURCE_ID = "codex"
 
 # Codex gives every plugin a data directory named <plugin>-<marketplace> under $CODEX_HOME/plugins/data, and puts it in
 # the hook's environment as PLUGIN_DATA. This is that same name spelled out, for a caller started outside a hook (the

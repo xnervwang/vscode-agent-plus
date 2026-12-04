@@ -14,7 +14,8 @@ state from Claude Code's session records, its plan's open rows with the question
 wrote after the user's last message, without tool calls, tool output or thinking.
 
 --said prints the user's latest messages in that conversation instead, oldest first, each with its time: what was
-typed into it, also while a turn ran, and not messages from other sessions or notices. A message a steward sent there
+typed into it, also while a turn ran, and not messages from other sessions or notices, nor a message another
+conversation sent through Agent Plus, whose first line says so (messaging.is_message). A message a steward sent there
 is marked with the steward's name: one sent for the user, and a lead's hand-over note or a new lead's first message,
 whose first line Claude Code Plus writes (LEAD_LINE). A steward checks a handoff against them. Read-only.
 
@@ -36,6 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plan_common import (OPEN_STATES, STEWARD_NOTICES, TITLE_EVERY, children, listed, open_tail, read_title,  # noqa: E402
                          utc_minute)
 import plan_agent as A  # noqa: E402
+from messaging import is_message  # noqa: E402
 from proc_alive import alive  # noqa: E402
 import agent_states  # noqa: E402
 import steward_table  # noqa: E402
@@ -185,7 +187,7 @@ def said(path):
         if not isinstance(row, dict) or row.get("isSidechain"):
             continue
         text = prompt_text(row)
-        if not text or text.startswith(NOT_TYPED) or (out and out[-1][1] == text):
+        if not text or text.startswith(NOT_TYPED) or is_message(text) or (out and out[-1][1] == text):
             continue
         out.append((str(row.get("timestamp") or "")[:19].replace("T", " "), text))
         if len(out) >= MAX_SAID:
@@ -244,7 +246,8 @@ def peek_other(key, directory, said_only):
     fmt, body = reply_file(plan) if plan else (0, None)
     if said_only:
         found = [(utc(x.get("at")), x["text"].strip()) for x in listed(body.get("said"))
-                 if isinstance(x, dict) and isinstance(x.get("text"), str) and x["text"].strip()] if fmt == REPLY_FORMAT else []
+                 if isinstance(x, dict) and isinstance(x.get("text"), str) and x["text"].strip() and not is_message(x["text"])] \
+            if fmt == REPLY_FORMAT else []
         print_said(found)
         return 0
     print("source: " + steward_table.label_of(key))
