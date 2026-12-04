@@ -89,6 +89,31 @@ print(json.dumps([sorted(table), t.lead_of(table, "${M}"), t.role_of(table, "${L
     'a version 4 table reads as before, and a Codex conversation on its list is one a supervisor manages, labelled Codex Plus');
   }
 
+  {
+    /* A table older than version 5 was written by a build that knew no Codex conversations: its "all" covers an OpenCode
+       conversation as before, but not a Codex one, which counts only when it is on the list. Version 5's "all" covers both. */
+    const d4 = tmp('keys-all-4'), d5 = tmp('keys-all-5');
+    const CX2 = 'codex:Unlisted9';
+    const stewards = { [LEAD]: { manages: [CXM], all: true, at: 1, title: 'Release supervisor' } };
+    fs.writeFileSync(path.join(d4, 'stewards.json'), JSON.stringify({ version: 4, stewards }));
+    fs.writeFileSync(path.join(d5, 'stewards.json'), JSON.stringify({ version: 5, stewards }));
+    const each = (d) => py(`
+import steward_table as t
+table = t.read(sys.argv[1])
+print(json.dumps([t.stewards_of(table, k) for k in ("${CX2}", "${CXM}", "${OCM}", "${M}")]))`, [d]);
+    eq([each(d4), each(d5)], [[[], [LEAD], [LEAD], [LEAD]], [[LEAD], [LEAD], [LEAD], [LEAD]]],
+      'in a version 4 table "all" leaves out a Codex conversation that is not on the list; in version 5 it covers it');
+  }
+  {
+    const said = (prompt) => py(`
+import plan_common as c
+print(json.dumps(c.steward_notice(sys.argv[1])))`, [prompt]);
+    eq([said('Handoff from "Parser fix" (codex:019a-Thread1): the user asked to rebase.'),
+      said('Another Claude session sent a message while you were working:\n<cross-session-message from="x">Handoff from "Parser fix": rebase'),
+      said('Please hand this off: Handoff from a friend')],
+    [true, true, false], 'a turn a hand-off begins counts as a notice\'s turn, wrapped or not; quoting one does not');
+  }
+
   /* ── File names and the data directory ── */
   {
     const got = py(`
