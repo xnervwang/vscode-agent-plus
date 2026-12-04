@@ -3,7 +3,7 @@
 # line to the blank line before the next one.
 
 === list
-Call the work plan server's `list_conversations` tool with `thread` set to this thread's ID.
+Call the work plan server's `list_conversations` tool with `thread` set to this conversation's thread id (the name of its work plan file without .json, or $CODEX_THREAD_ID in a shell command).
 
 === send
-Call the work plan server's `message_conversation` tool with `thread` set to this thread's ID, `to` set to the conversation key and `text` set to the message. A shell command would need the user's permission to write the request file.
+Call the work plan server's `message_conversation` tool with `thread` set to this conversation's thread id (the name of its work plan file without .json, or $CODEX_THREAD_ID in a shell command), `to` set to the conversation key and `text` set to the message. A shell command would need the user's permission to write the request file.
