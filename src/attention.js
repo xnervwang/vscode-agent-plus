@@ -127,7 +127,6 @@ function itemsOf(lists, shown = () => false) {
         waitingFor: activity === 'waiting' ? waitReason.reasonOf(c.waitingFor) : null };
       // Written only when false, so a file without it, such as an older window's, reads as a turn the user started.
       if (c.lastTurnByUser === false) it.lastTurnByUser = false;
-      /* When the user last wrote in it, for the count of messages between conversations (src/messages.js). */
       if (Number.isFinite(c.lastUserAt) && c.lastUserAt > 0) it.lastUserAt = c.lastUserAt;
       let here = false;
       try { here = shown(it) === true; } catch (_) { here = false; }
@@ -493,7 +492,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
 
   return { publish, setNeeds, refresh, dispose, waiting, waitingElsewhere, elsewhere,
     items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []),
-    /* Every conversation some live window reports, as of the last refresh, whether or not it needs the user. */
+    /* All conversations the live windows reported at the last refresh, not only those that need the user. */
     all: () => (union ? [...union.values()] : []) };
 }
 

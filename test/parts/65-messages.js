@@ -4,9 +4,7 @@
 
 'use strict';
 /*
- * Messages between conversations (src/messages.js, src/message-line.js): the first line put before a message, the
- * channel a message goes on, the count each pair keeps and when it starts again, and what a window does with each
- * request the shared Python writes, through the stand-in VS Code with the views and deliver() as an extension sees them.
+ * Messages between conversations (src/messages.js, src/message-line.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -18,7 +16,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const marks = require(path.join(root, 'src', 'title-marks.js'));
   const CHANNEL = 'claude-code-send-message';
 
-  /* \u2500\u2500 The first line \u2500\u2500 */
+  /* ── The first line ── */
   {
     eq(line.firstLine({ title: 'Release notes', sourceId: 'codex', sessionId: 'abc-1' }),
       'Message from "Release notes" (codex:abc-1), not from the user:', 'the first line names the sender\'s title and key');
@@ -40,13 +38,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'Message from "A" (codex x), not from the user:', 'Message from "A" (:x), not from the user:', 'Message from "A" (codex:), not from the user:',
       `Message from "${'t'.repeat(201)}" (codex:x), not from the user:`, 'Message from "A" codex:x, not from the user:', ''];
     eq(notOnes.map((t) => line.isMessage(t)), notOnes.map(() => false),
-      'only the whole line counts: a missing colon, more after it, another opening, a space before, a quote in the title, a bad key or a long title is not one');
+      'only the whole line counts');
     eq([line.isMessage('Message from "A" (codex:x), not from the user:\r\nbody'), line.parse('Message from "" (codex:x), not from the user:').title,
       line.messagesIn('hi\nMessage from "A" (codex:x), not from the user:\nok\nMessage from "B" (claude-code:y), not from the user:').map((m) => m.key)],
-    [true, '', ['codex:x', 'claude-code:y']], 'a CR before the line end is let through, an empty title is read, and messagesIn finds every first line in a text');
+    [true, '', ['codex:x', 'claude-code:y']], 'a trailing CR, an empty title, and several first lines in one text are all read');
   }
 
-  /* \u2500\u2500 Which channel \u2500\u2500 */
+  /* ── Which channel ── */
   {
     const src = (id, messaging, more = {}) => Object.assign({ protocol: 1, id, label: id, features: ['messages'], messaging,
       canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }) }, more);
@@ -55,7 +53,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const p = (source, sessionId) => ({ sourceId: source ? source.id : 'gone', sessionId, source, label: source ? source.label : 'Gone' });
     const cc = src('claude-code', native((id) => (id === 'off' ? '' : `name-${id}`)));
     eq(messages.route(p(cc, 'a'), p(cc, 'b')), { channel: CHANNEL, address: 'name-b', instruction: 'Send it with SendMessage to "name-b".' },
-      'two conversations of one agent with a native channel use it, addressed as the receiver gives it, in the sender\'s words');
+      'two conversations of one agent that share a native channel use it, with the receiver\'s address and the sender\'s instruction');
     eq(messages.route(p(cc, 'a'), p(cc, 'off')), { channel: 'agent-plus' }, 'a receiver with no address there now falls back to Agent Plus\'s channel');
     const codex = src('codex', { generic: true, channels: [] });
     eq([messages.route(p(cc, 'a'), p(codex, 'c')), messages.route(p(codex, 'c'), p(cc, 'a'))], [{ channel: 'agent-plus' }, { channel: 'agent-plus' }],
@@ -69,10 +67,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const sendOnly = src('x', { generic: false, channels: [{ id: 'one', send: true, receive: false, reach: 'machine' }], addressOf: () => 'a', instructionFor: () => 'i' });
     const noWords = src('x', { generic: false, channels: [{ id: 'one', send: true, receive: true, reach: 'machine' }], addressOf: () => 'a', instructionFor: () => '' });
     eq([messages.route(p(sendOnly, 'a'), p(sendOnly, 'b')).channel, messages.route(p(noWords, 'a'), p(noWords, 'b')).channel], ['', ''],
-      'not where the receiver does not receive, nor where the sender cannot say how to send');
+      'not where the receiver does not receive on the channel, nor where the sender gives no instruction for it');
     const quiet = src('quiet', { generic: false, channels: [] });
     const r1 = messages.route(p(quiet, 'a'), p(codex, 'c'));
-    eq([r1.channel, /has not given its model the command/.test(r1.reason)], ['', true], 'a sender without the shared command and no channel in common cannot send, and is told why');
+    eq([r1.channel, /does not support sending messages through Agent Plus/.test(r1.reason)], ['', true], 'a sender without the shared command and no channel in common cannot send, and is told why');
     const old = { protocol: 1, id: 'old', label: 'Old Plus', canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }) };
     const r2 = messages.route(p(codex, 'c'), p(old, 'o'));
     eq([r2.channel, /Old Plus's extension does not take messages/.test(r2.reason)], ['', true],
@@ -91,34 +89,34 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ['', [{ id: 'k', send: true, receive: true, reach: 'machine' }]], 'channels named agent-plus, with an unknown reach, or given twice are left out');
   }
 
-  /* \u2500\u2500 The count of each pair \u2500\u2500 */
+  /* ── The count of each pair ── */
   {
     const home = tmp('pairs-home');
     const n = [];
     for (let i = 0; i < 6; i++) n.push(await messages.countMessage(home, 'codex:a', 'claude-code:b', 100, 1000 + i));
     eq(n.map((x) => [x.counted, x.n]), [[true, 1], [true, 2], [true, 3], [true, 4], [true, 5], [false, 5]],
-      `five messages in a row are counted and the sixth is not, the default limit being ${messages.DEFAULT_MAX}`);
+      `with the default limit of ${messages.DEFAULT_MAX}, five messages in a row are counted and the sixth is not`);
     eq((await messages.countMessage(home, 'claude-code:b', 'codex:a', 100, 2000)).counted, false, 'the pair is the same in either order');
     const after = await messages.countMessage(home, 'codex:a', 'claude-code:b', 150, 3000);
     eq([after.counted, after.n], [true, 1], 'a user message in either conversation later than the last one counted starts the count again');
     eq([await messages.giveBack(home, 'claude-code:b', 'codex:a'), messages.readPairs(home).pairs.map((x) => x.n)], [true, [0]],
-      'a message that did not get there gives its count back');
+      'giveBack takes back the count of a message that did not get there');
     await messages.writeMax(home, 2);
     eq([messages.readPairs(home).max, (await messages.countMessage(home, 'codex:a', 'codex:c', 0, 4000)).max], [2, 2], 'the limit is written to the file and used from it');
     const lockDir = path.join(home, messages.DIR, `${messages.PAIRS}.lock`);
     fs.mkdirSync(lockDir);
     const stale = new Date(Date.now() - 60000);
     fs.utimesSync(lockDir, stale, stale);
-    eq([(await messages.countMessage(home, 'codex:a', 'codex:d', 0, 5000)).counted, fs.existsSync(lockDir)], [true, false], 'a lock a dead process left is cleared');
+    eq([(await messages.countMessage(home, 'codex:a', 'codex:d', 0, 5000)).counted, fs.existsSync(lockDir)], [true, false], 'a lock left by a dead process is cleared');
     eq(messages.limitReason(5, 5, 'Other'), 'this conversation and "Other" have sent each other 5 messages in a row since the user last wrote in either of them. '
-      + 'Once the user writes in either conversation, messages can go again. The limit is the agentPlus.messages.maxInARow setting, now 5', 'the refusal names the count, how it starts again, and the setting');
+      + 'The limit is the agentPlus.messages.maxInARow setting, now 5', 'the refusal names the count and the setting');
   }
 
-  /* \u2500\u2500 Requests, through a window \u2500\u2500 */
+  /* ── Requests, through a window ── */
   const viewOptions = { listWaitMs: 40, slowMs: 1e9, refreshMs: 1e9, answerPollMs: 25, messagePollMs: 30, messageClaimLaterMs: 300, messageVerifyMs: 300,
     attentionMs: 50 };
   const until = async (fn, ms = 6000) => { const end = Date.now() + ms; let v; while (!(v = fn()) && Date.now() < end) await wait(20); return v; };
-  /* Read once and removed, as messaging.py reads an answer. */
+  /* Reads an answer once and removes it, as messaging.py does. */
   const answerOf = (home, key) => {
     const f = path.join(home, messages.DIR, `${key}.result.json`);
     let got = null;
@@ -157,7 +155,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ['submitted', 1, 2, "Receiver 'B'", ['ses_B1', 'Message from "Sender" (codex:ses-a), not from the user:\nPlease run the tests.']],
     'a message goes to the conversation through deliver(), its first line naming the sender, and the answer gives the outcome and the count against the limit');
   eq([made[0], fs.readdirSync(path.join(b.home, messages.DIR)).filter((n) => !n.startsWith(messages.PAIRS))], [['ses-a', 'send', 'Please run the tests.', 'opencode-plus:ses_B1'], []],
-    'the sender\'s extension was asked whether the conversation made the request, with its text and target, and the folder is left with the count alone');
+    'the sender\'s extension was asked whether the conversation made the request, with its text and target; the folder then holds only the count');
   const r2 = await send('ses-a', 'opencode-plus:ses_B1', 'Second.');
   const r3 = await send('ses-a', 'opencode-plus:ses_B1', 'Third.');
   eq([r2 && r2.outcome, r3 && r3.outcome, r3 && /have sent each other 2 messages in a row/.test(r3.reason), r3 && /maxInARow setting, now 2/.test(r3.reason), typed.length],
@@ -170,9 +168,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   answer = { outcome: 'notReceived', reason: 'it is waiting for approval of bash in its window' };
   const r5 = await send('ses-a', 'opencode-plus:ses_B1', 'Not taken.');
   eq([r5 && r5.outcome, r5 && r5.reason, r5 && r5.count, messages.readPairs(b.home).pairs.find((p) => p.a === 'codex:ses-a').n],
-    ['notReceived', 'it is waiting for approval of bash in its window', 1, 1], 'a message the receiver did not take gives its reason, and its count back');
+    ['notReceived', 'it is waiting for approval of bash in its window', 1, 1], 'for a message the receiver did not take, the answer gives its reason and the count is given back');
   answer = { outcome: 'drafted' };
-  eq((await send('ses-a', 'opencode-plus:ses_B1', 'Drafted.')).outcome, 'drafted', 'the receiver\'s drafted comes back as it is');
+  eq((await send('ses-a', 'opencode-plus:ses_B1', 'Drafted.')).outcome, 'drafted', 'a drafted outcome from the receiver comes back as it is');
 
   const liar = await send('liar', 'opencode-plus:ses_B1');
   eq([liar && liar.outcome, liar && /found no record that this conversation asked/.test(liar.reason)], ['refused', true],
@@ -186,20 +184,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   ]);
   eq(refusals.map((r) => r && r.outcome), ['refused', 'refused', 'refused', 'refused', 'refused'],
     'an empty message, a target that is not a key, a message to itself, one too long, and one to an extension that does not take messages are refused');
-  eq(/Old Plus's extension does not take messages/.test(refusals[4] && refusals[4].reason), true, 'and the last says which extension');
+  eq(/Old Plus's extension does not take messages/.test(refusals[4] && refusals[4].reason), true, 'the refusal of the last one names the extension');
 
   /* The sender's extension is slow to confirm. */
   const slow = Object.assign(sourceA({ id: 'slowsrc', label: 'Slow', madeRequest: () => new Promise(() => {}), isFocused: () => true }));
   b.api.registerSource(slow);
   await wait(100);
   const late = await ask(b, { kind: 'send', from: { sourceId: 'slowsrc', sessionId: 's1' }, to: 'opencode-plus:ses_B1', text: 'x' });
-  eq([late && late.outcome, late && /found no record/.test(late.reason)], ['refused', true], 'a confirmation that does not come within its time is a refusal');
+  eq([late && late.outcome, late && /found no record/.test(late.reason)], ['refused', true], 'a request whose confirmation does not come in time is refused');
   const noCheck = Object.assign(sourceA({ id: 'nocheck', label: 'No Check', madeRequest: undefined, isFocused: () => true }));
   b.api.registerSource(noCheck);
   await wait(100);
   const unchecked = await ask(b, { kind: 'send', from: { sourceId: 'nocheck', sessionId: 'n1' }, to: 'opencode-plus:ses_B1', text: 'x' });
   eq([unchecked && unchecked.outcome, unchecked && /cannot confirm that this conversation asked/.test(unchecked.reason)], ['refused', true],
-    'an extension that gives no madeRequest cannot send');
+    'an extension without madeRequest cannot send');
 
   /* Native channel between two conversations of one agent. */
   const cc = { protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['messages'], isFocused: () => true,
@@ -212,7 +210,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([nat && nat.outcome, nat && nat.channel, nat && nat.instruction], ['native', CHANNEL, 'Send it with SendMessage to "name-c2".'],
     'a message that has a native channel is not sent here: the answer gives the channel and how to send on it');
 
-  /* The list. */
   const list = await ask(b, { kind: 'list', from: { sourceId: 'claude-code', sessionId: 'c1' } });
   const byKey = new Map(((list && list.conversations) || []).map((c) => [c.key, c]));
   eq([list && list.outcome, byKey.has('claude-code:c1'), byKey.get('claude-code:c2') && byKey.get('claude-code:c2').channel,
@@ -235,7 +232,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const k2 = messages.writeRequest(b.home, { kind: 'list', from: { sourceId: 'away', sessionId: 'w1' } });
     const got = await until(() => answerOf(b.home, k2));
     eq([got && got.outcome, Date.now() - start >= viewOptions.messageClaimLaterMs], ['listed', true],
-      'a window that does not show the sender takes the request only after the wait it leaves the one that does');
+      'a window that does not show the sender waits before it takes the request');
     const old = messages.writeRequest(b.home, { kind: 'list', from: { sourceId: 'codex', sessionId: 'ses-a' } }, Date.now() - messages.LATE_MS - 1000);
     await wait(300);
     eq([answerOf(b.home, old), fs.readdirSync(path.join(b.home, messages.DIR)).filter((n) => n.startsWith(old))], [null, []],
@@ -243,7 +240,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
   b.close();
 
-  /* Restricted Mode: nothing is taken. */
   {
     const r = boot(root, tmp, { viewOptions, trusted: false });
     r.api.registerSource(sourceA());
@@ -254,7 +250,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     r.close();
   }
 
-  /* A window whose source does not list 'messages' turns down a message deliver() hands it, saying why. */
   {
     const answers = require(path.join(root, 'src', 'answers.js'));
     const got = [];

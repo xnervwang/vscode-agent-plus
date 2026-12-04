@@ -46,8 +46,8 @@ const REFRESH_MS = 30000;
  * again, a home folder on a network file system, or a file that arrived while no conversation it could go to was open.
  */
 const ANSWER_POLL_MS = 2000;
-/* How often the messages folder is read besides when fs.watch() reports a change: well under the 15 seconds a request
-   waits for a window to take it (shared/plugin/hooks/messaging.py). */
+/* The messages folder is also read on this interval, in case fs.watch() misses a change: well under the 15 seconds
+   a request waits for a window to take it (shared/plugin/hooks/messaging.py). */
 const MESSAGE_POLL_MS = 1000;
 /* How long events that each ask for the same redraw are gathered up for. */
 const DEBOUNCE_MS = 250;
@@ -946,8 +946,6 @@ function create(host, opts = {}) {
     }
   };
 
-  /* `message` marks the record as a message from another conversation, which a window hands only to a source that
-     lists 'messages' (src/answers.js throughSources). */
   const deliver = (target, { message = false } = {}) => new Promise((resolve) => {
     const end = (outcome, reason) => resolve(Object.freeze({ outcome, reason: reason || '' }));
     try {
@@ -984,8 +982,8 @@ function create(host, opts = {}) {
   });
 
   /* ── Messages between conversations (src/messages.js) ── */
-  /* Made once the window is trusted and a source that lists 'messages' is registered; the folder is read when it
-     changes and on its own interval while one is. */
+  /* Made once the window is trusted and a source that lists 'messages' is registered. While both hold, the folder is
+     read when it changes and every MESSAGE_POLL_MS. */
   let mailbox = null, mailWatch = null, mailPoll = 0, mailSoon = 0;
   const mailPollMs = Number.isFinite(opts.messagePollMs) ? opts.messagePollMs : MESSAGE_POLL_MS;
   const mailHome = () => opts.home || sharedHome();
@@ -1276,7 +1274,7 @@ function create(host, opts = {}) {
     },
     statusLines: () => [
       `Answers folder: ${answersDir()} (${courier ? 'in use' : 'not made yet'})`,
-      `Messages folder: ${path.join(mailHome(), messages.DIR)} (${mailbox ? `in use, at most ${maxInARow()} in a row` : 'not used: no source here takes part in messages'})`,
+      `Messages folder: ${path.join(mailHome(), messages.DIR)} (${mailbox ? `in use, at most ${maxInARow()} in a row` : 'not used: no extension here supports messages between conversations'})`,
       `In front: ${focus.sourceId ? `${focus.sourceId} ${focus.sessionId || '(no session yet)'}` : 'nothing'}`,
       ...registry.list().map((e) => `Source ${e.id}: ${sources.labelOf(e.source)}, from ${sources.extensionOf(e.source) || 'an unnamed extension'}, `
         + `plans in ${sources.planDirOf(e.source) || '(none given)'}`),
