@@ -88,7 +88,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   /* The skill describes taking over and handing over, and no longer mentions --anyway, --to or the 30-minute hold. */
   {
-    const skill = fs.readFileSync(path.join(shared, 'claude', 'steward-skill.md'), 'utf8');
+    const skill = require(path.join(root, 'shared', 'build', 'sync-shared.js')).render(
+      fs.readFileSync(path.join(shared, 'skills', 'supervisor', 'SKILL.md'), 'utf8'), fs.readFileSync(path.join(shared, 'claude', 'supervisor-skill.txt'), 'utf8'));
     const script = fs.readFileSync(path.join(shared, 'claude', 'steward-relay.py'), 'utf8');
     const used = [...new Set([...skill.matchAll(/steward-relay\.py((?: --[a-z-]+)+)/g)].flatMap((m) => m[1].trim().split(' ')))];
     eq([/--anyway|--to\b|last 30 minutes|the user last typed to/.test(skill),

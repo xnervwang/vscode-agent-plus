@@ -12,7 +12,10 @@ const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, root }) => {
-  const skill = fs.readFileSync(path.join(root, 'shared', 'plugin', 'claude', 'steward-skill.md'), 'utf8');
+  /* Claude Code's supervisor skill, made as sync-shared.js makes it from the template and Claude Code's fill. */
+  const plugin = path.join(root, 'shared', 'plugin');
+  const skill = require(path.join(root, 'shared', 'build', 'sync-shared.js')).render(
+    fs.readFileSync(path.join(plugin, 'skills', 'supervisor', 'SKILL.md'), 'utf8'), fs.readFileSync(path.join(plugin, 'claude', 'supervisor-skill.txt'), 'utf8'));
   /* The section's words with each run of spaces and line breaks as one space, as the file wraps its lines. */
   const alarms = ((skill.split(/^## Alarms$/m)[1] || '').split(/^## /m)[0]).replace(/\s+/g, ' ');
   const want = ['Notices normally wake you', 'waiting on `build` or `other`', 'one definite result that a command can check',

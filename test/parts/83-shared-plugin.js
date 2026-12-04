@@ -34,7 +34,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
 
   {
     const sync = require(path.join(root, 'shared', 'build', 'sync-shared.js'));
-    for (const skill of ['maintain', 'retitle', 'messages']) {
+    for (const skill of ['maintain', 'retitle', 'messages', 'supervisor']) {
       const template = fs.readFileSync(path.join(shared, 'skills', skill, 'SKILL.md'), 'utf8');
       for (const agent of AGENTS.filter((a) => fs.existsSync(path.join(shared, a, `${skill}-skill.txt`)))) {
         let out = '', err = '';
@@ -42,6 +42,44 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         eq([err, new RegExp(`^---\\nname: ${skill}\\ndescription: .+\\n`).test(out), /\{\{[\w-]+\}\}/.test(out)], ['', true, false],
           `the ${agent} ${skill} skill is made from the template, every block used and every line filled`);
       }
+    }
+  }
+
+  /* The supervisor skill. Claude Code's version works through the relay and peek scripts and Claude Code's own tools;
+     Codex's and OpenCode's name the six supervise tools instead, say what only a Claude Code supervisor can do, and say
+     that a VS Code window with Claude Code Plus has to be open. Each keeps one description line, the same version and
+     the same sections in the same order. */
+  {
+    const sync = require(path.join(root, 'shared', 'build', 'sync-shared.js'));
+    const template = fs.readFileSync(path.join(shared, 'skills', 'supervisor', 'SKILL.md'), 'utf8');
+    const made = {};
+    for (const agent of AGENTS) {
+      try { made[agent] = sync.render(template, fs.readFileSync(path.join(shared, agent, 'supervisor-skill.txt'), 'utf8')); } catch (e) { made[agent] = ''; }
+    }
+    const TOOLS = ['supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over'];
+    const CLAUDE_ONLY = ['steward-relay.py', 'steward-peek.py', 'SendMessage', 'CronCreate', 'run_in_background', '--resume', '--open',
+      '--close', '--archive', '--transfer', '--draft', '--suggest-title'];
+    const front = (s) => /^---\nname: supervisor\ndescription: ([^\n]+)\nversion: (\S+)\ntags: \[[^\]\n]*\]\n---\n/.exec(s) || [];
+    const sections = (s) => s.split('\n').filter((l) => /^## /.test(l));
+    /* The words that are not in `s`, which wraps its lines. */
+    const missing = (s, words) => words.filter((w) => !s.replace(/\s+/g, ' ').includes(w));
+    const relayed = ['--rename', '--said-at', '--suggest-title', '--close', '--confirmed', '--open', '--temp', '--resume', '--windows',
+      '--take', '--drop', '--all', '--new', '--archive', '--take-lead', '--hand-over', '--transfer', '--draft'];
+    eq([!!front(made.claude)[1], TOOLS.filter((t) => made.claude.includes(t)), missing(made.claude, ['steward-relay.py', 'steward-peek.py', 'SendMessage', 'CronCreate']),
+      relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(made.claude))],
+    [true, [], [], []],
+    'Claude Code\'s supervisor skill works through steward-relay.py and steward-peek.py, names none of the supervise tools, and still covers every relay option a supervisor runs');
+    for (const agent of ['codex', 'opencode']) {
+      const s = made[agent];
+      const [, description, version] = front(s);
+      eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
+        missing(s, TOOLS), CLAUDE_ONLY.filter((w) => s.includes(w)), /`thread`/.test(s),
+        missing(s, ['Only a Claude Code supervisor can', 'open a new conversation', 'archive conversations', 'move conversations to another supervisor',
+          'suggested answer', 'at least one VS Code window with it open', 'no window took it', 'it is unclear whether it was done'])],
+      [true, true, true, [], [], agent === 'codex', []],
+      `the ${agent} supervisor skill has one description line, Claude Code's version and sections, names the six supervise tools`
+        + `${agent === 'codex' ? ' with the thread argument' : ' with no id argument'} and none of Claude Code's scripts or tools, `
+        + 'and says what only a Claude Code supervisor can do and that a window with Claude Code Plus has to be open');
     }
   }
 
