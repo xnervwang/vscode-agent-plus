@@ -1,0 +1,9 @@
+# Source: vscode-agent-plus shared/plugin/codex/messages-skill.txt; sync-shared.js copies it, so edit it there.
+# What Codex puts in each {{name}} line of shared/plugin/skills/messages/SKILL.md: each block runs from its "=== name"
+# line to the blank line before the next one.
+
+=== list
+Call the work plan server's `list_conversations` tool with `thread` set to this thread's ID.
+
+=== send
+Call the work plan server's `message_conversation` tool with `thread` set to this thread's ID, `to` set to the conversation key and `text` set to the message. A shell command would need the user's permission to write the request file.

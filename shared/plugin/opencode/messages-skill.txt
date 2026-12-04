@@ -1,0 +1,9 @@
+# Source: vscode-agent-plus shared/plugin/opencode/messages-skill.txt; sync-shared.js copies it, so edit it there.
+# What OpenCode puts in each {{name}} line of shared/plugin/skills/messages/SKILL.md: each block runs from its "=== name"
+# line to the blank line before the next one.
+
+=== list
+Call `list_conversations`. The tool knows which conversation it runs in and takes no ID.
+
+=== send
+Call `message_conversation` with `to` set to the conversation key and `text` set to the message. If the tools are unavailable, this conversation cannot send messages.

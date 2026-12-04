@@ -1,0 +1,17 @@
+# Source: vscode-agent-plus shared/plugin/claude/messages-skill.txt; sync-shared.js copies it, so edit it there.
+# What Claude Code puts in each {{name}} line of shared/plugin/skills/messages/SKILL.md: each block runs from its "=== name"
+# line to the blank line before the next one.
+
+=== list
+Find the plugin folder two levels above the base directory this skill was loaded from. From the plugin folder, run `hooks/message.py list` with the Python interpreter from the row command in the injected work plan block.
+
+=== send
+Use the same interpreter and script. Replace `python3` with that interpreter, use the script path under the plugin folder, and put the message in a here-document in the command itself:
+
+```sh
+python3 <plugin folder>/hooks/message.py send --to <key> <<'EOF'
+<the message>
+EOF
+```
+
+The window checks the request against this command in the conversation's transcript. It refuses a message redirected from a file.

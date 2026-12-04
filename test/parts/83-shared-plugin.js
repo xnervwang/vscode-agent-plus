@@ -34,7 +34,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
 
   {
     const sync = require(path.join(root, 'shared', 'build', 'sync-shared.js'));
-    for (const skill of ['maintain', 'retitle']) {
+    for (const skill of ['maintain', 'retitle', 'messages']) {
       const template = fs.readFileSync(path.join(shared, 'skills', skill, 'SKILL.md'), 'utf8');
       for (const agent of AGENTS.filter((a) => fs.existsSync(path.join(shared, a, `${skill}-skill.txt`)))) {
         let out = '', err = '';
