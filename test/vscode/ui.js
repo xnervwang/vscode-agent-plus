@@ -2682,7 +2682,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('Plugins');
     await page.keyboard.press('Enter');
-    const made = await until(() => sl.evaluate(() => { const s = [...document.querySelectorAll('.sl-section[data-kind="group"]')].find((x) => x.querySelector('.sl-head-label').textContent === 'Plugins'); return s && s.dataset.key; }), 8000, 200);
+    /* The page writes the typed name into the header at once; the menus take group names from the model, so wait for
+       the model that carries the new name before opening one. */
+    const made = await until(() => sl.evaluate(() => { const s = [...document.querySelectorAll('.sl-section[data-kind="group"]')].find((x) => x.querySelector('.sl-head-label').textContent === 'Plugins' && x._s && x._s.label === 'Plugins'); return s && s.dataset.key; }), 8000, 200);
     check(!!made, 'and the group gets the name typed', made);
     slGroup = made || '';
     await slRowLoc(SLT.cc).click({ button: 'right' });
@@ -3288,7 +3290,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     /* The Output view keeps its last line in view, and in a short window that is all that shows under the editor. */
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('show-status', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the Agent Plus version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, the conversation in front, the source codex with its plans folder and the session list; the first of them may be scrolled above the picture.' },
+    await look('show-status', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the Agent Plus version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, the messages folder, the conversation in front, the source codex with its plans folder and the session list; the first few of them may be scrolled above the picture.' },
       page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });
@@ -3441,7 +3443,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     'the Agent Plus output has a line for each request and what came of it, and Show Status names the messages folder and the limit, back at 5', said && said.split('\n').filter((l) => /message |Messages folder/.test(l)));
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line Messages folder: ... (in use, at most 5 in a row), the conversation in front, the source codex and the session list. Above them, mostly scrolled out of the picture, are earlier lines of the log; the last of them says conversation source removed: opencode-plus.' },
+    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line Messages folder: ... (in use, at most 5 in a row), the conversation in front, the source codex and the session list. The first few of them, and the earlier lines of the log above them, may be scrolled above the picture.' },
       page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });
