@@ -15,4 +15,8 @@ const NO_COLOUR = 'descriptionForeground';
 /* The CSS of the bar for a sender with title colour `name`, or with none. */
 const barCss = (name) => `var(--vscode-${(THEME_COLOR[name] || NO_COLOUR).replace(/\./g, '-')})`;
 
-module.exports = { THEME_COLOR, NO_COLOUR, barCss };
+/* A message a supervisor sends in its own name has a fixed purple bar, whatever the supervisor's title colour: the
+   purple of a message the supervisor passes on for the user, which all three agents' pages use. */
+const SUPERVISOR_BAR = { dark: '#c084fc', light: '#7c3aed' };
+
+module.exports = { THEME_COLOR, NO_COLOUR, SUPERVISOR_BAR, barCss };

@@ -33,7 +33,9 @@ const path = require('path');
 const vscode = require('vscode');
 const line = require('../../../../src/message-line');
 const control = require('../control');
-const { barCss } = require('../colours');
+const { barCss, SUPERVISOR_BAR } = require('../colours');
+/* The supervisor's purple for the theme in front. */
+const supervisorBar = () => { const k = vscode.window.activeColorTheme.kind; return k === 1 || k === 4 ? SUPERVISOR_BAR.light : SUPERVISOR_BAR.dark; };
 
 const NATIVE = 'claude-code-send-message';
 const LOGOS = path.join(__dirname, '..', '..', 'source');
@@ -204,7 +206,7 @@ function activateAs(sourceId, context) {
       return { outcome: 'drafted' };
     }
     const kind = isSupervisor(id, m) ? 'supervisor' : 'peer';
-    c.entries.push({ who: kind, from: m.key, text: m.body, bar: barCss(colourOf(m.sourceId, m.sessionId)),
+    c.entries.push({ who: kind, from: m.key, text: m.body, bar: kind === 'supervisor' ? supervisorBar() : barCss(colourOf(m.sourceId, m.sessionId)),
       label: kind === 'supervisor' ? `From supervisor ${m.title}, not from you` : `Message from ${m.title}` });
     if (c.activity === 'working') fire(c);
     else turn(c, false, `Read the message from ${m.title}.`);

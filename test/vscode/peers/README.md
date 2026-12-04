@@ -80,7 +80,7 @@ A real module must send on the native channel. An outcome of `native` fails its 
 |---|---|
 | `bypass` | `setInbound()` sets `Claude Code A` to `{ mode: 'bypass' }`, then `OpenCode B` sends to it. The outcome must be `drafted`. In `draft()`, the first line must be `Message from "<sender title>" (<sender key>), not from the user:`, followed by the message text. `lastReceived()` and `lastUserAt` must keep their values from before the send. `setInbound()` then restores `{ mode: 'default' }`. |
 | `limit` | The runner sets `agentPlus.messages.maxInARow` to `1` and waits for the window to write `1` to `~/.agent-work-plan/messages/pairs.json`. `OpenCode A` then sends twice to `Codex A`. The first message must be `submitted` and shown. The second must be `refused`; if `send()` gives a reason, it must name `maxInARow`. The receiver must still show the first message. The runner restores the setting afterwards. |
-| `supervisor` | The module that provides `supervise()` makes its `B` conversation the supervisor of `Codex A`. Agent Plus's `stewardsOf()` must name that conversation. Its message to `Codex A` must be `submitted` and shown with `kind` set to `supervisor` and the supervisor's bar colour. The turn must meet the same attention file checks as the pairs. If no module provides `supervise()`, the runner reports the cell as not run. |
+| `supervisor` | The module that provides `supervise()` makes its `B` conversation the supervisor of `Codex A`. Agent Plus's `stewardsOf()` must name that conversation. Its message to `Codex A` must be `submitted` and shown with `kind` set to `supervisor` and the purple bar of a supervisor's own message (`#c084fc` in a dark theme, `#7c3aed` in a light one), not the supervisor's title colour. The turn must meet the same attention file checks as the pairs. If no module provides `supervise()`, the runner reports the cell as not run. |
 
 ## What a module gives
 
@@ -98,6 +98,7 @@ A module file exports an object with these members:
 | `draft(page, handle, key)` | Returns a `Promise` for the text in the conversation's input box. |
 | `setInbound(handle, key, { mode, crossSessionInbound })` | Sets how the conversation takes messages and returns a `Promise`. `mode` is `bypass` (the agent bypasses permission prompts) or `default`. Claude Code's `crossSessionInbound` setting takes `accept`, `hold` or `refuse`. |
 | `supervise(page, handle, supervisorKey, key)` | Optional. Makes `supervisorKey`, a conversation of this agent, the lead supervisor of `key`. Returns a `Promise`. Only Claude Code keeps supervisors. |
+| `ready(page, handle)` | Optional. Called once for each module after the window opens and before any conversation does. Use it to close what the extension shows on a first start, such as a dialog that would cover the window for the other modules. Returns a `Promise`. |
 | `standIn` | Optional. Set to `true` only for stand-ins. |
 
 `opts` is `{ home, folder, out }`: `home` is the `HOME` shared by VS Code and the three agents, `folder` is the

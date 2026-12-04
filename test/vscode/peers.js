@@ -31,7 +31,7 @@ const os = require('os');
 const path = require('path');
 const win = require('./lib/window');
 const pixels = require('./lib/pixels');
-const { barCss } = require('./peers/colours');
+const { barCss, SUPERVISOR_BAR } = require('./peers/colours');
 
 const { until, sleep } = win;
 const HERE = __dirname;
@@ -66,7 +66,7 @@ const VSIX = args[0] ? path.resolve(args[0]) : '';
 /* As in run.js: the environment for VS Code and what it starts, with HOME in the temporary root. */
 function cleanEnv(root, extra = {}) {
   const env = { ...process.env };
-  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_)/.test(k) || k === 'LD_LIBRARY_PATH') delete env[k];
+  for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_|CODEX_|OPENCODE_|CLAUDE_CODE_)/.test(k) || ['LD_LIBRARY_PATH', 'CLAUDECODE', 'CLAUDE_CONFIG_DIR'].includes(k)) delete env[k];
   const home = path.join(root, 'home');
   Object.assign(env, { HOME: home }, extra);
   if (process.platform === 'win32') Object.assign(env, { USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local') });
@@ -242,6 +242,18 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
     e.remove();
     return c;
   }, barCss(colour));
+  /* The fixed purple of a supervisor's own message, for the theme in front (colours.js SUPERVISOR_BAR). */
+  const supervisorBar = async () => {
+    const kind = await call('return vscode.window.activeColorTheme.kind;');
+    return page.evaluate((css) => {
+      const e = document.createElement('div');
+      e.style.color = css;
+      document.querySelector('.monaco-workbench').appendChild(e);
+      const c = getComputedStyle(e).color;
+      e.remove();
+      return c;
+    }, kind === 1 || kind === 4 ? SUPERVISOR_BAR.light : SUPERVISOR_BAR.dark);
+  };
   const show = async (conv) => { await exec('agentPlus.openConversation', { sourceId: conv.agent.id, sessionId: conv.sessionId, title: conv.title }); await sleep(800); };
   const colourWords = (c) => (c ? `${c}${c === 'cyan' ? ' (the terminal\'s cyan)' : ''}` : 'the grey of description text, as the sender has no title colour');
 
@@ -324,8 +336,8 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
     if (!ok(c, !!got, `${to.title} shows the message`, error || last)) return null;
     ok(c, got.kind === kind, kind === 'supervisor' ? 'as one from its supervisor' : 'as one from another conversation', got.kind);
     ok(c, typeof got.label === 'string' && got.label.includes(from.title), `labelled with the sender's title, ${from.title}`, got.label);
-    const bar = await barOf(from.colour);
-    ok(c, got.barColor === bar, `with a bar in ${colourWords(from.colour)}`, { got: got.barColor, want: bar });
+    const bar = kind === 'supervisor' ? await supervisorBar() : await barOf(from.colour);
+    ok(c, got.barColor === bar, `with a bar in ${kind === 'supervisor' ? 'the supervisor\'s purple' : colourWords(from.colour)}`, { got: got.barColor, want: bar });
     return got;
   };
   /* The turn the message started, in Agent Plus's attention file. */
@@ -342,6 +354,10 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
   const asked = await until(async () => (await toasts()).some((t) => t.includes(ASK_TOKEN)), 30000, 300);
   if (asked) await clearToasts();
   else console.log('  note  Agent Plus did not ask for a token mode in 30 s');
+
+  for (const a of agents) {
+    if (typeof a.m.ready === 'function') await within(() => a.m.ready(page, a.handle), 60000, `${a.label}: ready()`);
+  }
 
   console.log('\n── conversations');
   for (const a of agents) {
@@ -483,7 +499,7 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
         await received(c, sup, to, text, 'supervisor');
         await turned(c, to, before, t0);
         await show(to);
-        await look(c.name, `The editor shows the ${to.agent.label} conversation "${to.title}" in front. Its newest message from another conversation is "${text}", from "${sup.title}", drawn as one from its supervisor: its label names ${sup.title} as the supervisor and says the message did not come from the user, and its bar is ${colourWords(sup.colour)}. An earlier message from another conversation above it keeps its own label.`);
+        await look(c.name, `The editor shows the ${to.agent.label} conversation "${to.title}" in front. Its newest message from another conversation is "${text}", from "${sup.title}", drawn as one from its supervisor: its label names ${sup.title} as the supervisor and says the message did not come from the user, and its bar is the supervisor's purple, not the supervisor's title colour. An earlier message from another conversation above it keeps its own label.`);
       });
     }
   }
