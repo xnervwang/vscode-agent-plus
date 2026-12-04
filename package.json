@@ -436,7 +436,7 @@
           "default": 5,
           "minimum": 1,
           "maximum": 100,
-          "markdownDescription": "How many messages two conversations can send each other in a row, through Agent Plus or Claude Code's `SendMessage`, before the next one is refused. The count starts again once you write in either conversation."
+          "markdownDescription": "How many messages two conversations can send each other in a row before the next one is refused; messages through Agent Plus and through Claude Code's `SendMessage` both count. The count starts again once you write in either conversation."
         }
       }
     },

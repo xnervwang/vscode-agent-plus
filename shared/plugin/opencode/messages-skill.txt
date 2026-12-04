@@ -6,4 +6,4 @@
 Call `list_conversations`. The tool knows which conversation it runs in and takes no ID.
 
 === send
-Call `message_conversation` with `to` set to the conversation key and `text` set to the message. If the tools are unavailable, this conversation cannot send messages.
+Call `message_conversation` with `to` set to the conversation key and `text` set to the message.

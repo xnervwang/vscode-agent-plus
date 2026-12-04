@@ -6,17 +6,17 @@
 /*
  * Messages between conversations (docs/protocol.md, "Messages between conversations"): which channel a message from
  * one conversation to another goes on, the count of messages each pair has sent in a row, and the requests that the
- * plugins' shared Python (shared/plugin/hooks/messaging.py) writes in the shared folder for a conversation to list the
+ * plugins' Python (shared/plugin/hooks/messaging.py) writes in the shared folder for a conversation to list the
  * conversations it can reach or to send one a message.
  *
  * A source takes part by listing 'messages' in its features and giving `messaging` ({ generic, channels, addressOf,
- * instructionFor }) and `madeRequest(sessionId, kind, text)`. Agent Plus's own channel, 'agent-plus', sends through
- * deliver() and takes the source's canDeliver and deliverAnswer to receive. A native channel is one an agent has of its
- * own, such as Claude Code's SendMessage; Agent Plus never sends on one, it tells the sender's model how.
+ * instructionFor }) and `madeRequest(sessionId, kind, text, details)`. Agent Plus's own channel, 'agent-plus', sends
+ * through deliver(), and a source receives on it with canDeliver and deliverAnswer. A native channel is one an agent
+ * has of its own, such as Claude Code's SendMessage; Agent Plus never sends on one, it tells the sender's model how.
  *
  * Any window can take a request, by renaming <key>.json to <key>.claimed, as long as the sender's source is registered
- * in it: that is the source that has to confirm the conversation made the request. A window that shows the sender takes
- * it at once and the others after CLAIM_LATER_MS. It writes <key>.result.json and removes <key>.claimed.
+ * in it, since that source confirms the request. A window that shows the sender takes it at once and the others after
+ * CLAIM_LATER_MS. It writes <key>.result.json and removes <key>.claimed.
  *
  * No editor API here: the tests load this file directly.
  */
@@ -32,23 +32,22 @@ const FORMAT = 1;
 const GENERIC = 'agent-plus';
 const KEY = /^[0-9a-z]{12,40}$/;
 const PAIRS = 'pairs.json';
-/* The longest text a message carries: deliver() takes 20000 characters, and the first line goes before the text. */
+/* deliver() takes 20000 characters, and the first line goes before the text. */
 const MAX_TEXT = 19000;
 const DEFAULT_MAX = 5;
 const CLAIM_LATER_MS = 2000;
 /* How long the sender's source has to confirm a request: an agent writes the call to its record a moment after making
    it, so a source may read the record again until it appears. */
 const VERIFY_MS = 10000;
-/* A request this old was given up on by whoever wrote it (messaging.py withdraws one at 15 seconds). */
+/* By this age a request has been withdrawn by whoever wrote it. */
 const LATE_MS = 20000;
-/* Files in the folder left behind, such as an answer nobody read, are removed after this long. */
+/* Files left behind in the folder, such as an answer nobody read, are removed after this long. */
 const KEEP_MS = 10 * 60e3;
 const MAX_LIST = 100;
 const MAX_CHANNELS = 16;
 const MAX_ADDRESS = 500;
 const MAX_INSTRUCTION = 1000;
 const MAX_REASON = 300;
-/* The count of each pair: kept for a week after its last message, at most MAX_PAIRS of them. */
 const PAIRS_KEEP_MS = 7 * 24 * 3600e3;
 const MAX_PAIRS = 1000;
 const LOCK_STALE_MS = 10000;
@@ -57,8 +56,8 @@ const LOCK_WAIT_MS = 2000;
 const keyOf = (sourceId, sessionId) => `${sourceId}:${sessionId}`;
 const clip = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 
-/* The source's `messaging`, read once, with every part checked, or null when the source does not list 'messages' or
-   gives no object. A part missing, or one that throws when read or called, counts as absent. */
+/* The source's `messaging`, or null when the source does not list 'messages' or gives no object. A part that throws
+   when read or called counts as absent. */
 function messagingOf(source) {
   if (!source || !sources.supports(source, 'messages')) return null;
   const m = sources.get(source, 'messaging');
@@ -86,20 +85,15 @@ function messagingOf(source) {
   };
 }
 
-/* Whether a source takes messages on Agent Plus's channel: it lists 'messages', so it tells them from the user's own,
-   and it can be handed text to type. */
+/* Whether a source takes messages on Agent Plus's channel: it lists 'messages', so it can tell such messages from the
+   user's own, and it can be handed text to type. */
 const receivesGeneric = (source) => !!source && sources.supports(source, 'messages')
   && typeof sources.get(source, 'deliverAnswer') === 'function' && typeof sources.get(source, 'canDeliver') === 'function';
 
 /*
- * Which channel a message from conversation `from` to conversation `to` goes on. Each is { sourceId, sessionId,
- * source, label }, `source` null when that agent's extension is not registered in this window.
- *
- * The first channel of the sender's own list that it sends on, the receiver receives on, that reaches within this
- * machine, and on which the receiver gives an address now: { channel, address, instruction }, the instruction being the
- * sender's sentence on how to send there. Otherwise Agent Plus's channel, { channel: 'agent-plus' }, when the sender's
- * extension has given its model the shared command and the receiver takes messages on it; a receiver whose extension
- * is not registered here may, and the window that has it open says if it does not. Otherwise { channel: '', reason }.
+ * The channel for a message from conversation `from` to conversation `to`, each { sourceId, sessionId, source, label },
+ * `source` null when that agent's extension is not registered in this window (docs/protocol.md, "Choosing the
+ * channel").
  */
 function route(from, to) {
   const mine = messagingOf(from.source);
@@ -114,7 +108,7 @@ function route(from, to) {
     const instruction = mine.instructionFor(c.id, address);
     if (instruction) return { channel: c.id, address, instruction };
   }
-  if (!mine.generic) return { channel: '', reason: `${from.label || from.sourceId}'s extension has not given its model the command that sends messages` };
+  if (!mine.generic) return { channel: '', reason: `${from.label || from.sourceId}'s extension does not support sending messages through Agent Plus` };
   if (to.source && !receivesGeneric(to.source)) {
     return { channel: '', reason: `${to.label || to.sourceId}'s extension does not take messages from other conversations; it may need updating` };
   }
@@ -135,8 +129,8 @@ function readPairs(home) {
 }
 
 /* Runs `fn` holding <pairs.json>.lock, a directory as shared/plugin/hooks/messaging.py makes it. A lock older than
-   LOCK_STALE_MS was left by a process that died; one still held after LOCK_WAIT_MS is gone round, rather than holding
-   a message up. */
+   LOCK_STALE_MS was left by a process that died; after LOCK_WAIT_MS, `fn` runs without the lock rather than holding a
+   message up. */
 async function withLock(home, fn, { now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const lock = path.join(home, DIR, `${PAIRS}.lock`);
   const end = now() + LOCK_WAIT_MS;
@@ -159,8 +153,7 @@ function writePairs(home, d) {
 
 /*
  * Counts one message between conversations `a` and `b` (keys) unless the pair has reached its limit. `userAt` is the
- * latest time the user wrote in either; one later than the pair's `reset` starts its count again. Resolves to
- * { counted, n, max }: `n` the messages in a row with this one, or as many as there were when it was not counted.
+ * latest time the user wrote in either. Resolves to { counted, n, max }.
  */
 function countMessage(home, a, b, userAt, at = Date.now()) {
   return withLock(home, () => {
@@ -203,7 +196,7 @@ function writeMax(home, max) {
 
 /* Why a message was not sent: the pair is at its limit. Python's messaging.limit_reason() says the same. */
 const limitReason = (n, max, other) => `this conversation and "${other}" have sent each other ${n} message${n === 1 ? '' : 's'} in a row `
-  + 'since the user last wrote in either of them. Once the user writes in either conversation, messages can go again. '
+  + 'since the user last wrote in either of them. '
   + `The limit is the agentPlus.messages.maxInARow setting, now ${max}`;
 
 /* ── Requests ── */
@@ -238,11 +231,11 @@ function within(p, ms, fallback, later = setTimeout, cancel = clearTimeout) {
 }
 
 /*
- * What one window does with the requests. `registry` holds the registered sources; `deliver(target)` is deliver() with
- * the record marked as a message; `index()` gives every conversation this window knows of, on this machine, as
+ * What one window does with the requests. `deliver(target)` is deliver() with the record marked as a message;
+ * `index()` gives every conversation this window knows of, on this machine, as
  * [{ sourceId, sessionId, title, label, open, running, lastActiveAt, lastUserAt }]; `showsSender(sourceId, sessionId)`
- * whether this window shows that conversation; `max()` the limit; `claiming()` whether this window may take requests
- * now (not in Restricted Mode, not closing).
+ * whether this window shows that conversation; `claiming()` whether this window may take requests now (not in
+ * Restricted Mode, not closing).
  */
 function createMessages({ home, registry, deliver, index = () => [], showsSender = () => false, max = () => DEFAULT_MAX,
   claiming = () => true, say = () => {}, now = Date.now, claimLaterMs = CLAIM_LATER_MS, verifyMs = VERIFY_MS,
@@ -271,7 +264,7 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const list = index();
     const from = party(list, r.from.sourceId, r.from.sessionId);
     const target = parseKey(r.to);
-    if (!target) return refused('say which conversation to send to as <source id>:<session id>, as the list gives it');
+    if (!target) return refused('give the conversation to send to as <source id>:<session id>, the key the list gives');
     if (target.sourceId === from.sourceId && target.sessionId === from.sessionId) return refused('a conversation cannot send a message to itself');
     const text = r.text;
     if (!text.trim()) return refused('the message is empty');
@@ -281,8 +274,7 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const confirmed = await within(Promise.resolve().then(() => made.call(from.source, from.sessionId, 'send', text, { to: r.to.trim(), at: r.at, via: r.via })),
       verifyMs, false, later, cancel);
     if (confirmed !== true) {
-      return refused(`${from.label} found no record that this conversation asked to send this message, so it was not sent; send it from the conversation itself, `
-        + 'with the command or tool, and the text in the call');
+      return refused(`${from.label} found no record that this conversation asked to send this message`);
     }
     const to = party(list, target.sourceId, target.sessionId);
     const way = route(from, to);
@@ -372,7 +364,7 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
   };
 }
 
-/* A request as messaging.py writes it, for the tests and for a caller in JavaScript. */
+/* Writes a request in messaging.py's format, for the tests and for a caller in JavaScript. */
 function writeRequest(home, request, at = Date.now()) {
   const dir = path.join(home, DIR);
   privateDir(dir);

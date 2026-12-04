@@ -4,7 +4,7 @@
 # All rights reserved.
 # Source: vscode-agent-plus shared/plugin/hooks/message.py; sync-shared.js copies it, so edit it there.
 
-"""List the conversations this one can message, or send one a message, through Agent Plus.
+"""List the other conversations, or send one of them a message, through Agent Plus.
 
   message.py list
   message.py send --to <source id>:<session id> <<'EOF'
@@ -14,7 +14,8 @@
 The sender is the conversation the agent names in plan_agent.SELF_ENV, and Agent Plus asks that agent's extension
 whether this conversation ran the command with that text before it sends anything, so a conversation can send only as
 itself. messaging.request_message() writes the request and waits for the answer; this prints what came of it, and exits
-0 when the list was given or the message was sent or put in the other conversation's input box, and 1 otherwise.
+0 when the list was given or the message was sent or put in the other conversation's input box, 2 when it is used
+wrongly, and 1 otherwise.
 """
 import os
 import sys

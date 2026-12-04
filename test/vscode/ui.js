@@ -3334,8 +3334,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(!after.open && after.text === '', 'after a reload it starts with no search, the box closed and every conversation shown', after);
   });
 
-  /* Messages between conversations (src/messages.js): requests written as the plugins' messaging.py writes them, in the
-     messages folder of the shared folder, which this window takes and answers. */
+  /* Messages between conversations (src/messages.js): this window takes and answers requests written in the shared
+     messages folder as the plugins' messaging.py writes them. */
   await step('messages', async () => {
     needs('first-start');
     const dir = path.join(profile.shared, 'messages');
@@ -3360,7 +3360,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const typed = (await answers()).slice(before);
     check(typed.length === 1 && typed[0].sessionId === 'msg-to'
       && typed[0].text === 'Message from "Sender of the message" (codex:msg-from), not from the user:\nPlease run the tests.',
-    'the other conversation is typed the message, its first line naming the sender', typed);
+    'the message is typed into the other conversation, its first line naming the sender', typed);
     const over = await ask({ kind: 'send', from: FROM, to: 'codex:msg-to', text: 'And another.' });
     check(!!over && over.outcome === 'refused' && /have sent each other 1 message in a row/.test(over.reason) && /maxInARow setting, now 1/.test(over.reason)
       && (await answers()).length === before + 1, 'with the setting at 1 the next message in a row is refused, naming the count and the setting, and nothing is typed', over);
@@ -3378,8 +3378,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await setting('agentPlus.messages.maxInARow', undefined);
     await sleep(500);
 
-    /* The three agents: stand-ins for Claude Code's and OpenCode's extensions beside this one's Codex, and a message in
-       each of the nine directions between them, two conversations of one agent included. */
+    /* Stand-ins for Claude Code's and OpenCode's extensions next to Codex, and a message in each of the nine directions
+       between them. */
     const added = await src('return src.addMessengers(arg);', {
       claude: [conv('msg-cc-1', 'Claude Code sender', 'working', 'working'), conv('msg-cc-2', 'Claude Code receiver', 'idle', 'stopped'),
         conv('msg-cc-quiet', 'Claude Code with no address', 'idle', 'stopped')],
@@ -3398,14 +3398,13 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const typedBefore = (await answers()).length;
     const results = await Promise.all(NINE.map(([from, to]) => ask({ kind: 'send', from: keyed(from), to, text: `From ${from} to ${to}.`, via: via(from) })));
     check(NINE.every(([, to], i) => !!results[i] && results[i].outcome === 'submitted' && results[i].count === 1 && results[i].to === to),
-      'a message in each of the nine directions between Claude Code, Codex and OpenCode, Claude Code to a Claude Code conversation that SendMessage cannot reach now among them, '
-        + 'is sent on Agent Plus\'s channel and counted once for its pair', results);
+      'a message in each of the nine directions between Claude Code, Codex and OpenCode is sent on Agent Plus\'s channel and counted once for its pair', results);
     const typedNow = (await answers()).slice(typedBefore).map((a) => ({ sourceId: 'codex', sessionId: a.sessionId, text: a.text }))
       .concat(await src('return src.messengerAnswers();'));
     const each = (list) => list.map((x) => `${x.sourceId}:${x.sessionId} | ${x.text}`).sort();
     check(JSON.stringify(each(typedNow)) === JSON.stringify(each(NINE.map(([from, to]) => Object.assign(keyed(to),
       { text: `Message from "${SENDERS[from]}" (${from}), not from the user:\nFrom ${from} to ${to}.` })))),
-    'each receiver, a Claude Code, a Codex and an OpenCode conversation, is typed exactly the messages sent to it, each after a first line naming its sender', typedNow);
+    'each receiver gets exactly the messages sent to it, each after a first line naming its sender', typedNow);
     const fromCc = await ask({ kind: 'list', from: keyed('claude-code:msg-cc-1') });
     const fromOc = await ask({ kind: 'list', from: keyed('opencode-plus:ses_msgOpen1'), via: 'tool' });
     const way = (l, key) => { const c = l && (l.conversations || []).find((x) => x.key === key); return c ? [c.agent, c.channel, c.instruction || ''] : null; };
@@ -3419,12 +3418,12 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const typedLater = (await answers()).length + (await src('return src.messengerAnswers();')).length;
     check(!!nat && nat.outcome === 'native' && nat.channel === 'claude-code-send-message' && nat.instruction === 'Send it with SendMessage to "name-msg-cc-2".'
       && nat.to === 'claude-code:msg-cc-2' && typedLater === typedThen,
-    'Claude Code to a Claude Code conversation that SendMessage reaches is answered with how to send it with SendMessage, and nothing is typed for it', nat);
+    'Claude Code to a Claude Code conversation that SendMessage reaches gets the SendMessage instruction back, and nothing is typed for it', nat);
     const roomy3 = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy3) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('messages-pairs', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last line ends (send from claude-code:msg-cc-1 '
-      + 'to claude-code:msg-cc-2): native. The two lines above it end (list from claude-code:msg-cc-1): listed and (list from opencode-plus:ses_msgOpen1): listed. Above those '
-      + 'are lines message <key> (send from <sender> to <receiver>): submitted, in no fixed order, for senders and receivers among claude-code:msg-cc-1, claude-code:msg-cc-2, '
+    await look('messages-pairs', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last line ends "(send from claude-code:msg-cc-1 '
+      + 'to claude-code:msg-cc-2): native". The two lines above it end "(list from claude-code:msg-cc-1): listed" and "(list from opencode-plus:ses_msgOpen1): listed". Above those '
+      + 'are lines of the form "message <key> (send from <sender> to <receiver>): submitted", in no fixed order, for senders and receivers among claude-code:msg-cc-1, claude-code:msg-cc-2, '
       + 'claude-code:msg-cc-quiet, codex:msg-from, codex:msg-cx, opencode-plus:ses_msgOpen1 and opencode-plus:ses_msgOpen2. Each line may wrap onto two or three rows, and the '
       + 'earlier lines are scrolled out of the picture. No line in view says refused, notReceived, failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
     if (!roomy3) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
@@ -3441,7 +3440,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     'the Agent Plus output has a line for each request and what came of it, and Show Status names the messages folder and the limit, back at 5', said && said.split('\n').filter((l) => /message |Messages folder/.test(l)));
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line Messages folder: ... (in use, at most 5 in a row), the conversation in front, the source codex and the session list. Above them, mostly scrolled out of the picture, are earlier lines of the log; the last of them says conversation source removed: opencode-plus.' },
+    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Plus chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line "Messages folder: ... (in use, at most 5 in a row)", the conversation in front, the "Source codex" line and the session list. Above them, mostly scrolled out of the picture, are earlier lines of the log; the last of them says "conversation source removed: opencode-plus".' },
       page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });

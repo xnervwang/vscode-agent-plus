@@ -40,8 +40,6 @@ function activate(context) {
   const panels = new Map();
   const state = { problem: '', notice: null, canDeliver: true, outcome: { outcome: 'submitted' }, answers: [], revealed: [], ran: [], seenOnOpen: true,
     prefilled: [], prefillOutcome: { outcome: 'drafted' },
-    /* The conversations whose requests to send a message madeRequest confirms (docs/protocol.md, Messages between
-       conversations). */
     confirms: [],
     /* The session list's part (docs/protocol.md, Session list): what it was asked to do and told, what it imports, its
        Account & usage part and its note. */
@@ -207,9 +205,9 @@ function activate(context) {
   const thirdList = new Map();
   const thirdChanged = new vscode.EventEmitter();
   context.subscriptions.push(thirdChanged);
-  /* Two more agents that take part in messages (docs/protocol.md, Messages between conversations), registered as Claude
-     Code's and OpenCode's extensions take part: Claude Code with SendMessage as a channel of its own, on which a
-     conversation in `quiet` has no address, and OpenCode with Agent Plus's channel alone. Each records what it is typed,
+  /* Stand-ins for Claude Code's and OpenCode's extensions in messages (docs/protocol.md, Messages between
+     conversations): Claude Code with SendMessage as a channel of its own, on which a conversation in `quiet` has no
+     address, and OpenCode with Agent Plus's channel alone. Each keeps what is typed into its conversations,
      and confirms a request from a conversation whose key is in `confirms`. */
   const messengers = { regs: [], answers: [], lists: { 'claude-code': [], 'opencode-plus': [] }, confirms: [], quiet: [] };
   const SEND_MESSAGE = 'claude-code-send-message';
@@ -313,7 +311,7 @@ function activate(context) {
       return r.accepted;
     },
     removeThird() { if (third) third.dispose(); third = null; return true; },
-    /* Registers the two agents that take part in messages, with `spec` { claude, opencode, confirms, quiet }; the second
+    /* Registers the two stand-ins, with `spec` { claude, opencode, confirms, quiet }; the second
        source, which also goes by claude-code, is taken out first. */
     addMessengers(spec) {
       if (messengers.regs.length) return true;

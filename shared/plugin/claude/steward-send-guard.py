@@ -17,11 +17,12 @@ when this conversation is a steward and every live session the recipient names i
 a session on another machine, a name that no record has, or a name two sessions share when not both are managed. So is
 any call from a conversation that is not a steward.
 
-The limit applies to every call that names exactly one other live session: the pair's count in Agent Plus's
-messages/pairs.json (messaging.count_message), the same count Agent Plus keeps for its own channel. A call over the
-limit is denied; any other is counted. The count of a pair starts again once the user writes in either conversation:
-the time comes from the attention files Agent Plus's windows write and from each conversation's transcript, read as
-steward-peek.py --said reads it, so a message from another conversation and a notice do not count as the user's.
+The limit applies to every call that names exactly one other session, a live one by its name or socket or any one by its
+session id: the pair's count in Agent Plus's messages/pairs.json (messaging.count_message), the same count Agent Plus
+keeps for its own channel. A call over the limit is denied; any other is counted. The count of a pair starts again once
+the user writes in either conversation: the time comes from the attention files Agent Plus's windows write and from each
+conversation's transcript, read by the same rules as steward-peek.py --said, so a message from another conversation and
+a notice do not count as the user's.
 """
 
 import datetime
@@ -106,7 +107,7 @@ def typed_at(sid, path=None):
 
 
 def user_at(sid, path=None):
-    """The later of what Agent Plus's windows report and the transcript says."""
+    """The later of last_user_at() from the attention files and typed_at() from the transcript."""
     return max(messaging.last_user_at("%s:%s" % (CLAUDE, sid)), typed_at(sid, path))
 
 
