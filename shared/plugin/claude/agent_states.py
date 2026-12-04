@@ -46,15 +46,14 @@ def _detail(r):
     return 0 if not r else 1 if r["kind"] == "permission" and not r.get("tool") else 2
 
 
-def read(now=None, directory=None):
-    """key -> {"activity", "unseen", "waitingFor"}."""
+def _items(now=None, directory=None):
+    """(key, item) for each item of another agent's conversation in a live window's attention file."""
     now = time.time() * 1000 if now is None else now
     directory = directory or os.path.join(shared_home(), ATTENTION_DIR)
-    out = {}
     try:
         names = os.listdir(directory)
     except OSError:
-        return out
+        return
     for name in names:
         if not WINDOW.match(name):
             continue
@@ -72,21 +71,32 @@ def read(now=None, directory=None):
                     or raw["sourceId"] == steward_table.CLAUDE:
                 continue
             key = "%s:%s" % (raw["sourceId"], raw["sessionId"])
-            if not steward_table.KEY.match(key):
-                continue
-            activity = raw.get("activity") if raw.get("activity") in RANK else OF_STATE.get(raw.get("state"), "")
-            unseen = raw["unseen"] if isinstance(raw.get("unseen"), bool) else raw.get("state") == "unread"
-            if not activity or (activity == "stopped" and not unseen):
-                continue
-            it = {"activity": activity, "unseen": unseen, "waitingFor": reason_of(raw.get("waitingFor")) if activity == "waiting" else None}
-            had = out.get(key)
-            if not had:
-                out[key] = it
-                continue
-            win = it if RANK[activity] < RANK[had["activity"]] else had
-            out[key] = {"activity": win["activity"], "unseen": had["unseen"] or unseen,
-                        "waitingFor": (it["waitingFor"] if _detail(it["waitingFor"]) > _detail(had["waitingFor"]) else had["waitingFor"])
-                        if win["activity"] == "waiting" else None}
+            if steward_table.KEY.match(key):
+                yield key, raw
+
+
+def shown(key, now=None, directory=None):
+    """Whether a live window says it shows another agent's conversation `key` (its item is marked `here`)."""
+    return any(k == key and raw.get("here") is True for k, raw in _items(now, directory))
+
+
+def read(now=None, directory=None):
+    """key -> {"activity", "unseen", "waitingFor"}."""
+    out = {}
+    for key, raw in _items(now, directory):
+        activity = raw.get("activity") if raw.get("activity") in RANK else OF_STATE.get(raw.get("state"), "")
+        unseen = raw["unseen"] if isinstance(raw.get("unseen"), bool) else raw.get("state") == "unread"
+        if not activity or (activity == "stopped" and not unseen):
+            continue
+        it = {"activity": activity, "unseen": unseen, "waitingFor": reason_of(raw.get("waitingFor")) if activity == "waiting" else None}
+        had = out.get(key)
+        if not had:
+            out[key] = it
+            continue
+        win = it if RANK[activity] < RANK[had["activity"]] else had
+        out[key] = {"activity": win["activity"], "unseen": had["unseen"] or unseen,
+                    "waitingFor": (it["waitingFor"] if _detail(it["waitingFor"]) > _detail(had["waitingFor"]) else had["waitingFor"])
+                    if win["activity"] == "waiting" else None}
     return out
 
 
