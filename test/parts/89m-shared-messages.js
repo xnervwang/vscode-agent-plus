@@ -248,8 +248,10 @@ print(json.dumps([M.read_pairs(sys.argv[1])['max'], [p['n'] for p in M.read_pair
     fs.mkdirSync(project, { recursive: true });
     const said = (sid, rows) => fs.writeFileSync(path.join(project, `${sid}.jsonl`), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
     const user = (text, at) => ({ type: 'user', timestamp: new Date(at).toISOString(), message: { role: 'user', content: text } });
-    said(ME, [user('Start.', Date.now() - 3600e3)]);
-    said(PEER, [user('Begin.', Date.now() - 3600e3)]);
+    /* One time for the earlier messages, so that writing a transcript again does not move them. */
+    const EARLIER = Date.now() - 3600e3;
+    said(ME, [user('Start.', EARLIER)]);
+    said(PEER, [user('Begin.', EARLIER)]);
     await messages.writeMax(home, 2);
     try {
       const send = (to) => {
@@ -264,9 +266,9 @@ print(json.dumps([M.read_pairs(sys.argv[1])['max'], [p['n'] for p in M.read_pair
         + 'Once the user writes in either conversation, messages can go again. The limit is the agentPlus.messages.maxInARow setting, now 2.';
       eq([send('peer'), send('uds:/run/peer.sock'), send(PEER), send('main'), send('mine')], ['allowed', 'allowed', over, 'allowed', 'allowed'],
         'SendMessage to another live session counts against the pair, by name or by its messaging socket, and past the limit it is refused; one to no live session or to itself is not counted');
-      said(PEER, [user('Begin.', Date.now() - 3600e3), user(line.compose({ title: 'X', sourceId: 'codex', sessionId: 'x', text: 'not the user' }), Date.now())]);
+      said(PEER, [user('Begin.', EARLIER), user(line.compose({ title: 'X', sourceId: 'codex', sessionId: 'x', text: 'not the user' }), Date.now())]);
       eq(send('peer'), over, 'a message from another conversation typed in there does not start the count again');
-      said(PEER, [user('Begin.', Date.now() - 3600e3), user('Carry on.', Date.now())]);
+      said(PEER, [user('Begin.', EARLIER), user('Carry on.', Date.now())]);
       eq([send('peer'), send('peer'), send('peer')], ['allowed', 'allowed', over], 'once the user writes in either conversation, the count starts again');
       fs.writeFileSync(path.join(sessions, `${sleeper.pid}.json`), JSON.stringify({ pid: sleeper.pid, sessionId: TWIN, name: 'mine', messagingSocketPath: '/run/twin.sock' }));
       eq(send('mine'), 'allowed', 'a name two sessions share, one of them this one, is not counted');
