@@ -394,7 +394,7 @@ A supervisor is a Claude Code, Codex or OpenCode conversation the user has given
 | Item | Rule |
 | --- | --- |
 | Tool names | The Codex Plus `work_plan` MCP server and the OpenCode Agent Plus plugin provide `supervise_list`, `supervise_peek`, `supervise_relay`, `supervise_manage`, `supervise_take_lead` and `supervise_hand_over`. The four request tools take the parameters in Supervisor request kinds. |
-| `supervise_list` | Lists the conversations the supervisor looks after and their states from local files. |
+| `supervise_list` | Lists the conversations the supervisor looks after and their states from local files, with `steward.py --key <supervisor key> --list`. The list it prints changes nothing that the next turn's list compares with. |
 | `supervise_peek` | Reads the latest reply for `key`. The boolean `said` defaults to `false`. Neither `supervise_list` nor `supervise_peek` writes a request or goes through a request check. |
 | Caller key | Each tool passes its caller's key to the shared functions. Codex builds `codex:<thread>` from its `thread` parameter. OpenCode builds `opencode-plus:<sessionID>` from its session id, which starts with `ses_`. Neither takes the key from an environment variable. |
 | Claude Code commands | A Claude Code supervisor uses `steward-relay.py` and `steward-peek.py`. `steward-relay.py` takes its caller key from `CLAUDE_CODE_SESSION_ID` and passes `'command'` as `via` to the shared functions. |
@@ -406,14 +406,14 @@ Claude Code Plus, Codex Plus and OpenCode Agent Plus each copy the Python functi
 
 | Item | Rule |
 | --- | --- |
-| `supervising.py` | Writes requests through the four functions below. Each returns a dict with at least `outcome` and `reason` and passes back a window's answer as the window wrote it. |
-| `request_relay(caller, to, text, action="send", asked=False, via="tool", data=None, wait=15.0, claimed_wait=50.0)` | Writes a `relay` request. |
+| `supervising.py` | Writes requests through the four functions below. Each returns a dict with at least `outcome` and `reason` and passes back a window's answer as the window wrote it. `succeeded(result, kind)` says whether the request was carried out. |
+| `request_relay(caller, to, text, action="send", asked=False, via="tool", data=None, wait=15.0, claimed_wait=50.0, said_at=None)` | Writes a `relay` request. `said_at` is for `steward-relay.py --said-at` only and puts `saidAt` in the request. |
 | `request_manage(caller, op, key="", value="", via="tool", data=None, wait=15.0, claimed_wait=25.0)` | Writes a `manage` request. |
 | `request_take_lead(caller, key, ask=False, via="tool", data=None, wait=15.0, claimed_wait=25.0)` | Writes a `take-lead` request. |
 | `request_hand_over(caller, key, text, via="tool", data=None, wait=15.0, claimed_wait=25.0)` | Writes a `hand-over` request. |
-| `describe(result, kind)` | Turns the result into one sentence for the model. |
+| `describe(result, kind)` | Turns the result into text for the model: one line, or more when a reminder or the user's words go with it. |
 | `peek(caller, key, said=False, data=None)` | In `peeking.py`, reads the transcript for a Claude Code conversation. For another agent's conversation, it reads `<plan>.reply.json` next to the path where the plan is or would be, even if the plan does not yet exist. It uses only the plan path in `paths` in the supervisors' table. |
-| `shared/plugin/claude/steward.py` | Supplies the list of looked-after conversations added to each turn. It reads each conversation's state from Agent Plus's attention files. With `--key <supervisor key>`, it prints plain text and the caller wraps it. Without `--key`, it takes the Claude Code session id from the hook's input and prints its hook output. |
+| `shared/plugin/claude/steward.py` | Supplies the list of looked-after conversations added to each turn. It reads a Claude Code conversation's state from Claude Code's session records, which also show one that is not running, and another agent's conversation's state from Agent Plus's attention files. With `--key <supervisor key>`, it prints plain text and the caller wraps it. Without `--key`, it takes the Claude Code session id from the hook's input and prints its hook output. |
 
 ### Supervisor requests
 
@@ -428,7 +428,7 @@ Claude Code Plus, Codex Plus and OpenCode Agent Plus each copy the Python functi
 | Answer | `<id>.result.json` holds `{ outcome, reason, ... }` in the same format as the answer to `steward-relay.py`. |
 | Waiting for a window | If no window has taken the request after `wait` seconds (default `15`), the requester deletes `<id>.v4.json`. If the delete succeeds, no window took the request and the outcome is `untaken`. |
 | Waiting for an answer | Once a window takes the request, the requester waits up to `claimed_wait` seconds more (default `50` for `request_relay`, `25` for the other three functions). It reports `unclear` if no answer arrives in time. |
-| Errors before a window takes the request | The requester returns `refused` if a check fails before it writes the request, with the same reasons as `steward-relay.py`. It returns `failed` if it cannot write the request. |
+| Errors before a window takes the request | The requester returns `refused` if a check fails before it writes the request, with the same reasons as `steward-relay.py`; for `via` `'tool'` the reasons name the tools instead of the script's flags. It returns `already` for a take-lead when the caller already leads the conversation or it is being handed to the caller, and `failed` if it cannot write the request. |
 
 ### Confirming a request
 
