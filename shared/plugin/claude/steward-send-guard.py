@@ -25,7 +25,6 @@ steward-peek.py --said reads it, so a message from another conversation and a no
 """
 
 import datetime
-import importlib.util
 import json
 import os
 import re
@@ -36,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plan_common import data_dir, read_payload  # noqa: E402
 from proc_alive import alive  # noqa: E402
 import messaging  # noqa: E402
+import peeking  # noqa: E402
 import steward_table  # noqa: E402
 
 CLAUDE = steward_table.CLAUDE
@@ -82,21 +82,11 @@ def recipients(to, found):
     return [sid for name, sid, _ in found if want and " ".join(name.split()).casefold() == want]
 
 
-def _peek():
-    """steward-peek.py as a module, for how it reads the user's messages in a transcript."""
-    spec = importlib.util.spec_from_file_location("steward_peek", os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                                                                "steward-peek.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def typed_at(sid, path=None):
     """When the user last wrote in Claude Code conversation `sid`, by its transcript, in epoch milliseconds, or 0."""
     try:
-        peek = _peek()
-        path = path or peek.transcript(sid)
-        found = peek.said(path) if path else []
+        path = path or peeking.transcript(sid)
+        found = peeking.user_said(path) if path else []
         if not found or not found[-1][0]:
             return 0
         at = datetime.datetime.strptime(found[-1][0], "%Y-%m-%d %H:%M:%S").replace(tzinfo=datetime.timezone.utc)

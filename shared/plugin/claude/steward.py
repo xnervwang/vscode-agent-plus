@@ -7,13 +7,24 @@
 """UserPromptSubmit hook: for a steward, list the conversations it manages, whether it leads or observes each, and the
 state of each; for a managed conversation, name its lead, the one steward that acts on it.
 
+    python3 steward.py [<plugin data directory>] < hook input
+    python3 steward.py --key <key> [<plugin data directory>]
+
+Claude Code runs it as a hook: it takes the conversation's session id from the hook's input and prints the hook's
+output. Codex Plus and OpenCode Agent Plus run it with --key, the key of their conversation ("codex:<thread>",
+"opencode-plus:<session id>"; a Claude Code session id works too), and it prints the text alone, or nothing, for them
+to add to the turn. The table is then read from Claude Code Plus's plugin data directory (steward_table.claude_data_dir())
+and the directory given is that agent's own, where its plans and their compaction marks are. The words that name what a
+supervisor runs name steward-relay.py for a Claude Code conversation and the supervise_* tools for another agent's.
+
 Claude Code Plus's Supervisor panel keeps who manages whom in stewards.json in this plugin's data directory
 (src/stewards.js in the extension).
 
 Each managed conversation gets one line: its state from Claude Code's session records, what its plan has in progress,
 whether it has background work running, and how many questions it has for the user. Background work is what Claude Code
 Plus's windows last found (WORKING_FILE, written by extension.js), used only while the window that wrote it still
-runs. Then what changed since the steward's previous turn, kept in <steward>.steward-seen beside its plan.
+runs. Then what changed since the steward's previous turn, kept in <steward>.steward-seen in the plugin's data
+directory, the steward named by steward_table.file_name().
 
 Another agent's conversation (a key "<source id>:<session id>", steward_table.py) gets its state from Agent Plus's
 attention files (agent_states.py) and its plan from the path the table recorded for it. It has no background work
@@ -26,13 +37,14 @@ in its context, and a steward wakes many times with nothing new. After each comp
 For a conversation the steward observes, the line also names its lead (steward_table.py). The seen file keeps each
 conversation's role too, so the turn after one changes says so once.
 
-Both forms start with lead(), which also gives RELAYED: a message the lead passes on with steward-relay.py is the user's
-own in that conversation.
+Both forms start with lead(), which also gives RELAYED: a message the lead passes on with steward-relay.py (or, for a
+steward in another agent, with supervise_relay) is the user's own in that conversation.
 
 A managed conversation is told about its lead (watched()); the stewards that observe it are not mentioned. The whole
 note comes on its first turn, after its lead or the lead's term changed, and after each compaction; any other turn
-gets the one line of still_led(). What it was last told is kept in TOLD_DIR/<session id>.json in the plugin's data
-directory, replaced with an atomic rename. It holds the lead and its title (the line about a change of lead names that
+gets the one line of still_led(). A hand-off (steward-relay.py --handoff) is offered only to a Claude Code conversation
+led by a Claude Code steward; any other is told to say where a message seems to belong. What it was last told is kept
+in TOLD_DIR/<file name>.json in the plugin's data directory, replaced with an atomic rename. It holds the lead and its title (the line about a change of lead names that
 title as the one before), the lead's term, the note under "tell" in stewards.json last shown, and the compaction it
 followed.
 
@@ -54,6 +66,7 @@ from plan_common import (  # noqa: E402
 )
 from proc_alive import alive  # noqa: E402
 import agent_states  # noqa: E402
+import plan_agent as A  # noqa: E402
 import steward_table  # noqa: E402
 
 SEEN_SUFFIX = ".steward-seen"
@@ -62,18 +75,30 @@ MAX_DOING = 2
 TITLE_CHARS = 80
 STATE_WORDS = {"busy": "working", "shell": "running a command", "waiting": "waiting for the user", "idle": "idle"}
 STOPPED = "not running"
-RELAY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "steward-relay.py")
-# A skill is named after its folder, and a plugin may ship this one under either name.
-SKILLS = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills", name, "SKILL.md")
-          for name in ("supervisor", "steward")]
+HOOKS = os.path.dirname(os.path.abspath(__file__))
+RELAY = os.path.join(HOOKS, "steward-relay.py")
+# Where each agent's plugin keeps the supervisor skill: Claude Code's and Codex's beside the hooks folder
+# (<plugin>/skills/), OpenCode Agent Plus's one folder further up, beside the folder that holds the hooks. A skill is
+# named after its folder, and an older plugin shipped this one as "steward".
+SKILLS = [os.path.join(os.path.dirname(HOOKS), "skills", name, "SKILL.md") for name in ("supervisor", "steward")] \
+    + [os.path.join(os.path.dirname(os.path.dirname(HOOKS)), "skills", "supervisor", "SKILL.md")]
 SKILL_CHANGED = ("The supervisor skill has changed since your previous turn (it is now version %s): load it again with the "
                  "Skill tool before you act, and follow the new one where the two differ.")
+SKILL_CHANGED_ELSEWHERE = ("The supervisor skill has changed since your previous turn (it is now version %s): read it "
+                           "again before you act, and follow the new one where the two differ.")
 WORKING_FILE = "working.json"
 OTHERS_HINT = ("The conversations of other agents above take only plain messages and `--rename`: no `--close` or `--resume`. "
                "While one waits at a prompt for tool approval or an answer to a question, no message reaches it. Ask the "
                "user to answer that prompt in that window; nobody else can.")
 RELAYED = ("A message you pass on with steward-relay.py to a conversation you lead is the user's own message there, "
            "approvals included. Do not ask the user to say it there themselves.")
+RELAYED_ELSEWHERE = ("A message you pass on with supervise_relay to a conversation you lead is the user's own message "
+                     "there, approvals included. Do not ask the user to say it there themselves.")
+# For a supervisor that is not a Claude Code conversation (docs/protocol.md, "Claude Code supervisors only").
+ONLY_SENDS = ("From here you pass on messages and renames only; closing, opening and resuming a conversation are left to "
+              "supervisors in Claude Code.")
+NO_PROMPT = ("While one of these conversations outside Claude Code waits at a prompt for tool approval or an answer to a "
+             "question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can.")
 OBSERVED = ("Read and report on a conversation you observe; do not act on it until the user agrees that you take it "
             "over, as the skill says.")
 TOLD_DIR = "stewards-told"
@@ -82,6 +107,7 @@ DECISIONS = ("Release, push a tag, approve, merge or speak for the user in publi
              "types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's "
              "arrangement.")
 FIRST_LINE = '`Sent by the supervisor "<title>" (<session id>) for the user:`'
+FIRST_LINE_KEY = '`Sent by the supervisor "<title>" (<source id>:<session id>) for the user:`'
 TOLD_NOTE = "This note was left for you while no window had this conversation open:"
 
 
@@ -159,7 +185,10 @@ def managed_by(table, sid):
 
 
 def lead_open(directory, lead):
-    """Whether a VS Code window shows steward `lead` now."""
+    """Whether a VS Code window shows steward `lead` now: by Claude Code Plus's window entries for a Claude Code
+    conversation, by Agent Plus's attention files for another agent's."""
+    if steward_table.is_other(lead):
+        return agent_states.shown(lead)
     return steward_table.shown(steward_table.open_windows(directory), lead)
 
 
@@ -167,18 +196,24 @@ def handoff_command():
     return " ".join([shlex.quote(w) for w in launcher()] + [shlex.quote(RELAY), "--handoff"])
 
 
-def watched(lead, table, open_now=True):
-    return ("Your lead supervisor is %s. It watches this conversation for the user through Claude Code Plus: it reads your "
-            "work plan and latest reply, and speaks for the user by typing messages here, which come as the user's own. "
-            "Each such message starts with the line %s. %s %s If a message plainly belongs elsewhere (meant for another "
-            "conversation, unrelated to the work here, or better done by another one), do not start background work for "
-            "it here: run %s with a here-document holding the user's words, where it should go (a session id, or a folder "
-            "for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
-            % (steward_table.name_of(table, lead), FIRST_LINE, DECISIONS,
+def watched(lead, table, open_now=True, sid=""):
+    """The whole note for managed conversation `sid` about its lead. A hand-off goes from a Claude Code conversation to
+    a Claude Code lead only; any other conversation is told to say where a message seems to belong."""
+    here = not steward_table.is_other(sid)
+    where = ("run %s with a here-document holding the user's words, where it should go (a session id, or a folder for a "
+             "new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
+             % handoff_command()) if here and not steward_table.is_other(lead) else \
+        "say in your reply where it seems to belong, so the user decides."
+    return ("Your lead supervisor is %s. It watches this conversation for the user through %s: it reads your work plan and "
+            "latest reply, and speaks for the user by %s messages here, which come as the user's own. Each such message "
+            "starts with the line %s. %s %s If a message plainly belongs elsewhere (meant for another conversation, "
+            "unrelated to the work here, or better done by another one), do not start background work for it here: %s"
+            % (steward_table.name_of(table, lead), "Claude Code Plus" if here else "Claude Code Plus and Agent Plus",
+               "typing" if here else "sending", FIRST_LINE_KEY if steward_table.is_other(lead) else FIRST_LINE, DECISIONS,
                "Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where "
                "it sees them." if open_now else
                "It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the "
-               "user for now.", handoff_command()))
+               "user for now.", where))
 
 
 def still_led(lead, table, open_now=True):
@@ -189,7 +224,7 @@ def still_led(lead, table, open_now=True):
 
 
 def told_file(directory, sid):
-    return os.path.join(directory, TOLD_DIR, sid + ".json")
+    return os.path.join(directory, TOLD_DIR, steward_table.file_name(sid) + ".json")
 
 
 def tell_key(tell):
@@ -226,7 +261,7 @@ def managed_note(directory, sid, table, compacted):
         lines.append(NO_LEAD)
     elif over:
         open_now = lead_open(directory, lead)
-        lines.append(watched(lead, table, open_now) if first or changed or told.get("compacted", "") != compacted
+        lines.append(watched(lead, table, open_now, sid) if first or changed or told.get("compacted", "") != compacted
                      else still_led(lead, table, open_now))
     record = {"lead": lead, "term": term, "title": title if lead else "", "tell": shown, "compacted": compacted}
     if record != told:
@@ -275,8 +310,8 @@ def lines_of(ids, names, now, directory, paths=None, roles=None):
     return lines
 
 
-def skill_version():
-    for path in SKILLS:
+def skill_version(paths=None):
+    for path in SKILLS if paths is None else paths:
         try:
             with open(path, "rb") as fh:
                 return hashlib.sha1(fh.read()).hexdigest()[:8]
@@ -285,7 +320,8 @@ def skill_version():
     return ""
 
 
-def lead(ids, roles=None):
+def lead(ids, roles=None, elsewhere=False):
+    """The first sentences for a supervisor; `elsewhere` for one that is not a Claude Code conversation."""
     roles = roles or {}
     others = [steward_table.label_of(m) for m in ids if steward_table.is_other(m)]
     observed = len([m for m in ids if roles.get(m, ("lead",))[0] == "observer"])
@@ -295,7 +331,7 @@ def lead(ids, roles=None):
         split = " You lead %d of them and observe %d." % (len(ids) - observed, observed)
     else:
         split = " You observe %s." % ("it" if observed == 1 else "all of them")
-    after = " %s%s" % (RELAYED, " " + OBSERVED if observed else "")
+    after = " %s%s" % (RELAYED_ELSEWHERE if elsewhere else RELAYED, " " + OBSERVED if observed else "")
     if not others:
         return ("You are the supervisor of %d Claude Code conversation%s the user picked for you in the Supervisor panel; "
                 "follow the supervisor skill.%s%s" % (len(ids), "" if len(ids) == 1 else "s", split, after))
@@ -305,12 +341,15 @@ def lead(ids, roles=None):
             "follow the supervisor skill.%s%s" % (len(ids), "" if len(ids) == 1 else "s", ", ".join(counts), split, after))
 
 
-def block(ids, names, now, seen, lines, roles=None, was=None, table=None):
+def block(ids, names, now, seen, lines, roles=None, was=None, table=None, elsewhere=False):
     roles, was = roles or {}, was or {}
     changed = ['"%s": %s -> %s' % (str(names.get(m) or m)[:TITLE_CHARS], seen[m], now.get(m, STOPPED))
                for m in ids if m in seen and seen[m] != now.get(m, STOPPED)]
-    text = lead(ids, roles) + " Where they stand now:\n" + "\n".join(lines)
-    if any(steward_table.is_other(m) for m in ids):
+    text = lead(ids, roles, elsewhere) + " Where they stand now:\n" + "\n".join(lines)
+    others = any(steward_table.is_other(m) for m in ids)
+    if elsewhere:
+        text += "\n" + ONLY_SENDS + (" " + NO_PROMPT if others else "")
+    elif others:
         text += "\n" + OTHERS_HINT
     if changed:
         text += "\nChanged since your previous turn: " + "; ".join(changed) + "."
@@ -328,35 +367,40 @@ def block(ids, names, now, seen, lines, roles=None, was=None, table=None):
     return text
 
 
-def main():
+def compacted_mark(directory, sid, table, own=None):
+    """When conversation `sid` was last compacted, from the mark resume-work-plan.py leaves beside its plan: in
+    `directory` for a Claude Code conversation, in `own` (this agent's plan directory) for one of this agent, and beside
+    the plan the table recorded for any other; "" when there is none."""
+    if not steward_table.is_other(sid):
+        plan = os.path.join(directory, sid + ".json")
+    elif own and steward_table.parse(sid)[0] == A.SOURCE_ID:
+        plan = os.path.join(own, steward_table.parse(sid)[1] + ".json")
+    else:
+        plan = next((t["paths"][sid] for t in table.values() if t["paths"].get(sid)), "")
+    if not plan:
+        return ""
     try:
-        payload = read_payload()
-    except Exception:
-        return 0
-    sid = str(payload.get("session_id") or "").lower()
-    if not SESSION_NAME.match(sid):
-        return 0
-    directory = data_dir()
-    table = steward_table.read(directory)
-    ids, names, paths = managed_by(table, sid)
-    try:
-        with open(side_file(os.path.join(directory, sid + ".json"), COMPACTED_SUFFIX), encoding="utf-8") as fh:
-            compacted = fh.read().strip()
+        with open(side_file(plan, COMPACTED_SUFFIX), encoding="utf-8") as fh:
+            return fh.read().strip()
     except OSError:
-        compacted = ""
+        return ""
+
+
+def turn_text(sid, directory, own=None):
+    """What this turn of conversation `sid` (a key) is told, or "". `directory` holds the supervisors' table."""
+    table = steward_table.read(directory)
+    elsewhere = steward_table.is_other(sid)
+    ids, names, paths = managed_by(table, sid)
+    compacted = compacted_mark(directory, sid, table, own)
     if not ids:
-        note = managed_note(directory, sid, table, compacted)
-        if note:
-            print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": payload.get("hook_event_name", "UserPromptSubmit"), "additionalContext": note}}))
-        return 0
+        return managed_note(directory, sid, table, compacted)
     now = states()
     if any(steward_table.is_other(m) for m in ids):
         found = agent_states.read()
         for m in ids:
             if steward_table.is_other(m):
                 now[m] = agent_states.words(found.get(m))
-    seen_path = side_file(os.path.join(directory, sid + ".json"), SEEN_SUFFIX)
+    seen_path = os.path.join(directory, steward_table.file_name(sid) + SEEN_SUFFIX)
     known = True
     try:
         with open(seen_path, encoding="utf-8") as fh:
@@ -371,20 +415,53 @@ def main():
     lines = lines_of(ids, names, now, directory, paths, roles)
     digest = hashlib.sha1("\n".join(lines).encode("utf-8")).hexdigest()
     if last.get("digest") == digest and last.get("compacted", "") == compacted:
-        text = lead(ids, roles) + " Nothing has changed since your previous turn."
+        text = lead(ids, roles, elsewhere) + " Nothing has changed since your previous turn."
     else:
-        text = block(ids, names, now, seen, lines, roles, was, table)
+        text = block(ids, names, now, seen, lines, roles, was, table, elsewhere)
     # Without a seen file this is the steward's first turn, which reads the skill anyway.
     version = skill_version()
     if version and known and last.get("skill") != version:
-        text += "\n" + SKILL_CHANGED % version
+        text += "\n" + (SKILL_CHANGED_ELSEWHERE if elsewhere else SKILL_CHANGED) % version
     note = managed_note(directory, sid, table, compacted)
     if note:
         text += "\n" + note
     write_quietly(seen_path, json.dumps({"states": {m: now.get(m, STOPPED) for m in ids}, "digest": digest, "compacted": compacted,
                                          "skill": version, "roles": {m: roles[m][0] for m in ids}}))
-    print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": payload.get("hook_event_name", "UserPromptSubmit"), "additionalContext": text}}))
+    return text
+
+
+def own_dir(args):
+    """This agent's plan directory for --key: the absolute directory given, else the one its environment names, else
+    plan_agent.FALLBACK, as plan_common.data_dir() finds it for a hook."""
+    for value in [a for a in args if os.path.isabs(a)][:1] + [os.environ.get(name, "") for name in A.DATA_ENV]:
+        if value and "$" not in value and os.path.isabs(value):
+            return value
+    return A.FALLBACK
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv[1:])
+    if "--key" in args:
+        i = args.index("--key")
+        key = steward_table.managed_id(args[i + 1]) if i + 1 < len(args) else ""
+        if not key:
+            sys.stderr.write("usage: steward.py --key <key> [<plugin data directory>]\n")
+            return 2
+        text = turn_text(key, steward_table.claude_data_dir(), own_dir(args[:i] + args[i + 2:]))
+        if text:
+            print(text)
+        return 0
+    try:
+        payload = read_payload()
+    except Exception:
+        return 0
+    sid = str(payload.get("session_id") or "").lower()
+    if not SESSION_NAME.match(sid):
+        return 0
+    text = turn_text(sid, data_dir())
+    if text:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": payload.get("hook_event_name", "UserPromptSubmit"), "additionalContext": text}}))
     return 0
 
 
