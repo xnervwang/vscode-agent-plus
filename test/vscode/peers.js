@@ -70,6 +70,12 @@ const SAID_MS = 30 * 60000;
 /* A little longer than Claude Code Plus takes between two looks at the conversations its supervisors lead
    (WORK_CHECK_MS in its src/steward-view.js). */
 const SETTLE_MS = 20000;
+/* Two of Claude Code Plus's looks at the conversations (REFRESH_MS in its src/steward-view.js) and a second more. */
+const LOOK_MS = 11000;
+/* How long the permission prompt step waits for its notice: 90 seconds, and the minute Claude Code Plus leaves between
+   two notices to one supervisor (NOTICE_GAP_MS). A notice that the plan's question went away can come just before the
+   prompt and start that minute. */
+const PROMPT_NOTICE_MS = 150000;
 /* The title colours the senders get before the cells, by agent and conversation; the others have none, so that both
    kinds of bar are checked. */
 const COLOURS = { 'claude-code A': 'purple', 'opencode-plus A': 'orange', 'claude-code B': 'cyan' };
@@ -556,15 +562,28 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
   const latestIn = (said) => { const lines = String(said || '').split('\n'); const i = lines.indexOf('latest reply:'); return i < 0 ? '' : lines.slice(i + 1).join('\n').trim(); };
   const noteOn = (c, what) => { c.note = [c.note, what].filter(Boolean).join('; '); };
   const writeAtomic = (file, text) => { const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, text); fs.renameSync(tmp, file); };
-  /* The newest notice to `sup` that names `to` and has every string of `has` in it, or null after `ms`. */
-  const noticeWith = async (sup, to, has, ms = 90000) => {
+  /* The newest notice to `sup` that names `to`, has every string of `has` in it and is not `not`, or null after `ms`. */
+  const noticeWith = async (sup, to, has, ms = 90000, not = null) => {
     let notice = null;
     const told = await until(async () => {
       notice = await tool(sup, 'lastNotice', () => sup.agent.m.lastNotice(page, sup.agent.handle, sup.key), 40000).catch(() => null);
       const t = typeof notice === 'string' ? notice.trim() : '';
-      return t.startsWith(NOTICE) && t.includes(to.sessionId) && has.every((x) => t.includes(x)) ? t : null;
+      return t.startsWith(NOTICE) && t.includes(to.sessionId) && has.every((x) => t.includes(x)) && t !== String(not || '').trim() ? t : null;
     }, ms, 1500);
     return { told, notice };
+  };
+  /* What the supervisor's page shows of the newest notice, for the pictures. Codex Plus folds a notice to one dim line
+     built from its text (its src/page/codex-extras-page.js), and Claude Code draws nothing for a message posted to a
+     conversation's inbox, which is how Claude Code Plus sends its notices (its src/page/99-sweep.js). */
+  const noticeShown = (sup, to, says) => (sup.agent.id === 'codex'
+    ? `Its newest notice is folded to one dim line that begins "Supervisor notice from Claude Code Plus:" and names "${to.title}"; the line may be cut off at its end with "...".`
+    : sup.agent.id === 'claude-code'
+      ? 'Claude Code draws nothing for a notice that Claude Code Plus posts to the conversation, so the notice itself is not in the page; the newest turn, below the earlier ones, is the supervisor\'s reply to it.'
+      : `Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user", names "${to.title}" and ${says}.`);
+  /* The state Agent Plus reports for `to`, as { state, activity }. */
+  const stateOf = async (to) => {
+    const all = await call(`${CORE} return core.allConversations().map((x) => ({ key: x.sourceId + ':' + x.sessionId, state: x.state, activity: x.activity || '' }));`).catch(() => []);
+    return (all || []).find((x) => x.key === to.key) || null;
   };
   /* A row of `to`'s plan waits on the user with a question, written as the plan's row command writes one; the lead
      is told of the question. The plan is put back as it was afterwards. */
@@ -593,7 +612,7 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       const { told, notice } = await noticeWith(sup, to, [question]);
       ok(c, !!told, `${sup.title} gets a notice that names ${to.title} and quotes the question a row of its plan puts to the user`, notice);
       await show(sup);
-      await look(`${c.name}-asked`, `The editor shows the ${sup.agent.label} conversation "${sup.title}" in front. Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user", names "${to.title}" and quotes "${question}" as a question for the user. Above it are the supervisor's earlier turns and notices. Nothing in the page is cut off, and there is no error text.`);
+      await look(`${c.name}-asked`, `The editor shows the ${sup.agent.label} conversation "${sup.title}" in front. ${noticeShown(sup, to, `quotes "${question}" as a question for the user`)} Earlier in the page are the supervisor's earlier turns. Nothing in the page is cut off but that line, and there is no error text.`);
     } finally {
       if (before === null) fs.rmSync(plan, { force: true }); else writeAtomic(plan, before);
     }
@@ -602,13 +621,24 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
      passed on meanwhile is not sent. The module denies the request afterwards. */
   const waitsOnPermission = async (c, sup, to, short) => {
     const T = to.agent;
+    /* A question on the plan of another agent's conversation leaves it waiting for the user (docs/protocol.md,
+       lastUserAt), and Claude Code Plus tells the lead when a wait starts, so a prompt that came while the conversation
+       still waited on that question would bring no notice of its own. The prompt comes once Agent Plus reports the
+       conversation as not waiting and Claude Code Plus has looked at it since. */
+    if (T.id !== 'claude-code') {
+      let now = null;
+      const calm = await until(async () => { now = await stateOf(to); return now && now.activity !== 'waiting' && now.state !== 'prompt' ? now : null; }, 30000, 500);
+      if (!calm) noteOn(c, `Agent Plus still reported ${to.title} as ${JSON.stringify(now)} 30 s after its plan was put back`);
+      await sleep(LOOK_MS);
+    }
+    const prior = await tool(sup, 'lastNotice', () => sup.agent.m.lastNotice(page, sup.agent.handle, sup.key), 40000).catch(() => null);
     await tool(to, 'waitOnPermission', () => T.m.waitOnPermission(page, T.handle, to.key), 150000);
     try {
       const words = T.id === 'claude-code' ? CLAUDE_PROMPT : ONLY_USER;
-      const { told, notice } = await noticeWith(sup, to, [words]);
-      ok(c, !!told, `${sup.title} gets a notice that ${to.title} waits on the user's answer to a permission prompt`, notice);
+      const { told, notice } = await noticeWith(sup, to, [words], PROMPT_NOTICE_MS, prior);
+      ok(c, !!told, `${sup.title} gets a new notice that ${to.title} waits on the user's answer to a permission prompt`, { prior, newest: notice });
       await show(sup);
-      await look(`${c.name}-prompt`, `The editor shows the ${sup.agent.label} conversation "${sup.title}" in front. Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user" and says that "${to.title}" waits on the user's answer to a permission prompt${T.id === 'claude-code' ? '' : ', which only the user can answer there'}. Above it are the supervisor's earlier turns and notices. Nothing in the page is cut off, and there is no error text.`);
+      await look(`${c.name}-prompt`, `The editor shows the ${sup.agent.label} conversation "${sup.title}" in front. ${noticeShown(sup, to, T.id === 'claude-code' ? 'says that it waits on the user\'s answer to a permission prompt' : 'says that it waits for the user in its window and that only the user can answer it there')} Earlier in the page are the supervisor's earlier turns. Nothing in the page is cut off but that line, and there is no error text.`);
       const text = `${short} asks for you: carry on once the command is approved.`;
       const said = await tool(sup, 'relay', () => sup.agent.m.relay(page, sup.agent.handle, sup.key, to.key, text));
       ok(c, typeof said === 'string' && !/^(Sent|Queued)/.test(said), 'while the prompt is open, supervise_relay does not send the message or queue it', said);
@@ -714,7 +744,7 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
         }, 90000, 1500);
         ok(c, !!told, `${sup.title} gets a notice from Claude Code Plus that names ${to.title} and quotes what the user typed there`, { prior, newest: notice });
         await show(sup);
-        await look(`${c.name}-told`, `The editor shows the ${S.label} conversation "${sup.title}" in front. Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user" and says that "${to.title}" finished a turn the user started by typing in it directly, not through the supervisor, quoting "${typed}". Above it are the supervisor's earlier turns, among them its supervise_relay and supervise_peek calls. Nothing in the page is cut off, and there is no error text.`);
+        await look(`${c.name}-told`, `The editor shows the ${S.label} conversation "${sup.title}" in front. ${noticeShown(sup, to, `says that it finished a turn the user started by typing in it directly, not through the supervisor, quoting "${typed}"`)} Earlier in the page are the supervisor's earlier turns, among them the calls that passed a message on to "${to.title}" and read it. Nothing in the page is cut off but that line, and there is no error text.`);
       }
 
       /* A question for the user on the conversation's plan, and a permission prompt it waits on. The stand-in for Claude
