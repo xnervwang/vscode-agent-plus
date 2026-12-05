@@ -280,4 +280,23 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       [[[5151, false], [6161, true]], [[A, ['older build']]]],
       'others() marks a window whose pageAt is older than NO_PAGE_MS as not drawn, and shownElsewhere() leaves out its conversations');
   }
+
+  {
+    const { patchTarget } = mod('patch-target.js');
+    const dir = tmp('agent-quick');
+    const file = path.join(dir, 'main.js');
+    const make = (quickPatched) => patchTarget({ file: (d) => path.join(d, 'main.js'), mark: '/* MARK v2 */', anyMark: '/* MARK ',
+      backupSuffix: '.bak', transform: (src) => ({ out: '/* MARK v2 */\n' + src }), usableBackup: () => true, quickPatched });
+    const read = (t) => {
+      const real = fs.readFileSync;
+      let n = 0;
+      fs.readFileSync = function (f, ...rest) { if (f === file) n++; return real.call(this, f, ...rest); };
+      try { return [t.status(dir), n]; } finally { fs.readFileSync = real; }
+    };
+    const states = (t) => ['/* MARK v2 */\nok', '/* MARK v1 */\nok', 'ok'].map((text) => { fs.writeFileSync(file, text); return read(t); });
+    fs.writeFileSync(file, '/* MARK v2 */\nok');
+    eq(read(make(() => true)), ['patched', 0], 'a target whose quick check finds its mark is patched without the whole file being read');
+    eq([states(make(() => false)), states(make(undefined))], [[['patched', 1], ['outdated', 1], ['clean', 1]], [['patched', 1], ['outdated', 1], ['clean', 1]]],
+      'when the quick check does not find it, or the target has none, the whole file is read and gives the same answers');
+  }
 };

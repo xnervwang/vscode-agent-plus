@@ -32,6 +32,8 @@ const { writeAtomic, moveBack } = require('./files');
  *   transform(original)       { out, chosen } or { error }; never writes
  *   usableBackup(text)        whether a backup can stand for the agent's file
  *   ready(dir)                for 'patched', anything besides the mark that has to be there
+ *   quickPatched(dir, file)   optional: true when the part of the file it reads already shows this version's mark;
+ *                             status() then says 'patched' once ready() passes, without reading the whole file
  *   beforeWrite(dir)          runs after the backup is written and before the patched file
  *   beforeRestore(dir), afterRestore(dir, result)
  *   say                       the messages, each with a default: missing, noBackup, markedBackup, badBackup
@@ -51,6 +53,7 @@ function patchTarget(spec) {
   function status(dir) {
     const file = spec.file(dir);
     if (!fs.existsSync(file)) return 'missing';
+    if (spec.quickPatched && spec.quickPatched(dir, file) === true && (!spec.ready || spec.ready(dir))) return 'patched';
     const text = fs.readFileSync(file, 'utf8');
     if (text.includes(mark()) && (!spec.ready || spec.ready(dir))) return 'patched';
     if (text.includes(spec.anyMark)) return 'outdated';
