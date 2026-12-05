@@ -59,8 +59,8 @@ function fixes(who, found, ext, core) {
 
 /*
  * Asks the gallery, then installs or opens the page. Resolves to 'installed', 'page' or 'failed'. `installed` is the
- * version of the target installed now. `selfTold()` is true while this window watches the list of installed
- * extensions for a later version of itself (src/update-notice.js), which then says that it is installed.
+ * version of the target installed now. `selfTold()` is true while src/update-notice.js watches for a later version of
+ * this extension to be installed. When this function installs such a version, that watch shows the reload notice.
  */
 async function update({ vscode, who, ext, core, installed, fetch, say = () => {}, selfTold = () => false }) {
   const w = wording(who, ext, core);

@@ -64,7 +64,6 @@ function unavailable(error) {
 
 const disposable = (fn) => (typeof vscode.Disposable === 'function' ? new vscode.Disposable(fn) : { dispose: fn });
 
-/* A notification saying `text`, with a Reload Window button that reloads the window. */
 async function offerReload(text) {
   const reload = 'Reload Window';
   if (await noticeTime.info(vscode, text, reload) === reload) await vscode.commands.executeCommand('workbench.action.reloadWindow');
@@ -350,9 +349,9 @@ function start(context, log, opts = {}) {
   };
 
   /*
-   * A later version of this extension installed while this window runs this one: the editor says nothing, and the
-   * window goes on running this build until it is reloaded (src/update-notice.js). An untrusted window says nothing, so
-   * the list is watched from the moment the workspace is trusted.
+   * VS Code says nothing when a later version of this extension is installed, and this window keeps running the build
+   * it started with until it is reloaded (src/update-notice.js). This window does not show the reload notice in
+   * Restricted Mode.
    */
   let updates = null;
   const watchUpdates = () => {
