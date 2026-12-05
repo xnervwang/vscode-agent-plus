@@ -3171,36 +3171,70 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     check(await toggle.isEnabled(), 'the New bar has a temporary toggle for an agent that starts temporary conversations');
     const toggleLook = () => sl.evaluate(() => {
       const t = document.querySelector('.sl-new-temp'), bar = document.querySelector('.sl-new'), cs = getComputedStyle(t);
+      const shown = (sel) => { const s = t.querySelector(sel); return !!s && s.getClientRects().length > 0; };
+      const primary = document.querySelector('.sl-new-half.sl-primary');
       return { inBar: bar.contains(t), gap: Math.round(t.getBoundingClientRect().left - bar.getBoundingClientRect().right), border: cs.borderTopWidth,
-        fill: cs.backgroundColor, edge: cs.borderTopColor, height: Math.round(t.getBoundingClientRect().height), barHeight: Math.round(bar.getBoundingClientRect().height) };
+        fill: cs.backgroundColor, edge: cs.borderTopColor, height: Math.round(t.getBoundingClientRect().height), barHeight: Math.round(bar.getBoundingClientRect().height),
+        accent: primary ? getComputedStyle(primary).backgroundColor : '', solid: shown('svg.sl-solid'), hollow: shown('svg.sl-hollow'), title: t.getAttribute('aria-label') || '' };
     });
+    /* On: the New bar's accent fill, the solid hourglass and a name that says so; off: none of them. */
+    const reads = (on, off) => on.fill === on.accent && on.fill !== off.fill && on.solid && !on.hollow && !off.solid && off.hollow
+      && /^Temporary conversation: on\./.test(on.title) && /^Temporary conversation: off\./.test(off.title);
     await theme(THEMES.dark);
     await sleep(500);
     await slAway();
     const offDark = await toggleLook();
     check(!offDark.inBar && offDark.gap >= 4 && offDark.border === '1px' && offDark.height === offDark.barHeight,
       'the temporary toggle sits beside the New bar in a frame of its own, a gap away and as tall as the bar', offDark);
-    await look('sessions-temp-toggle-off', { expect: 'The top of the Conversations list: the New bar (the agent, New in tab, New in sidebar) in one frame and, a small gap to its right, the hourglass toggle in a square frame of its own, not pressed: no fill, only a thin border.' },
+    await look('sessions-temp-toggle-off', { expect: 'The top of the Conversations list: the New bar (the agent, New in tab, New in sidebar) in one frame and, a small gap to its right, the hourglass toggle in a square frame of its own, not pressed: an outlined hourglass, no fill, only a thin border.' },
       sl.locator('.sl-top'));
     await toggle.click();
     check(await toggle.getAttribute('aria-pressed') === 'true', 'clicking the toggle turns it on');
     await slAway();
     const onDark = await toggleLook();
-    check(onDark.fill !== offDark.fill && onDark.edge !== offDark.edge, 'pressed, the toggle has a fill and a border of another colour than when it is off', { offDark, onDark });
-    await look('sessions-temp-toggle', { expect: 'The same top of the list with the hourglass toggle pressed: its square frame now filled with a blue tint and edged in blue.' },
+    check(reads(onDark, offDark), 'pressed, the toggle takes the New bar\'s accent fill and a solid hourglass, and its name says it is on; off, it says off', { offDark, onDark });
+    await look('sessions-temp-toggle', { expect: 'The same top of the list with the hourglass toggle pressed: its square is filled with the same solid blue as the New in tab half of the bar, and the hourglass in it is solid in the button text colour, so it reads as on at a glance.' },
       sl.locator('.sl-top'));
     await theme(THEMES.light);
     await sleep(800);
     await slAway();
     const onLight = await toggleLook();
-    await look('sessions-temp-toggle-light', { expect: 'In a light theme, the top of the list with the hourglass toggle pressed: its own square frame, filled with a light blue tint and edged in blue, a gap to the right of the New bar.' },
+    await look('sessions-temp-toggle-light', { expect: 'In a light theme, the top of the list with the hourglass toggle pressed: its own square, a gap to the right of the New bar, filled with the same solid blue as the New in tab half, with a solid hourglass in the button text colour.' },
       sl.locator('.sl-top'));
     await toggle.click();
     await slAway();
     const offLight = await toggleLook();
-    check(onLight.fill !== offLight.fill && onLight.edge !== offLight.edge, 'in a light theme too, on and off differ in fill and border', { onLight, offLight });
-    await look('sessions-temp-toggle-light-off', { expect: 'In a light theme, the same with the hourglass toggle not pressed: its square frame has no fill, only a thin border.' },
+    check(reads(onLight, offLight), 'in a light theme too, on and off differ in fill, hourglass and name', { onLight, offLight });
+    await look('sessions-temp-toggle-light-off', { expect: 'In a light theme, the same with the hourglass toggle not pressed: an outlined hourglass in a square frame with no fill, only a thin border.' },
       sl.locator('.sl-top'));
+    /* High contrast themes: on is edged in the theme's active border as well. */
+    const hcRound = async (hc) => {
+      await theme(hc);
+      await sleep(800);
+      await slAway();
+      return toggleLook();
+    };
+    const hcOn = async (name, off) => {
+      await toggle.click();
+      await slAway();
+      const on = await toggleLook();
+      check(on.solid && !on.hollow && off.hollow && (on.fill !== off.fill || on.edge !== off.edge) && /: on\./.test(on.title),
+        `in the high contrast ${name} theme, on and off differ in hourglass and in fill or border`, { off, on });
+    };
+    const hcDarkOff = await hcRound(THEMES.hcDark);
+    await look('sessions-temp-toggle-hc-off', { expect: 'In the high contrast dark theme, the top of the list with the hourglass toggle not pressed: an outlined hourglass in a square with a thin border and no fill.' },
+      sl.locator('.sl-top'));
+    await hcOn('dark', hcDarkOff);
+    await look('sessions-temp-toggle-hc', { expect: 'In the high contrast dark theme, the same with the toggle pressed: a solid hourglass, and the square edged in the theme\'s bright active border colour, so it reads apart from the one not pressed.' },
+      sl.locator('.sl-top'));
+    await toggle.click();
+    const hcLightOff = await hcRound(THEMES.hcLight);
+    await look('sessions-temp-toggle-hc-light-off', { expect: 'In the high contrast light theme, the top of the list with the hourglass toggle not pressed: an outlined hourglass in a square with a thin border and no fill.' },
+      sl.locator('.sl-top'));
+    await hcOn('light', hcLightOff);
+    await look('sessions-temp-toggle-hc-light', { expect: 'In the high contrast light theme, the same with the toggle pressed: a solid hourglass, and the square edged in the theme\'s active border colour, so it reads apart from the one not pressed.' },
+      sl.locator('.sl-top'));
+    await toggle.click();
     await toggle.click();
     await theme(THEMES.dark);
     await sleep(800);
