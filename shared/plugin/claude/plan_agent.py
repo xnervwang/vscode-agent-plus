@@ -249,6 +249,9 @@ def remind_how(path):
 # What Claude Code sets CLAUDE_CODE_ENTRYPOINT to, in its own environment and so in its hooks', when the conversation runs
 # in the VS Code panel. The terminal and `claude -p` set other values, and nothing there draws a reply's images.
 PANEL_ENTRYPOINT = "claude-vscode"
+# Whether in_panel() keeps the answer it gave a conversation once. It does not here: a conversation resumed in a terminal
+# is no longer in the panel.
+PANEL_FIXED = False
 
 
 def in_panel(payload):

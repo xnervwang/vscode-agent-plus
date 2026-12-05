@@ -318,6 +318,9 @@ PANEL_ORIGINATOR = "codex_vscode"
 META_FIELD = re.compile(r'"(originator|cwd)"\s*:\s*"((?:[^"\\]|\\.)*)"')
 # Enough of the first record to reach both fields, which Codex writes ahead of the long instructions.
 META_HEAD = 256 * 1024
+# Whether in_panel() keeps the answer it gave a conversation once. It does here: it reads the client that started the
+# conversation, which never changes.
+PANEL_FIXED = True
 
 
 def session_meta(path):
@@ -327,7 +330,8 @@ def session_meta(path):
             head = fh.read(META_HEAD)
     except (OSError, TypeError, ValueError):
         return {}
-    first = head.split(b"\n", 1)[0].decode("utf-8", "replace")
+    end = head.find(b"\n")
+    first = (head if end < 0 else head[:end]).decode("utf-8", "replace")
     if '"session_meta"' not in first:
         return {}
     out = {}
