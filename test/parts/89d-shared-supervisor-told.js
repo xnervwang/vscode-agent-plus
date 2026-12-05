@@ -198,8 +198,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
     }
   }
 
-  /* Without the supervisors' table steward.py says nothing and imports none of its modules; a supervisor's seen file is
-     written again only when what it records changes. */
   {
     const bare = tmp('told-bare');
     const probe = `

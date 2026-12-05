@@ -273,8 +273,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     b.close();
   }
 
-  /* A plan folder can hold other files its source rewrites often. Only an event for a plan file starts a pass, and a pass
-     redraws the session list only when the plan belongs to one of its rows. */
+  /* A plan folder can hold other files its source rewrites often. */
   for (const refreshMs of [1e9, 60]) {
     let views = null;
     const dir = tmp('plans-filter');

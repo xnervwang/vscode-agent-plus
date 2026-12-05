@@ -174,7 +174,7 @@ print(json.dumps([status, len(loads), saves]))
       const p = fresh('counted');
       eq(counted(p, 'set', '6', 'doing'), [0, 1, [['1', '4.2']]],
         `${agent}: a change that only moves rows out reads the archive once and writes it once`);
-      eq(counted(p, 'set', '6', 'done'), [0, 0, []], `${agent}: a change that neither puts a row back nor moves one out does not read the archive`);
+      eq(counted(p, 'set', '6', 'done'), [0, 0, []], `${agent}: a change that moves no row into or out of the archive does not read it`);
       fs.writeFileSync(p.closed, '{ not json');
       eq([counted(p, 'set', '3', 'todo')[0], row(p, 'set', '1', '--note', 'again').status], [0, 1],
         `${agent}: when the archive does not parse, only a change that needs it is refused`);
