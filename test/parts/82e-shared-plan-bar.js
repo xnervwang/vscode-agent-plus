@@ -168,6 +168,15 @@ module.exports = async ({ eq, root, wait }) => {
   eq([b.el.getAttribute('data-compact'), bubbles().length, !!b.el.find('apb-q')], ['0', 0, false], 'widened past the hysteresis it is full again; parked rows alone draw no bubble, and no question no "to decide"');
   b.update(finished);
   eq([b.el.find('apb-text').textContent, b.el.find('apb-text').className], ['All rows done', 'apb-text apb-dim'], 'with nothing open a check says All rows done');
+  {
+    const same = JSON.parse(JSON.stringify(busy));
+    b.update(same);
+    same.questions = 0;
+    b.update(same);
+    const kept = b.el.find('apb-q') && b.el.find('apb-q').textContent;
+    b.update(JSON.parse(JSON.stringify(same)));
+    eq([kept, !!b.el.find('apb-q')], ['3 to decide', false], 'the same summary object again at the same width is not drawn again, and a new one is');
+  }
 
   b.update(busy);
   b.el.fire('click');
