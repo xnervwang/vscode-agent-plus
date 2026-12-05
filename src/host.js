@@ -9,7 +9,8 @@
  *
  * start() returns before any other extension has activated and does nothing that waits: dependents are found in the
  * installed manifests, and everything that touches the disk is deferred and runs only while there is a dependent and
- * the workspace is trusted.
+ * the workspace is trusted. The one exception is the watch for a later version of this extension (watchUpdates), which
+ * reads one small file and needs only a trusted workspace.
  */
 const path = require('path');
 const vscode = require('vscode');
