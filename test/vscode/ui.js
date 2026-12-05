@@ -1338,7 +1338,15 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       await unhover();
       box = await barIn(THEMES.hcLight);
       await look('plan-bar-hc-light', barLook(THEMES.hcLight), box);
-      await unhover();
+      /* The pointer goes to the top corner of the bar's own page rather than out of it: a page is not told the pointer
+         left it, so the bar would keep its hover border and its list open in the pictures that follow. The mouse is
+         moved there directly, since hovering an element of the page first scrolls the element into view. */
+      {
+        const f = await barFrame();
+        const at = f && await f.frameElement().then((e) => e.boundingBox()).catch(() => null);
+        if (at) await page.mouse.move(at.x + at.width - 30, at.y + 10);
+        await sleep(300);
+      }
       /* The Work plan view's icons say the same as the bar. */
       await theme(THEMES.dark);
       await showPlanView();
@@ -2632,7 +2640,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-section[data-key="archived"] .sl-row')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
     await sleep(300);
     await look('sessions-archived', { expect: 'The ARCHIVED section expanded under Ungrouped, listing Nothing going on (green title, no pin) and Archived long ago with the dark OpenCode logo.' }, sidebarBox());
-    const unarchiveSpec = (which) => ({ pointer: true, expect: `The pointer is on Nothing going on in the ARCHIVED section, ${which}. At the right end are two buttons, Rename (a pencil) and Unarchive, a U-turn arrow pointing left drawn with lines as thin as the pencil. Unarchive is not an archive box with an arrow.` });
+    const unarchiveSpec = (which) => ({ pointer: true, expect: `The pointer is on Nothing going on in the ARCHIVED section, ${which}. At the right end are two buttons, Rename (a pencil) and Unarchive, a U-turn arrow pointing left drawn with lines as thin as the pencil. Unarchive is not an archive box with an arrow. The row's hover box, with its agent, session ID and times, may show beside it and cover the rows and the section header next to it.` });
     await slRowLoc(SLT.quiet, 'archived').hover();
     await sleep(500);
     await look('sessions-unarchive-dark', unarchiveSpec('in a dark theme'), sidebarBox());
