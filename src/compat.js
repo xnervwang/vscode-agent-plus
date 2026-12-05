@@ -16,6 +16,7 @@
 const sources = require('./sources');
 const gallery = require('./gallery');
 const noticeTime = require('./notice-time');
+const { older } = require('./update-notice');
 
 const OFFERED_KEY = 'agentPlus.updateOffered';
 const KEEP = 50;
@@ -58,9 +59,10 @@ function fixes(who, found, ext, core) {
 
 /*
  * Asks the gallery, then installs or opens the page. Resolves to 'installed', 'page' or 'failed'. `installed` is the
- * version of the target installed now.
+ * version of the target installed now. `selfTold()` is true while this window watches the list of installed
+ * extensions for a later version of itself (src/update-notice.js), which then says that it is installed.
  */
-async function update({ vscode, who, ext, core, installed, fetch, say = () => {} }) {
+async function update({ vscode, who, ext, core, installed, fetch, say = () => {}, selfTold = () => false }) {
   const w = wording(who, ext, core);
   const where = gallery.galleryOf(vscode.env && vscode.env.uriScheme) === 'marketplace' ? 'the Visual Studio Marketplace' : 'Open VSX';
   let found = null, why = '';
@@ -90,6 +92,7 @@ async function update({ vscode, who, ext, core, installed, fetch, say = () => {}
     return 'failed';
   }
   say(`updated ${w.target.id} to ${found.version}`);
+  if (who === 'core' && older(core.version, found.version) && selfTold()) return 'installed';
   const reload = 'Reload Window';
   Promise.resolve(noticeTime.info(vscode, `${w.target.name} ${found.version} is installed. Reload the window to use it.`, reload))
     .then((pick) => (pick === reload ? vscode.commands.executeCommand('workbench.action.reloadWindow') : undefined)).catch(() => {});
@@ -100,7 +103,7 @@ async function update({ vscode, who, ext, core, installed, fetch, say = () => {}
  * Tells the user once per pair of versions. Resolves to 'told' (said before), 'dismissed', or update()'s result.
  * `memento` is this extension's globalState.
  */
-async function offer({ vscode, memento, who, ext, core, fetch, say = () => {} }) {
+async function offer({ vscode, memento, who, ext, core, fetch, say = () => {}, selfTold }) {
   const key = `${core.version}|${ext.id}@${ext.version}|${who}`;
   const told = (memento && memento.get(OFFERED_KEY, [])) || [];
   if (told.includes(key)) return 'told';
@@ -110,7 +113,7 @@ async function offer({ vscode, memento, who, ext, core, fetch, say = () => {} })
   const pick = await noticeTime.warning(vscode, w.message, w.button);
   if (pick !== w.button) return 'dismissed';
   const installed = who === 'core' ? core.version : ext.version;
-  return update({ vscode, who, ext, core, installed, fetch, say });
+  return update({ vscode, who, ext, core, installed, fetch, say, selfTold });
 }
 
 module.exports = { OFFERED_KEY, SELF, behind, wording, fixes, update, offer };

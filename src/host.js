@@ -22,6 +22,7 @@ const compat = require('./compat');
 const PACKAGE = require('../package.json');
 const noticeTime = require('./notice-time');
 const confirmRequest = require('./confirm-request');
+const updateNotice = require('./update-notice');
 
 const FAMILY = 'agent-plus';
 /*
@@ -62,6 +63,12 @@ function unavailable(error) {
 }
 
 const disposable = (fn) => (typeof vscode.Disposable === 'function' ? new vscode.Disposable(fn) : { dispose: fn });
+
+/* A notification saying `text`, with a Reload Window button that reloads the window. */
+async function offerReload(text) {
+  const reload = 'Reload Window';
+  if (await noticeTime.info(vscode, text, reload) === reload) await vscode.commands.executeCommand('workbench.action.reloadWindow');
+}
 
 /*
  * `opts.views(host)` builds the views and returns { attach(entry), detach(entry), dispose() } (src/views.js); without
@@ -342,11 +349,32 @@ function start(context, log, opts = {}) {
     if (chosen) await vscode.commands.executeCommand('workbench.extensions.installExtension', chosen.id);
   };
 
+  /*
+   * A later version of this extension installed while this window runs this one: the editor says nothing, and the
+   * window goes on running this build until it is reloaded (src/update-notice.js). An untrusted window says nothing, so
+   * the list is watched from the moment the workspace is trusted.
+   */
+  let updates = null;
+  const watchUpdates = () => {
+    if (updates || closing || !host.trusted() || !context.globalStorageUri || !context.extensionPath) return;
+    const running = core.version;
+    try {
+      updates = updateNotice.create({
+        file: updateNotice.listFile(context.extensionPath, context.globalStorageUri.fsPath), id: dependents.SELF, running,
+        offer: (version) => offerReload(`Agent Plus ${version} is installed. Reload the window once to start it; until then this window runs ${running}.`)
+          .catch((e) => say(`reloading for ${version}: ${(e && e.message) || e}`)),
+        log: say,
+      });
+      context.subscriptions.push(updates);
+    } catch (e) { say(`watching for a later version of this extension: ${(e && e.message) || e}`); }
+  };
+  watchUpdates();
+
   /* A dependent whose manifest declares a protocol this build does not take is told about before it even registers. */
   const offerFor = (ext) => {
     const who = compat.behind(ext.protocol, core.accepts);
     if (!who) return Promise.resolve('');
-    return compat.offer({ vscode, memento, who, ext, core, fetch: opts.fetch, say });
+    return compat.offer({ vscode, memento, who, ext, core, fetch: opts.fetch, say, selfTold: () => !!updates && updates.watching() });
   };
   const checkDeclared = () => {
     if (closing) return;
@@ -374,7 +402,7 @@ function start(context, log, opts = {}) {
   /* Trusting the workspace is when an extension disabled with the agent it extends comes back, and the first point at
      which being alone means anything. */
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') {
-    context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { rescan(); armNotice(); if (anyStewards()) stewardsMoved(); }));
+    context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { rescan(); armNotice(); watchUpdates(); if (anyStewards()) stewardsMoved(); }));
   }
 
   /* ── Registration ── */

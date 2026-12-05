@@ -203,6 +203,79 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     c.close();
   }
 
+  /*
+   * A later version written into the list of installed extensions while this one runs (src/update-notice.js), and the
+   * same version written again: the editor replaces the file, so it is replaced here too. Restricted Mode watches
+   * nothing until the workspace is trusted. And when the update button above installs a later Agent Plus, the window
+   * says so once: the watch says it, and the button does not say it again.
+   */
+  {
+    const pkg = require(path.join(root, 'package.json'));
+    const here = pkg.version, id = `${pkg.publisher}.${pkg.name}`;
+    const bump = (n) => here.split('.').map((x, i, a) => (i === a.length - 1 ? String(Number(x) + n) : x)).join('.');
+    const said = (v) => `Agent Plus ${v} is installed. Reload the window once to start it; until then this window runs ${here}.`;
+    const exts = tmp('update-exts'), list = path.join(exts, 'extensions.json'), self = path.join(exts, `${id}-${here}`);
+    fs.mkdirSync(self, { recursive: true });
+    const put = (v) => {
+      fs.writeFileSync(`${list}.vsctmp`, JSON.stringify([{ identifier: { id }, version: v, relativeLocation: `${id}-${v}` }]));
+      fs.renameSync(`${list}.vsctmp`, list);
+    };
+    const installedSaid = (b) => b.control.state.said.filter((m) => / is installed\. Reload the window/.test(m.message)).map((m) => [m.message, ...m.buttons]);
+    const reloads = (b) => b.control.state.commands.filter((c) => c[0] === 'workbench.action.reloadWindow').length;
+    const refusedIn = (b) => b.control.state.log.join('\n').match(/watching .*extensions\.json: (EMFILE|ENOSPC)\b/);
+
+    put(here);
+    const b = boot(root, tmp, { views: false, extensionPath: self });
+    b.control.answer('is installed. Reload the window once to start it', 'Reload Window');
+    put(bump(1));
+    await wait(1500);
+    const later = [installedSaid(b), reloads(b)];
+    put(here);
+    await wait(1500);
+    const same = [installedSaid(b).length, reloads(b)];
+    const refused = refusedIn(b);
+    b.close();
+
+    put(bump(2));
+    const r = boot(root, tmp, { views: false, extensionPath: self, trusted: false });
+    await wait(700);
+    const untrusted = installedSaid(r).length;
+    r.control.grantTrust();
+    await wait(100);
+    const trusted = installedSaid(r).map((m) => m[0]);
+    r.close();
+    if (refused) note(`the update notice was not checked in a stand-in editor: this machine refused the watch (${refused[1]})`);
+    else {
+      eq([later, same], [[[[said(bump(1)), 'Reload Window']], 1], [1, 1]],
+        `with ${bump(1)} written into the list while ${here} runs, the window says so once with Reload Window, which reloads it; with ${here} written again it says nothing`);
+      eq([untrusted, trusted], [0, [said(bump(2))]],
+        'in Restricted Mode the list is not watched, and trusting the workspace reads it and says which later version is installed');
+    }
+
+    /* The update button of a dependent speaking a newer protocol, with VS Code writing the list as it installs. */
+    const fetchFn = async (url) => (/extensionquery/.test(url)
+      ? { ok: true, json: async () => ({ results: [{ extensions: [{ versions: [{ version: bump(3),
+        properties: [{ key: 'Microsoft.VisualStudio.Code.Engine', value: '^1.96.0' }],
+        files: [{ assetType: 'Microsoft.VisualStudio.Code.Manifest', source: 'https://gallery/manifest' }] }] }] }] }) }
+      : { ok: true, json: async () => ({ agentPlus: { protocol: 2, accepts: [2, 1] } }) });
+    const updated = async (extensionPath) => {
+      put(here);
+      const u = boot(root, tmp, { extensions: [CODEX({ version: '0.2.0', agentPlus: { protocol: 2 } })], views: false, fetch: fetchFn, extensionPath });
+      u.control.answer('needs a newer Agent Plus', 'Update Agent Plus');
+      u.control.state.onCommand = (cmd) => { if (cmd === 'workbench.extensions.installExtension') put(bump(3)); };
+      await wait(1500);
+      const out = installedSaid(u).map((m) => m[0]);
+      u.close();
+      return out;
+    };
+    const watched = await updated(self);
+    const unwatched = await updated(root);
+    if (!refused) {
+      eq([watched, unwatched], [[said(bump(3))], [`Agent Plus ${bump(3)} is installed. Reload the window to use it.`]],
+        'installed by the update button, a later Agent Plus is said once, by the watch on the list; a window that does not watch the list has the button say it');
+    }
+  }
+
   /* A dependent this build has left behind, and the gallery is unreachable. */
   {
     const b = boot(root, tmp, { extensions: [CLAUDE({ version: '1.0.30', agentPlus: { protocol: 0 } })], views: false,

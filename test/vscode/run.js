@@ -85,7 +85,7 @@ async function fetchStage() {
   if (r.status !== 0) throw new Error(`installing ${vsix} failed (${r.status})`);
   console.log('installed:\n' + code(['--list-extensions', '--show-versions', `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`], env).out);
 
-  const child = cp.spawnSync(process.execPath, [__filename, '--stage', 'test', '--root', root, '--exe', exe, '--out', out, ...(LOOK ? ['--look'] : [])],
+  const child = cp.spawnSync(process.execPath, [__filename, '--stage', 'test', '--root', root, '--exe', exe, '--vsix', vsix, '--out', out, ...(LOOK ? ['--look'] : [])],
     { stdio: 'inherit', env: process.env });
   process.exitCode = child.status === 0 ? 0 : 1;
   /* On a developer's machine the root is removed once the results are copied out; a CI runner is thrown away. */
@@ -94,7 +94,7 @@ async function fetchStage() {
 
 /* ── the window stage, in the child ── */
 async function testStage() {
-  const root = flag('--root'), exe = flag('--exe'), out = OUT;
+  const root = flag('--root'), exe = flag('--exe'), vsix = flag('--vsix'), out = OUT;
   const p = profileOf(root);
   const playwright = require('playwright-core');
   const ui = require('./ui');
@@ -133,7 +133,7 @@ async function testStage() {
   }, LOOK ? ui.LOOK_SETTINGS : {}), null, 2));
 
   try {
-    await ui.run({ exe, profile: p, env, playwright, out, check, note, look: LOOK });
+    await ui.run({ exe, vsix, profile: p, env, playwright, out, check, note, look: LOOK });
   } catch (e) {
     check(false, 'the window stage ran to its end', (e && e.stack) || String(e));
   }
