@@ -742,4 +742,38 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(fs.existsSync(path.join(tr.shared, 'session-list')), false, 'a window in Restricted Mode writes nothing to the folder the windows share, not even its entry');
     lr.dispose();
   }
+
+  /* ── Entries left in the windows folder by windows that did not close cleanly ── */
+  {
+    const shared = tmp('left-shared');
+    const wdir = path.join(shared, 'session-list', 'windows');
+    fs.mkdirSync(wdir, { recursive: true });
+    const entry = (name, at) => fs.writeFileSync(path.join(wdir, name), JSON.stringify({ format: 1, at, project: 'p', label: 'P', keys: [['codex', 'x']] }));
+    const unreadable = (name, ageMs) => { const f = path.join(wdir, name); fs.writeFileSync(f, '{"format": 1,'); fs.utimesSync(f, (clock - ageMs) / 1000, (clock - ageMs) / 1000); };
+    const lay = () => {
+      entry(`${process.ppid}.json`, clock);
+      entry('999991.json', clock - 11 * 60e3);
+      entry('999992.json', clock - 3 * 60e3);
+      unreadable('999993.json', 20 * 60e3);
+      unreadable('999994.json', 0);
+    };
+    const left = () => fs.readdirSync(wdir).filter((n) => n.endsWith('.json') && n !== `${process.pid}.json`).sort();
+    lay();
+    const tr = setup({ trusted: false, folder: tmp('left-r'), shared });
+    tr.entries.push({ id: 'codex', source: source('codex', [conv('x')]) });
+    const lr = L.createSessionList(tr.host, { now, since: now0 - 300 * DAY });
+    await lr.refresh();
+    lr.listedElsewhere('codex', 'x');
+    await lr.archiveFor('codex', ['x']);
+    const restricted = left();
+    lr.dispose();
+    const t = setup({ folder: tmp('left-a'), shared });
+    t.entries.push({ id: 'codex', source: source('codex', [conv('x')]) });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const listed = list.listedElsewhere('codex', 'x');
+    eq([restricted.length, left(), listed], [5, [`${process.ppid}.json`, '999992.json', '999994.json'], ['P']],
+      'a window that may write removes the entries not written for ten minutes, judging one it cannot read by its modification time, and leaves the newer ones; one in Restricted Mode removes none');
+    list.dispose();
+  }
 };

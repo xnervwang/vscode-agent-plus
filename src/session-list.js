@@ -442,8 +442,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* ── which projects the open windows list, for archive() ── */
   /* Each window writes its list's project and the keys of the rows it shows to
      shared('session-list')/windows/<pid>.json, when they change and every SHOWN_EVERY_MS. An entry older than
-     SHOWN_STALE_MS, or whose process is gone, counts as closed. */
-  const SHOWN_EVERY_MS = 30000, SHOWN_STALE_MS = 120000;
+     SHOWN_STALE_MS, or whose process is gone, counts as closed. One not written for SHOWN_DROP_MS was left by a window
+     that did not close cleanly, and a window that may write removes it when it reads the folder; one that cannot be
+     read is judged by its modification time. The process is not asked: the shared folder can be on a home folder that
+     other machines use too. */
+  const SHOWN_EVERY_MS = 30000, SHOWN_STALE_MS = 120000, SHOWN_DROP_MS = 10 * 60000;
   const shownFile = () => path.join(shared('session-list'), 'windows', `${pid}.json`);
   let shownSig = '', shownAt = 0;
   function publishShown(force) {
@@ -470,13 +473,20 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const out = new Map();
     out.labels = new Map();
     const dir = path.dirname(shownFile());
+    const mayDrop = !(host.trusted && !host.trusted());
     let names = [];
     try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return out; }
     for (const n of names) {
       const other = Number(n.slice(0, -5));
       if (other === pid) continue;
+      const file = path.join(dir, n);
       let d = null;
-      try { d = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { continue; }
+      try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { d = null; }
+      if (mayDrop) {
+        let at = d && Number.isFinite(d.at) ? d.at : NaN;
+        if (!Number.isFinite(at)) { try { at = fs.statSync(file).mtimeMs; } catch (_) { at = NaN; } }
+        if (now() - at >= SHOWN_DROP_MS) { try { fs.unlinkSync(file); } catch (_) { /* already gone */ } continue; }
+      }
       if (!d || d.format !== 1 || typeof d.project !== 'string' || !Array.isArray(d.keys) || !(now() - d.at < SHOWN_STALE_MS)) continue;
       try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; }
       if (!out.has(d.project)) out.set(d.project, new Set());
