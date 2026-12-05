@@ -159,13 +159,15 @@ class AnswerView {
       if (!this.current.gone) {
         this.current = Object.assign({}, this.current, { running: false, gone: true });
         this.paint();
-      }
+      } else if (this.age(this.current.since) !== this.shownAge) this.paint();
       return;
     }
     const next = Object.assign({}, fresh, { key: this.current.key, gone: false });
     const was = this.current;
+    /* The row line says how long ago the question was asked, so a pass that finds the question unchanged still redraws
+       it once that wording would change. */
     const same = ['question', 'rowTitle', 'note', 'detail', 'running', 'since', 'conversation']
-      .every((k) => next[k] === was[k]) && !was.gone;
+      .every((k) => next[k] === was[k]) && !was.gone && this.age(next.since) === this.shownAge;
     this.current = next;
     if (this.asked.get(next.key) !== (next.question || '')) {
       this.states.delete(next.key);
@@ -311,6 +313,7 @@ class AnswerView {
     this.shownBrief = '';
     const state = this.states.get(q.key);
     const ago = this.age(q.since);
+    this.shownAge = ago;
     const hint = this.suggested.get(q.key);
     this.view.webview.postMessage({
       type: 'show',
