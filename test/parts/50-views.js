@@ -298,8 +298,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     provider.refresh = (...a) => { counted.passes++; return realRefresh.apply(provider, a); };
     const fire = (file) => { for (const w of control.state.watchers) if (!w.disposed) w.fire('change', vscode.Uri.file(file)); };
     const now = () => [counted.passes, counted.lists];
-    /* On a busy machine the pass and list redraw that a file event starts can take far longer than a short pause. The
-       wait after the counts match gives a pass that should not come time to show up. */
+    /* On a busy machine the pass and list redraw that a file event starts can take far longer than a short pause. Once
+       the counts match it waits a little longer, so that a pass that should not happen has time to show up. */
     const reach = async (want) => {
       for (const end = Date.now() + 5000; Date.now() < end && JSON.stringify(now()) !== JSON.stringify(want);) await wait(10);
       await wait(40);
