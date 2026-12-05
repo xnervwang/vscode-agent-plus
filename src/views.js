@@ -67,6 +67,7 @@ const ROW_TITLE_CHARS = 80;
 const MAX_SUMMARIES = 200;
 const EMPTY_LIST = { list: [], problem: '' };
 const NO_CONVERSATIONS = { running: [], stopped: [] };
+const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
 
 /*
  * `host` is what src/host.js passes: vscode, context, say, registry, trusted(). `opts.home` replaces the shared folder,
@@ -114,6 +115,8 @@ function create(host, opts = {}) {
   /* Most conversations have no plan file and a session list build asks about every row, so a missing file costs no
      exception, and neither its archive nor the reader looks at it again. */
   const statOf = (file) => { try { return fs.statSync(file, { throwIfNoEntry: false }) || null; } catch (_) { return null; } };
+  /* A file event's path and a source's planPath can differ in case where the file system does not, as a drive letter. */
+  const sameFile = (a, b) => !!a && !!b && foldCase(path.normalize(a)) === foldCase(path.normalize(b));
   const planOf = (sourceId, session) => {
     const source = registry.get(sourceId);
     const file = source ? sources.planFileOf(source, session) : '';
@@ -700,7 +703,11 @@ function create(host, opts = {}) {
     return !!q && (q.question || '') === target.question;
   };
 
-  const refreshPlans = () => {
+  /*
+   * `touched` is the [sourceId, sessionId] of each plan file that changed, or null when the change could be anywhere.
+   * The tick passes an empty list: the session list has a tick of its own, and its pass reads each plan through planOf.
+   */
+  const refreshPlans = (touched = null) => {
     if (closing) return;
     workplan.setTimeZone(readerZone());
     const moved = workplan.setFocus(focus.sessionId, focus.sourceId);
@@ -711,7 +718,7 @@ function create(host, opts = {}) {
     recheckSummaries();
     refreshConversations(false);
     /* A question added to or answered in a plan can change the list's dots. */
-    if (listed) listed.schedule(0);
+    if (listed && (!touched || touched.some(([sourceId, sessionId]) => listed.has(sourceId, sessionId)))) listed.schedule(0);
   };
 
   /*
@@ -757,9 +764,14 @@ function create(host, opts = {}) {
    */
   const soon = Number.isFinite(opts.debounceMs) ? opts.debounceMs : DEBOUNCE_MS;
   let plansTimer = 0, convTimer = 0;
-  const plansSoon = () => {
-    if (closing || plansTimer) return;
-    plansTimer = setTimeout(() => { plansTimer = 0; refreshPlans(); }, soon);
+  /* The plans the gathered events were about, for refreshPlans; null once one of them could not say. */
+  let plansTouched = [];
+  const plansSoon = (pair) => {
+    if (closing) return;
+    if (!pair) plansTouched = null;
+    else if (plansTouched) plansTouched.push(pair);
+    if (plansTimer) return;
+    plansTimer = setTimeout(() => { plansTimer = 0; const touched = plansTouched; plansTouched = []; refreshPlans(touched); }, soon);
   };
   const convAfter = (ms) => {
     if (closing || convTimer) return;
@@ -1141,12 +1153,30 @@ function create(host, opts = {}) {
      * workspace are not guaranteed to fire at all, which is what the tick is for.
      */
     const dir = sources.planDirOf(source);
+    /*
+     * A plan folder can also hold files its source rewrites every few seconds, such as a supervisor table, so only an
+     * event for a plan file starts a pass: one planOf has already read, or the planPath of a conversation this window
+     * shows, taking the file's name as its session id. A planPath that joins any id onto the folder would take a
+     * supervisor table for the plan of a conversation of that name, which is why the conversation has to be one shown.
+     * A plan file of a conversation not shown yet is read by the pass that shows it. An event that names no file could
+     * be about anything.
+     */
+    const shown = (sessionId) => (focus.sourceId === id && focus.sessionId === sessionId)
+      || (!!listed && listed.has(id, sessionId)) || summaries.has(summaryKey(id, sessionId))
+      || conversationsTree.data.running.concat(conversationsTree.data.stopped).some((c) => c.sourceId === id && c.sessionId === sessionId);
+    const planEvent = (uri) => {
+      const file = uri && uri.fsPath;
+      if (!file) { plansSoon(null); return; }
+      for (const [known, had] of plans) if (sameFile(known, file)) { plansSoon([id, had.session]); return; }
+      const sessionId = path.basename(file, '.json');
+      if (sources.usableId(sessionId) && shown(sessionId) && sameFile(sources.planFileOf(source, sessionId), file)) plansSoon([id, sessionId]);
+    };
     if (dir) {
       try {
         const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), '*.json'));
-        watcher.onDidCreate(plansSoon);
-        watcher.onDidChange(plansSoon);
-        watcher.onDidDelete(plansSoon);
+        watcher.onDidCreate(planEvent);
+        watcher.onDidChange(planEvent);
+        watcher.onDidDelete(planEvent);
         hold(watcher);
       } catch (e) { say('work plan watcher not available: ' + ((e && e.message) || e)); }
     }
@@ -1305,7 +1335,7 @@ function create(host, opts = {}) {
   }));
   const tick = setInterval(() => {
     askAll();
-    refreshPlans();
+    refreshPlans([]);
     try { if (courier) { courier.sweep(); courier.pump(); } } catch (e) { say('answer: ' + ((e && e.message) || e)); }
     try { if (mailbox) mailbox.sweep(); } catch (e) { say('message: ' + ((e && e.message) || e)); }
   }, Number.isFinite(opts.refreshMs) ? opts.refreshMs : REFRESH_MS);

@@ -235,7 +235,7 @@ function create({ version = '1.145.0', trusted = true } = {}) {
           onDidCreate: (fn) => { handlers.create.push(fn); return new Disposable(() => {}); },
           onDidChange: (fn) => { handlers.change.push(fn); return new Disposable(() => {}); },
           onDidDelete: (fn) => { handlers.delete.push(fn); return new Disposable(() => {}); },
-          fire: (kind) => { for (const fn of handlers[kind]) fn(); },
+          fire: (kind, uri) => { for (const fn of handlers[kind]) fn(uri); },
           dispose() { w.disposed = true; } };
         state.watchers.push(w);
         return w;

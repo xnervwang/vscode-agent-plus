@@ -273,6 +273,51 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     b.close();
   }
 
+  /* A plan folder can hold other files its source rewrites often. Only an event for a plan file starts a pass, and a pass
+     redraws the session list only when the plan is one of its rows'; the window's tick leaves the list to its own tick. */
+  for (const refreshMs of [1e9, 60]) {
+    let views = null;
+    const dir = tmp('plans-filter');
+    const b = boot(root, tmp, { viewOptions: Object.assign({}, timing, { refreshMs, debounceMs: 10 }),
+      views: (h, o) => (views = require(path.join(root, 'src', 'views.js')).create(h, o)) });
+    const { vscode, control } = b;
+    vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(ws) }];
+    const planFile = (id) => path.join(dir, id + '.json');
+    fs.writeFileSync(planFile('listed'), JSON.stringify({ nodes: [{ title: 'row', state: 'todo' }] }));
+    const one = { sessionId: 'listed', title: 'Listed', cwd: ws, state: 'idle', running: true, lastActiveAt: Date.now(), createdAt: Date.now() - 60e3 };
+    const two = Object.assign({}, one, { sessionId: 'tree', title: 'Only in the tree' });
+    b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['sessions'], planPath: planFile, planDir: () => dir,
+      listConversations: async () => [Object.assign({}, one), Object.assign({}, two)],
+      listSessions: async () => ({ sessions: [Object.assign({}, one)], cursor: null }),
+      sessionActions: { open: ['tab'], create: [], rename: false, delete: false, own: [] },
+      runSessionAction: async (action, ids) => ({ results: ids.map((id) => ({ sessionId: id, outcome: 'done' })) }) });
+    await wait(150);
+    const list = views.sessionList, provider = views._parts.workplan;
+    const counted = { passes: 0, lists: 0 };
+    const realSchedule = list.schedule, realRefresh = provider.refresh;
+    list.schedule = (ms) => { counted.lists++; return realSchedule(ms); };
+    provider.refresh = (...a) => { counted.passes++; return realRefresh.apply(provider, a); };
+    const fire = (file) => { for (const w of control.state.watchers) if (!w.disposed) w.fire('change', vscode.Uri.file(file)); };
+    const now = () => [counted.passes, counted.lists];
+    if (refreshMs === 1e9) {
+      fs.writeFileSync(path.join(dir, 'stewards.json'), '{}');
+      fire(path.join(dir, 'stewards.json')); await wait(40);
+      const other = now();
+      fire(planFile('listed')); await wait(40);
+      const listedPlan = now();
+      fs.writeFileSync(planFile('tree'), JSON.stringify({ nodes: [{ title: 'new', state: 'todo' }] }));
+      fire(planFile('tree')); await wait(40);
+      const treePlan = now();
+      fire(planFile('unknown')); await wait(40);
+      eq([list.has('codex', 'listed'), list.has('codex', 'tree'), other, listedPlan, treePlan, now()], [true, false, [0, 0], [1, 1], [2, 1], [2, 1]],
+        'a file in the plan folder that is no plan starts no pass, a new plan of a conversation shown does, and only a plan of a row in the session list redraws the list');
+    } else {
+      await wait(400);
+      eq([counted.passes >= 3, counted.lists], [true, 0], 'the window\'s tick reads the plans again without redrawing the session list');
+    }
+    b.close();
+  }
+
   /* Restricted Mode. */
   {
     const b = boot(root, tmp, { trusted: false, viewOptions: timing });
