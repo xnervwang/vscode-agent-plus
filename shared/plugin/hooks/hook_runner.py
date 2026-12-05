@@ -6,8 +6,8 @@
 
 """Runs several hook scripts on one event in one Python process, and prints one answer for them all.
 
-An extension registers one command per event, its own entry script, which holds a table from event name to the scripts
-to run, in order, each with the seconds it may take, and calls main():
+An extension registers its own entry script as the command for each event. The entry script calls main() with a table
+from event name to the scripts to run, in order, each with the seconds it may take:
 
     hook_runner.main({"Stop": [("nudge-work-plan.py", 30), ...], ...}, "claude")
 
@@ -15,12 +15,13 @@ Each script runs as if it had been started on its own, as `<script> <data direct
 it is loaded as a new module object, its main() is called, and the one JSON object it prints is its answer. The modules it
 imports, such as plan_common, are loaded once and kept for the scripts after it. Afterwards sys.argv, sys.path,
 os.environ, the current directory and the standard streams are put back as they were. A script that is missing, fails
-to load, raises or exits (SystemExit included) is reported in one line on standard error and counts as silent, and the
-scripts after it still run.
+to load, raises or calls sys.exit() is reported in one line on standard error and counts as silent, and the scripts
+after it still run.
 
-The time the host allows the command is the budget, by default the sum of the scripts' seconds. Before a script starts,
-if less of the budget is left than its own seconds, it and the scripts after it are skipped and named on standard error:
-the host would kill the process part way, and every answer would be lost with it.
+The budget is the time the host allows the command, by default the sum of the scripts' seconds. Before a script starts,
+if what is left of the budget falls short of the seconds it may take by more than GRACE, it and the scripts after it
+are skipped and named on standard error: the host would kill the process part way, and every answer would be lost
+with it.
 
 The answers are merged by the rules of the host the entry names (HOSTS):
   - each additionalContext, joined by a blank line in the scripts' order, under one hookSpecificOutput named for the
@@ -28,8 +29,8 @@ The answers are merged by the rules of the host the entry names (HOSTS):
   - any decision "block" makes the answer a block, its reasons joined by a blank line. Where the host reads no
     additionalContext beside a block (Codex's Stop), the contexts are added to the reason after them;
   - each systemMessage, joined by a line break.
-Anything else a script answers, a permissionDecision included, is left out and named on standard error: a hook that
-decides whether a call may run stays a command of its own.
+Anything else in an answer, such as a permissionDecision or a decision other than "block", is left out and named on
+standard error: a hook that decides whether a call may run stays a command of its own.
 
 On Python 3.8 and later, with an absolute data directory, bytecode goes to <data directory>/pycache rather than beside
 the scripts in the installed plugin (use_bytecode_cache); the scripts allow writing it when sys.pycache_prefix is set.
@@ -47,8 +48,9 @@ import time
 HOSTS = {"claude": {"context_in_reason": ()}, "codex": {"context_in_reason": ("Stop",)}}
 HOOKS = os.path.dirname(os.path.abspath(__file__))
 KNOWN = ("hookSpecificOutput", "decision", "reason", "systemMessage")
-# A script's seconds are an allowance rather than a measurement, and with the budget at their sum the first script would
-# otherwise always start with a little less than its own. Running short by less than this does not skip a script.
+# A script's seconds are an allowance rather than a measurement, and with the budget at their sum an event that runs one
+# script would otherwise always start it with a little less than its allowance. Running short by less than this does
+# not skip a script.
 GRACE = 0.5
 CACHE_DIR = "pycache"
 
@@ -72,8 +74,8 @@ def use_bytecode_cache(data_dir):
 
 
 def run_script(path, payload, args):
-    """Runs the script at `path` on `payload` (bytes) with `args` after its name. Its standard output, or None when it
-    failed."""
+    """Runs the script at `path` as `<path> <args>`, with `payload` (bytes) on standard input. Its standard output, or
+    None when it failed."""
     saved = (sys.argv, list(sys.path), dict(os.environ), sys.stdin, sys.stdout, sys.stderr, sys.dont_write_bytecode)
     try:
         cwd = os.getcwd()
@@ -109,7 +111,7 @@ def run_script(path, payload, args):
 
 
 def answer_of(text):
-    """The JSON object a script printed, or None for nothing or anything else."""
+    """The JSON object a script printed, or None when it printed no object."""
     text = (text or "").strip()
     if not text:
         return None
@@ -121,7 +123,7 @@ def answer_of(text):
 
 
 def merge(answers, event, host):
-    """One answer for `answers`, [(script name, answer)], by the rules of `host`; {} when there is nothing to say."""
+    """Merges `answers`, [(script name, answer)], into one by the rules of `host`; {} when there is nothing to say."""
     contexts, reasons, messages, block = [], [], [], False
     for name, answer in answers:
         for key in answer:
@@ -186,7 +188,7 @@ def run(payload, event, scripts, host, args=(), budget=None, folder=HOOKS, clock
 def main(table, host, argv=None, budget=None, folder=HOOKS):
     """The entry point for an extension's own entry script, run as `<entry> [<data directory>]` with the event on
     standard input. `table` maps an event name (hook_event_name) to [(script file name, seconds)]; `host` is "claude"
-    or "codex"; `budget` is the seconds the host allows the command, by default the sum for the event."""
+    or "codex"; `budget` goes to run()."""
     args = list(sys.argv if argv is None else argv)[1:]
     try:
         payload = sys.stdin.buffer.read()
@@ -268,7 +270,7 @@ def selftest():
               got.get("hookSpecificOutput") == {"hookEventName": "Stop", "additionalContext": "A hello\n\nA hello\n\nC"})
         check("each script gets the data directory as its argument, and a module two scripts import is loaded once",
               __import__("hr_shared").seen == [[data], [data]])
-        check("what a script printed that is not JSON, and what an exiting script printed, are left out",
+        check("output that is not JSON, and the output of a script that exits, are left out",
               got.get("systemMessage") == "M")
         check("each failure is one line on standard error, naming the script",
               all(s in said for s in ("raises.py failed: ValueError: broken", "exits.py exited (3)",
@@ -294,7 +296,7 @@ def selftest():
                    folder=tmp, clock=lambda: next(times))
         said = sys.stderr.getvalue()
         sys.stderr = saved_err
-        check("a script with less of the budget left than its own seconds is skipped, and so are those after it",
+        check("a script that needs more of the budget than is left is skipped, and so are those after it",
               late.get("reason") == "R1" and late.get("hookSpecificOutput", {}).get("additionalContext") == "A hello"
               and "out of time; skipped both.py" in said)
 

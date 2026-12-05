@@ -78,7 +78,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const changed = page.logosNow(same, { codex: { light: uri + 'B', dark: uri } });
       const gone = page.logosNow(changed, undefined);
       eq([one.version, same === one, changed.version, gone.version], [1, true, 2, 3],
-        'the rows carry a version of the logos that goes up only when the logos change, in place of the data URIs');
+        'rows carry a logos version number, raised only when the logos change, in place of the data URIs');
     }
     view.say({ kind: 'ready' });
     await wait(0);

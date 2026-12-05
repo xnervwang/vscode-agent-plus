@@ -42,6 +42,6 @@ module.exports = async ({ eq, root }) => {
       '-Dash starts this one', '\\Backslash title here', '.Dot title here now', '[Open bracket title', '$Dollar title here'];
     const text = `See ${titles.join(', then ')}.`;
     eq(find(text, titles.map((t, n) => conv(n + 1, t))), titles.map((t) => [t, 'title']),
-      'a bare title is found when it starts with half of a surrogate pair another title shares, or with a character a pattern treats specially');
+      'a bare title is found when it starts with half of a surrogate pair another title shares, or with a character that is special in a regular expression');
   }
 };

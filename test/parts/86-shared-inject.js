@@ -64,7 +64,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       p.write(aged);
       const fourth = inject(p);
       eq([keptAt, fs.statSync(p.side('.injected')).mtimeMs > old.getTime()], [old.getTime(), true],
-        `${agent}: what was last shown is not written again while the plan is unchanged, and is once it changes`);
+        `${agent}: what was last shown is written again only when the plan changes`);
       eq([FULL.test(first), /Ship it/.test(first), fs.existsSync(p.side('.injected'))], [true, true, true],
         `${agent}: a conversation's first injection is the whole block, and the hook keeps what it showed beside the plan`);
       eq([second.split('\n').length, /^This conversation's work plan/.test(second), /has not changed/.test(second),

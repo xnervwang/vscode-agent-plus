@@ -319,7 +319,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const own = files();
     shownElsewhere(plan, { self: 1, now: t0, alive: () => true, dropAfter: DROP_MS });
     eq([kept, own, files()], [['7171.json', '7272.json', '7373.json', '7474.json'], ['7171.json', '7272.json', '7474.json'], ['7272.json', '7474.json']],
-      'asked to, a window removes the entries of others last written longer ago than DROP_MS, a half-written one by its modification time, and '
-        + 'leaves its own, newer ones and every entry when it is not asked');
+      'with dropAfter, a window removes other windows\' entries older than DROP_MS, judging a half-written one by its '
+        + 'modification time, and keeps its own and newer ones; without it, none is removed');
   }
 };

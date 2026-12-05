@@ -166,8 +166,8 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled, needed }; }
   /* `kept` holds each file's parse with its inode, size and modification time, and a file with the same three is not
-     read again: every window reads every file each second. On Windows a read can fail while that window renames its new
-     copy into place; that read uses the kept copy instead, so the window's conversations stay in the union. */
+     read again: every window checks every file each second. On Windows a read can fail while that window renames its
+     new copy into place; that read uses the kept copy instead, so the window's conversations stay in the union. */
   if (kept) for (const n of [...kept.keys()]) if (!names.includes(n)) kept.delete(n);
   /* With `dropAfter`, remove each file last written that long ago, going by the modification time of one that cannot be
      read, and keeping one whose modification time cannot be read either. */

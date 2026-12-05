@@ -175,7 +175,8 @@ module.exports = async ({ eq, root, wait }) => {
     b.update(same);
     const kept = b.el.find('apb-q') && b.el.find('apb-q').textContent;
     b.update(JSON.parse(JSON.stringify(same)));
-    eq([kept, !!b.el.find('apb-q')], ['3 to decide', false], 'the same summary object again at the same width is not drawn again, and a new one is');
+    eq([kept, !!b.el.find('apb-q')], ['3 to decide', false], 'the bar redraws for a new summary object, so one changed in place and handed in '
+      + 'again at the same width keeps the old bar');
   }
 
   b.update(busy);

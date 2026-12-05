@@ -318,8 +318,8 @@ PANEL_ORIGINATOR = "codex_vscode"
 META_FIELD = re.compile(r'"(originator|cwd)"\s*:\s*"((?:[^"\\]|\\.)*)"')
 # Enough of the first record to reach both fields, which Codex writes ahead of the long instructions.
 META_HEAD = 256 * 1024
-# Whether in_panel() keeps the answer it gave a conversation once. It does here: it reads the client that started the
-# conversation, which never changes.
+# in_panel() gives a conversation the same answer every time: it reads the client that started the conversation, which
+# never changes.
 PANEL_FIXED = True
 
 

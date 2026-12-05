@@ -338,7 +338,6 @@ function logosNow(had, logos) {
 
   /* ── the model ── */
   let model = null;
-  /* logosNow() of the model's logos. */
   let logos = null;
   let hl = null;
   let ctxRow = null;

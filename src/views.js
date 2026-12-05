@@ -104,7 +104,8 @@ function create(host, opts = {}) {
   };
   /*
    * Plans are read again for every conversation of this workspace on every pass, and a plan file can be 8 MB. A file
-   * whose inode, modification time and size are all what they were last time is the same file, so the parse is kept.
+   * whose inode, modification time and size are all what they were last time is taken as unchanged, and its parse is
+   * kept.
    * A writer that renames a new file into place gives it a new inode; one that rewrote the file in place within the
    * same millisecond and kept its size exactly would not be noticed, and the refresh command drops the whole cache for
    * that.
@@ -441,8 +442,8 @@ function create(host, opts = {}) {
       return await opener.open(Object.assign({}, target, row), { elsewhere: true });
     } catch (e) { say('open: ' + ((e && e.message) || e)); return 'nowhere'; }
   };
-  /* What other windows report waiting, read once for a whole build of the session list; the first report of a
-     conversation is the one used. */
+  /* A build of the session list reads what other windows report waiting once, through this; where several report one
+     conversation, the first report is used. */
   const waitsElsewhere = () => {
     const by = new Map();
     for (const x of needs.waitingElsewhere()) if (!by.has(keyOfPair(x))) by.set(keyOfPair(x), { waitingFor: x.waitingFor || null });
@@ -730,7 +731,8 @@ function create(host, opts = {}) {
 
   /*
    * `touched` is the [sourceId, sessionId] of each plan file that changed, or null when the change could be anywhere.
-   * The tick passes an empty list: the session list has a tick of its own, and its pass reads each plan through planOf.
+   * The window's tick passes an empty list, because the session list has its own timer, and its refresh reads each plan
+   * through planOf.
    */
   const refreshPlans = (touched = null) => {
     if (closing) return;
@@ -789,7 +791,7 @@ function create(host, opts = {}) {
    */
   const soon = Number.isFinite(opts.debounceMs) ? opts.debounceMs : DEBOUNCE_MS;
   let plansTimer = 0, convTimer = 0;
-  /* The plans the gathered events were about, for refreshPlans; null once one of them could not say. */
+  /* The plans the gathered events were about, for refreshPlans; null once one of them named no file. */
   let plansTouched = [];
   const plansSoon = (pair) => {
     if (closing) return;
@@ -1183,8 +1185,8 @@ function create(host, opts = {}) {
      * event for a plan file starts a pass: one planOf has already read, or the planPath of a conversation this window
      * shows, taking the file's name as its session id. A planPath that joins any id onto the folder would take a
      * supervisor table for the plan of a conversation of that name, which is why the conversation has to be one shown.
-     * A plan file of a conversation not shown yet is read by the pass that shows it. An event that names no file could
-     * be about anything.
+     * A conversation not shown yet has its plan read when a pass first shows it. An event that names no file could be
+     * about anything.
      */
     const shown = (sessionId) => (focus.sourceId === id && focus.sessionId === sessionId)
       || (!!listed && listed.has(id, sessionId)) || summaries.has(summaryKey(id, sessionId))

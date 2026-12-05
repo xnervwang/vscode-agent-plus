@@ -274,7 +274,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   }
 
   /* A plan folder can hold other files its source rewrites often. Only an event for a plan file starts a pass, and a pass
-     redraws the session list only when the plan is one of its rows'; the window's tick leaves the list to its own tick. */
+     redraws the session list only when the plan is one of its rows'; the window's tick does not redraw the list, which
+     has a tick of its own. */
   for (const refreshMs of [1e9, 60]) {
     let views = null;
     const dir = tmp('plans-filter');
@@ -310,7 +311,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       const treePlan = now();
       fire(planFile('unknown')); await wait(40);
       eq([list.has('codex', 'listed'), list.has('codex', 'tree'), other, listedPlan, treePlan, now()], [true, false, [0, 0], [1, 1], [2, 1], [2, 1]],
-        'a file in the plan folder that is no plan starts no pass, a new plan of a conversation shown does, and only a plan of a row in the session list redraws the list');
+        'in the plan folder, a file that is not a plan starts no pass and a new plan of a conversation shown '
+        + 'starts one; only a plan of a session list row redraws the list');
     } else {
       await wait(400);
       eq([counted.passes >= 3, counted.lists], [true, 0], 'the window\'s tick reads the plans again without redrawing the session list');

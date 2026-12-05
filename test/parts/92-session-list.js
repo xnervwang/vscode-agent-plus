@@ -464,7 +464,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const kept = list.store().keys().map((k) => k[1]);
     const drawn = list.model().sections.flatMap((x) => x.rows).map((r) => r.id).sort();
     eq([kept.includes('a'), list.store().record('codex', 'p').pinned, drawn], [false, true, ['b', 'p']],
-      'a deleted conversation\'s record leaves the store and its row the list before its agent lists it again; the ones left alone keep theirs');
+      'a deleted conversation\'s record leaves the store, and its row leaves the list before its agent\'s '
+      + 'next listing; the other conversations keep their records');
     list.dispose();
   }
 
@@ -574,7 +575,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const m = list.model();
     list.model();
     eq([unasked, built.length, counts, m.counts.all, m.counts.needs], [0, 1, m.counts, 3, 1],
-      'refreshing the list does not build its model, which is built once when asked for, and the counts without it are the model\'s');
+      'refreshing the list does not build its model; asking builds it once, and the counts given without it match the '
+      + 'model\'s');
     list.dispose();
   }
 

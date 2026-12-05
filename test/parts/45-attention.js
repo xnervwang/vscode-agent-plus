@@ -247,7 +247,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       fs.writeFileSync(file, good.replace('"Plain', '"Plainer'));
       rewritten = [unchanged, [...at.readAll(tdir, clock, kept).merged.values()].map((it) => it.title).pop(), reads];
     } finally { fs.readFileSync = real; }
-    eq([again, rewritten], [['s', 'o', 'p'], [0, 'Plainer', 1]], 'a file that has not changed is not read again, and one that has is');
+    eq([again, rewritten], [['s', 'o', 'p'], [0, 'Plainer', 1]], 'a file is read again only when it has changed');
     fs.writeFileSync(file, good);
     at.readAll(tdir, clock, kept);
     fs.writeFileSync(file, good.slice(0, 20));

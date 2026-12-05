@@ -147,7 +147,8 @@ const closedFileOf = (file) => path.join(path.dirname(file), 'closed', path.base
 /*
  * The rows of the archive beside the plan in `file`, by row number; empty when there is none or it does not parse.
  * `kept`, when given, is a Map from archive file to what was read from it last, and an archive with the same inode, size
- * and modification time is not read again. The rows in it are shared between reads, so they are copied before use.
+ * and modification time is not read again. The rows in it are shared between reads; restoreArchived() puts copies of
+ * them into the plan.
  */
 function archivedRows(file, max, kept = null) {
   const closed = closedFileOf(file);

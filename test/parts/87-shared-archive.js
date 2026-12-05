@@ -152,7 +152,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       `${agent}: without the archive a placeholder reads as a closed row with its title cut short`);
     }
 
-    /* The archive is read only when a row is put back or moved out, and written once when rows are only moved out. */
+    /* How often a change reads and writes the archive. */
     {
       const probe = `
 import importlib.util, json, sys

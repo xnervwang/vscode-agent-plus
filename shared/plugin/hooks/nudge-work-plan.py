@@ -350,7 +350,6 @@ def main():
     limits = settings()
     if not limits["enabled"]:
         return 0
-    # Read once here and handed to each check below.
     mark = read_turn(path)
     # Anything asked of a steward at the end of a notice's turn costs it one more reply to the user, about nothing.
     if notice_turn(path, payload, mark):

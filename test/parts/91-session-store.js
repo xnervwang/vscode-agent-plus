@@ -129,7 +129,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'while changes wait to be written, they are applied to one copy per change rather than one per read');
   shut.dispose();
 
-  /* A deleted conversation's record goes; a window that had not seen that and changes it later makes a small one. */
+  /* Forgetting a conversation removes its record. A window that had not seen the removal and later changes that
+     conversation writes a record holding only the change. */
   {
     const fdir = tmp('session-store-forget');
     const x = S.createStore({ dir: fdir, key, now }), y = S.createStore({ dir: fdir, key, now });

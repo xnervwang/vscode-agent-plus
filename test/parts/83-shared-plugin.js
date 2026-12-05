@@ -219,8 +219,8 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
     try { offer = said(JSON.parse(r.stdout)); } catch (_) { offer = r.stdout || r.stderr; }
     eq([/keeping no work plan/.test(offer), offer.endsWith(NOTE)], [true, true], `${agent}: the one offer of a plan ends by asking for the user's language too`);
 
-    /* The walk for the offer stops early and decides the same as a walk through the whole tail: at the turn's start when
-       the turn has too few tool calls, else once enough user turns are counted. */
+    /* The walk for the offer stops early and gives the same result as a walk through the whole tail: at the turn's
+       start when the turn has too few tool calls, else once enough user turns are counted. */
     {
       const [userLine, toolLine] = ({
         claude: [{ type: 'user', timestamp: '2026-01-01T00:00:00Z', message: { role: 'user', content: 'go on' } },
@@ -261,7 +261,7 @@ print(json.dumps(out))
       let got = [];
       try { got = JSON.parse(r.stdout); } catch (_) { got = r.stderr || r.stdout; }
       eq(Array.isArray(got) && got.map(([full, quick]) => full === quick), shapes.map(() => true),
-        `${agent}: the offer's walk stops early and decides the same as a walk through the whole tail`);
+        `${agent}: the offer's walk stops early and gives the same result as a walk through the whole tail`);
       eq(Array.isArray(got) && [got[0][2], got[4][2], got[2][2]], [2, 2, 9],
         `${agent}: with too few tool calls it stops at the turn's start, and otherwise once enough user turns are counted`);
     }

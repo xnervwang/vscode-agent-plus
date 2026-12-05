@@ -289,8 +289,8 @@ manages = steward_table.manages
 
 
 def resume_check(data, sid, table, found):
-    """Why the conversation cannot be opened, as lines to print, or [] and the folder it was started in. `table` and
-    `found` are the supervisors' table and the open windows, as the command read them."""
+    """(lines to print saying why the conversation cannot be opened, or [], the folder it was started in). `table` and
+    `found` are what the command read of the supervisors' table and the open windows."""
     showing = [w for w in found if shows(w, sid)]
     if showing:
         # A steward that observes it was told so before this check.
@@ -314,8 +314,8 @@ def resume_check(data, sid, table, found):
 
 
 def handoff_check(data, me, table):
-    """(why the hand-off cannot be made, or "", the lead it goes to). `table` is the supervisors' table as the command
-    read it."""
+    """(why the hand-off cannot be made, or "", the lead it goes to). `table` is the supervisors' table, already
+    read."""
     if not steward_table.stewards_of(table, me):
         return "Not done: no supervisor manages this conversation." + NOT_HANDED, ""
     lead = steward_table.lead_of(table, me)
@@ -781,7 +781,7 @@ def main(argv):
             outcome = r.get("outcome", "")
             reason = r.get("reason") or ""
             if resuming:
-                # A window opened during the wait is not among those read before it.
+                # `found` was read before the wait, so a window opened during it is looked for again.
                 named = lambda ws: next((w.get("name") or "(untitled)" for w in ws if w.get("pid") == r.get("window")), "")
                 name = named(found) or named(windows(data))
                 line, done = resume_said(r, name, text)

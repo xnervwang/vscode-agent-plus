@@ -127,7 +127,7 @@ function capsOf(source) {
     delete: sources.get(a, 'delete') === true, own };
 }
 
-/* A row whose source is no longer registered: it can do nothing. */
+/* For a row whose source is no longer registered. */
 const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false }, label: sources.labelOf(null), temp: false });
 
 const settle = (p, ms, fallback) => new Promise((resolve) => {
@@ -175,7 +175,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* What build() last found for Needs you: the rows its filter keeps, and the hidden rows it would keep if shown. */
   let needList = Object.freeze([]);
   let quietList = Object.freeze([]);
-  /* The model is built when something asks for it, at most once a refresh, and a hidden view asks only for the counts. */
+  /* Built only when asked for, at most once a refresh; a hidden view asks only for the counts. */
   let modelValue = null;
   let countsValue = null;
   let closed = false;
@@ -362,8 +362,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     for (const r of rows.values()) if (r.sourceId === sourceId) out[r.sessionId] = rules.deleteDueAt(r, { days: +s.deleteAfterDays, on: s.deleteArchived !== false });
     return Object.freeze(out);
   }
-  /* Each source's rows and their due times are put in one string per source, in one pass over the rows, and a listener
-     hears of the sources whose string changed. */
+  /* A listener hears of a source when its rows or their due times change; one pass over the rows gathers them for
+     every source. */
   function tellDue() {
     const s = settings();
     const opts = { days: +s.deleteAfterDays, on: s.deleteArchived !== false };
@@ -444,8 +444,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
      shared('session-list')/windows/<pid>.json, when they change and every SHOWN_EVERY_MS. An entry older than
      SHOWN_STALE_MS, or whose process is gone, counts as closed. One not written for SHOWN_DROP_MS was left by a window
      that did not close cleanly, and a window that may write removes it when it reads the folder; one that cannot be
-     read is judged by its modification time. The process is not asked: the shared folder can be on a home folder that
-     other machines use too. */
+     read is judged by its modification time. Removal goes by time alone, since the shared folder can be on a home
+     folder that other machines use too. */
   const SHOWN_EVERY_MS = 30000, SHOWN_STALE_MS = 120000, SHOWN_DROP_MS = 10 * 60000;
   const shownFile = () => path.join(shared('session-list'), 'windows', `${pid}.json`);
   let shownSig = '', shownAt = 0;
@@ -753,8 +753,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   const entryOf = (sourceId) => entries().find((e) => e.id === sourceId) || null;
-  /* The conversations of source `e` that a delete reports done leave the store, and the copy of that source's list here,
-     so that until the source lists them no more they are not drawn with no record, as conversations never archived. */
+  /* The conversations of source `e` that a delete reports done leave the store and this copy of the source's list at
+     once. Otherwise, until the source stops listing them, they would be drawn without a record, as if never
+     archived. */
   function dropDeleted(e, results) {
     const ids = new Set(results.filter((r) => r.outcome === 'done').map((r) => r.sessionId));
     if (!ids.size) return;

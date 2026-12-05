@@ -83,8 +83,8 @@ def recipients(to, found):
 
 
 def typed_at(sid, path=None, cwds=()):
-    """When the user last wrote in Claude Code conversation `sid`, by its transcript, in epoch milliseconds, or 0. The
-    transcript is looked for first under `cwds`, the folders of its session records."""
+    """The epoch milliseconds of the user's last message in Claude Code conversation `sid`, from its transcript; 0 if
+    none is found. The transcript is looked for first under `cwds`, the folders of its session records."""
     try:
         import peeking
         path = path or peeking.transcript(sid, cwds)
@@ -99,8 +99,8 @@ def typed_at(sid, path=None, cwds=()):
 
 def over_limit(me, other, names, transcript=None, cwds=None):
     """Why the message from `me` to `other` (live Claude Code sessions) is over the limit, or "" once it is counted. The
-    user last wrote in either at the latest of last_user_at() from the attention files and typed_at() from each
-    transcript; `cwds` maps a session id to the folder its session record names."""
+    user's last message in either is the latest time that last_user_at() (the attention files) or typed_at() (each
+    transcript) gives for the two; `cwds` maps a session id to the folder its session record names."""
     import messaging
     keys = ["%s:%s" % (CLAUDE, me), "%s:%s" % (CLAUDE, other)]
     told = messaging.last_users_at(keys)
