@@ -37,4 +37,11 @@ module.exports = async ({ eq, root }) => {
       '5 other conversations have this title: Claude Code 00000005, active 1m ago; Claude Code 00000004, active 1m ago; Claude Code 00000003, active 1m ago; and 2 more'],
     'of six conversations with one title the newest is linked, and its label names three of the others and counts the rest');
   }
+  {
+    const titles = ['\u{1F680} Launch the rocket', '\u{1F6F8} Saucer flight plan', ']Bracket title here', '^Caret starts this',
+      '-Dash starts this one', '\\Backslash title here', '.Dot title here now', '[Open bracket title', '$Dollar title here'];
+    const text = `See ${titles.join(', then ')}.`;
+    eq(find(text, titles.map((t, n) => conv(n + 1, t))), titles.map((t) => [t, 'title']),
+      'a bare title is found when it starts with half of a surrogate pair another title shares, or with a character a pattern treats specially');
+  }
 };
