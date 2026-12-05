@@ -42,6 +42,7 @@ hooks, base, sid = sys.argv[1], sys.argv[2], sys.argv[3]
 stale, kept = json.loads(sys.argv[4]), json.loads(sys.argv[5])
 sys.path.insert(0, hooks)
 import plan_common as C
+compiled_at_import = C.STALE is not None
 plan = os.path.join(base, sid + '.json')
 folder = os.path.join(base, C.RETITLE_DIR)
 now = 1764500000000
@@ -61,6 +62,7 @@ def check(title, asked=False):
 
 out = {}
 out['stale'] = [t for t in stale if not C.stale_in(t) or not check(t)]
+out['compiled'] = [compiled_at_import, C.STALE is not None]
 out['kept'] = [[t, C.stale_in(t)] for t in kept if C.stale_in(t) or check(t)]
 out['staleAsked'] = [t for t in stale if C.title_fault(t, asked=True)]
 out['staleSays'] = check('Release 2026-11-30')
@@ -145,6 +147,7 @@ print(json.dumps(out, ensure_ascii=False))
   try { got = JSON.parse(r.stdout); } catch (_) { got = { status: r.status, err: (r.stderr || '').slice(-800) }; }
   const WIDE = (w) => `the title is ${w} wide, over the limit of 32; shorten it. A CJK or full-width character or an emoji counts 2, any other character 1`;
 
+  eq(got.compiled, [false, true], 'the stale-title patterns are compiled by the first stale_in call, not when plan_common is imported');
   eq(got.stale, [], 'a date, a percentage, or a word about progress in brackets or set off by a colon, a dash or a bar is refused');
   eq(got.kept, [], 'titles that use these words in other places are kept: inside the title, after a space, or in a version or a range');
   eq(got.years, YEARS, 'a numeric date is refused only when its year is from 1900 to 2099 and its parts are not joined by dots');
