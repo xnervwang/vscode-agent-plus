@@ -50,7 +50,7 @@ def _usable_session(sid):
 
 
 def _plain(s):
-    """Stops a " from ending the first line's quoted title."""
+    """Keeps a line break or a " in the text from ending the first line or its quoted title."""
     return "".join(" " if _breaks(c) else "'" if c == '"' else c for c in s)
 
 
