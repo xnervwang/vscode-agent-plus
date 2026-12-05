@@ -34,8 +34,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_common import data_dir, epoch, read_payload  # noqa: E402
 from proc_alive import alive  # noqa: E402
-import messaging  # noqa: E402
-import peeking  # noqa: E402
 import steward_table  # noqa: E402
 
 CLAUDE = steward_table.CLAUDE
@@ -49,7 +47,8 @@ def claude_dir():
 
 
 def sessions():
-    """The records of the running Claude Code sessions: (name, session id, messaging socket), the id in lower case."""
+    """The records of the running Claude Code sessions: (name, session id, messaging socket, folder), the id in lower
+    case."""
     out = []
     folder = os.path.join(claude_dir(), "sessions")
     try:
@@ -66,7 +65,8 @@ def sessions():
             continue
         sid = str(rec.get("sessionId") or "").lower()
         if steward_table.UUID.match(sid):
-            out.append((str(rec.get("name") or ""), sid, str(rec.get("messagingSocketPath") or "")))
+            out.append((str(rec.get("name") or ""), sid, str(rec.get("messagingSocketPath") or ""),
+                        rec.get("cwd") if isinstance(rec.get("cwd"), str) else ""))
     return out
 
 
@@ -76,17 +76,19 @@ def recipients(to, found):
     if steward_table.UUID.match(to.lower()):
         return [to.lower()]
     if to.startswith("uds:"):
-        return [sid for _, sid, socket in found if socket and socket == to[len("uds:"):]]
+        return [sid for _, sid, socket, _ in found if socket and socket == to[len("uds:"):]]
     m = REF.match(to)
     want = " ".join((m.group(1) if m else to).split()).casefold()
-    return [sid for name, sid, _ in found if want and " ".join(name.split()).casefold() == want]
+    return [sid for name, sid, _, _ in found if want and " ".join(name.split()).casefold() == want]
 
 
-def typed_at(sid, path=None):
-    """When the user last wrote in Claude Code conversation `sid`, by its transcript, in epoch milliseconds, or 0."""
+def typed_at(sid, path=None, cwds=()):
+    """When the user last wrote in Claude Code conversation `sid`, by its transcript, in epoch milliseconds, or 0. The
+    transcript is looked for first under `cwds`, the folders of its session records."""
     try:
-        path = path or peeking.transcript(sid)
-        found = peeking.user_said(path) if path else []
+        import peeking
+        path = path or peeking.transcript(sid, cwds)
+        found = peeking.user_said(path, limit=1) if path else []
         if not found or not found[-1][0]:
             return 0
         at = epoch(found[-1][0])
@@ -95,15 +97,17 @@ def typed_at(sid, path=None):
         return 0
 
 
-def user_at(sid, path=None):
-    """The later of last_user_at() from the attention files and typed_at() from the transcript."""
-    return max(messaging.last_user_at("%s:%s" % (CLAUDE, sid)), typed_at(sid, path))
-
-
-def over_limit(me, other, names, transcript=None):
-    """Why the message from `me` to `other` (live Claude Code sessions) is over the limit, or "" once it is counted."""
-    counted, n, limit = messaging.count_message("%s:%s" % (CLAUDE, me), "%s:%s" % (CLAUDE, other),
-                                                max(user_at(me, transcript), user_at(other)))
+def over_limit(me, other, names, transcript=None, cwds=None):
+    """Why the message from `me` to `other` (live Claude Code sessions) is over the limit, or "" once it is counted. The
+    user last wrote in either at the latest of last_user_at() from the attention files and typed_at() from each
+    transcript; `cwds` maps a session id to the folder its session record names."""
+    import messaging
+    keys = ["%s:%s" % (CLAUDE, me), "%s:%s" % (CLAUDE, other)]
+    told = messaging.last_users_at(keys)
+    cwds = cwds or {}
+    latest = max(told[keys[0]], told[keys[1]], typed_at(me, transcript, [cwds.get(me, "")]),
+                 typed_at(other, None, [cwds.get(other, "")]))
+    counted, n, limit = messaging.count_message(keys[0], keys[1], latest)
     if counted:
         return ""
     return "Not sent: %s." % messaging.limit_reason(n, limit, names.get(other) or other)
@@ -148,7 +152,8 @@ def main():
     why = [reason(table, me, sid) for sid in ids] if me in table else []
     denied = why[0] if why and all(why) else ""
     if not denied and len(set(ids)) == 1 and ids[0] != me:
-        denied = over_limit(me, ids[0], {sid: name for name, sid, _ in found}, payload.get("transcript_path"))
+        denied = over_limit(me, ids[0], {sid: name for name, sid, _, _ in found}, payload.get("transcript_path"),
+                            {sid: cwd for _, sid, _, cwd in found})
     if not denied:
         return 0
     print(json.dumps({"hookSpecificOutput": {

@@ -124,6 +124,78 @@ print(json.dumps([P.peek("", k["M"], data=sys.argv[2]), P.peek("", k["M"], said=
     eq([run('claude', 'steward-peek.py', []).code, run('claude', 'steward-peek.py', ['nothing']).code], [2, 2], 'and says how to use it when it is not given a key');
   }
 
+  /* ── Finding and reading a transcript ── */
+  {
+    const sessions = path.join(config, 'sessions');
+    fs.mkdirSync(sessions, { recursive: true });
+    const record = path.join(sessions, `${process.pid}.json`);
+    const peekGlobs = (cwd) => {
+      fs.writeFileSync(record, JSON.stringify({ pid: process.pid, sessionId: M, status: 'busy', cwd }));
+      return py('claude', `
+import glob, os
+import peeking as P
+seen, real = [], glob.glob
+glob.glob = lambda pattern, *a, **k: seen.append(pattern) or real(pattern, *a, **k)
+out = P.peek("", sys.argv[1]).split("\\n")
+print(json.dumps([out[1], out[-1], len([s for s in seen if os.path.join("projects", "*") in s])]))`, [M]);
+    };
+    const near = peekGlobs('/work'), far = peekGlobs('/elsewhere');
+    fs.unlinkSync(record);
+    eq([near, far], [['state: working', 'It passes there.', 0], ['state: working', 'It passes there.', 1]],
+      'peek() finds a running conversation\'s transcript in the project folder of its session record without searching every project, '
+        + 'and searches them all when it is not there');
+
+    const project = path.join(config, 'projects', '-filtered');
+    fs.mkdirSync(project, { recursive: true });
+    const file = path.join(project, 'x.jsonl');
+    const user = (at, content) => ({ type: 'user', timestamp: at, message: { role: 'user', content } });
+    const rows = [
+      JSON.stringify(user('2026-12-02T10:00:00Z', 'First.')),
+      JSON.stringify(user('2026-12-02T10:01:00Z', [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }])),
+      JSON.stringify({ type: 'attachment', timestamp: '2026-12-02T10:02:00Z', attachment: { type: 'queued_command', prompt: 'Typed while it ran.' } }),
+      JSON.stringify(user('2026-12-02T10:03:00Z', 'Second.')),
+      JSON.stringify(user('2026-12-02T10:04:00Z', [{ type: 'text', text: 'Third.' }]), null, 1).replace(/\n/g, ''),
+      JSON.stringify({ type: 'assistant', timestamp: '2026-12-02T10:05:00Z', message: { role: 'assistant', content: [{ type: 'text', text: 'On it.' }, { type: 'tool_use', name: 'Bash', input: {} }] } }),
+      JSON.stringify(user('2026-12-02T10:06:00Z', [{ type: 'tool_result', tool_use_id: 't2', content: 'done' }]), null, 1).replace(/\n/g, ''),
+      JSON.stringify(user('2026-12-02T10:07:00Z', [{ type: 'tool_result', tool_use_id: 't3', content: 'Fourth.' }])),
+      JSON.stringify({ type: 'assistant', timestamp: '2026-12-02T10:08:00Z', message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } }),
+    ];
+    fs.writeFileSync(file, rows.join('\n') + '\n');
+    const read = py('claude', `
+import peeking as P
+path = sys.argv[1]
+def both():
+    return [P.latest_reply(path), P.user_said(path), P.user_said(path, limit=2), P.user_said(path, limit=1)]
+filtered = both()
+P.TOOL_RESULT = "\\0"
+print(json.dumps([filtered, both()]))`, [file]);
+    eq(Array.isArray(read) && read[0], Array.isArray(read) && read[1],
+      'skipping tool result lines before parsing gives the same latest reply and user messages, with rows spaced out, tool results and messages typed while a turn ran');
+    eq(Array.isArray(read) && read[0].slice(1), [
+      [['2026-12-02 10:00:00', 'First.'], ['2026-12-02 10:02:00', 'Typed while it ran.'], ['2026-12-02 10:03:00', 'Second.'], ['2026-12-02 10:04:00', 'Third.']],
+      [['2026-12-02 10:03:00', 'Second.'], ['2026-12-02 10:04:00', 'Third.']], [['2026-12-02 10:04:00', 'Third.']]],
+    'user_said() gives at most its limit of the user\'s latest messages, oldest first');
+
+    const attention = tmp('peek-attention');
+    fs.mkdirSync(path.join(attention, 'attention'));
+    const now = Date.now();
+    fs.writeFileSync(path.join(attention, 'attention', 'w1.json'), JSON.stringify({ at: now, items: [
+      { sourceId: 'claude-code', sessionId: 'a', lastUserAt: 5 }, { sourceId: 'claude-code', sessionId: 'b', lastUserAt: 7 }] }));
+    fs.writeFileSync(path.join(attention, 'attention', 'w2.json'), JSON.stringify({ at: now, items: [
+      { sourceId: 'claude-code', sessionId: 'a', lastUserAt: 9 }] }));
+    const users = py('claude', `
+import os
+import messaging
+home, keys = sys.argv[1], ["claude-code:a", "claude-code:b", "claude-code:c"]
+listed, real = [], os.listdir
+os.listdir = lambda p: listed.append(p) or real(p)
+both = messaging.last_users_at(keys, home)
+calls = len(listed)
+print(json.dumps([both, calls, [messaging.last_user_at(k, home) for k in keys]]))`, [attention]);
+    eq(users, [{ 'claude-code:a': 9, 'claude-code:b': 7, 'claude-code:c': 0 }, 1, [9, 7, 0]],
+      'last_users_at() reads the attention files once for several conversations and gives what last_user_at() gives for each');
+  }
+
   /* ── steward.py for a supervisor of each agent ── */
   {
     const lines = (text) => text.split('\n').filter((l) => l.startsWith('- '));

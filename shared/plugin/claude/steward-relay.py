@@ -150,7 +150,6 @@ This script prints what supervising.describe() says of it.
 Prints what happened and exits 0 when it was done, 1 otherwise.
 """
 
-import glob
 import json
 import os
 import re
@@ -238,11 +237,6 @@ def claude_dir():
     return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
 
 
-def transcript(sid):
-    hits = glob.glob(os.path.join(claude_dir(), "projects", "*", sid + ".jsonl"))
-    return max(hits, key=os.path.getmtime) if hits else ""
-
-
 def filed_under(name, folder):
     """Whether Claude Code keeps the conversations of `folder` in `name`, a folder under projects/. Claude Code names
     that folder by turning every character but a letter or digit into a hyphen, and past 200 characters it adds a hash
@@ -294,17 +288,18 @@ stewards_table = steward_table.read
 manages = steward_table.manages
 
 
-def resume_check(data, sid):
-    """Why the conversation cannot be opened, as lines to print, or [] and the folder it was started in."""
-    found = windows(data)
+def resume_check(data, sid, table, found):
+    """Why the conversation cannot be opened, as lines to print, or [] and the folder it was started in. `table` and
+    `found` are the supervisors' table and the open windows, as the command read them."""
     showing = [w for w in found if shows(w, sid)]
     if showing:
         # A steward that observes it was told so before this check.
-        managed = manages(stewards_table(data), os.environ.get("CLAUDE_CODE_SESSION_ID", "").lower(), sid)
+        managed = manages(table, os.environ.get("CLAUDE_CODE_SESSION_ID", "").lower(), sid)
         return ['Not done: it is already open in the VS Code window "%s"; a plain send reaches it there%s.'
                 % (showing[0].get("name") or "(untitled)",
                    "" if managed else " once the user ticks it for this supervisor in the Supervisor panel")], ""
-    path = transcript(sid)
+    import peeking
+    path = peeking.transcript(sid, [cwd for _, _, cwd in peeking.records_of(sid)])
     if not path:
         return ["Not done: no conversation with that session id was found under %s." % os.path.join(claude_dir(), "projects")], ""
     cwd = started_in(path)
@@ -318,9 +313,9 @@ def resume_check(data, sid):
     return [], cwd
 
 
-def handoff_check(data, me):
-    """(why the hand-off cannot be made, or "", the lead it goes to)."""
-    table = stewards_table(data)
+def handoff_check(data, me, table):
+    """(why the hand-off cannot be made, or "", the lead it goes to). `table` is the supervisors' table as the command
+    read it."""
     if not steward_table.stewards_of(table, me):
         return "Not done: no supervisor manages this conversation." + NOT_HANDED, ""
     lead = steward_table.lead_of(table, me)
@@ -738,19 +733,20 @@ def main(argv):
         return shared(action, me, valued[action] if switching else target, text, data, said_at_ms, asking, other)
     target = target if opening else "" if handing else steward_table.managed_id(target)
     table = stewards_table(data)
-    cwd = ""
+    cwd, found = "", []
     if not opening and not handing:
         refused = not_lead(table, me, target)
         if refused:
             print("Not done: %s" % refused)
             return 1
     if resuming:
-        said, cwd = resume_check(data, target)
+        found = windows(data)
+        said, cwd = resume_check(data, target, table, found)
         if said:
             print("\n".join(said))
             return 1
     elif handing:
-        said, target = handoff_check(data, me)
+        said, target = handoff_check(data, me, table)
         if said:
             print(said)
             return 1
@@ -785,7 +781,9 @@ def main(argv):
             outcome = r.get("outcome", "")
             reason = r.get("reason") or ""
             if resuming:
-                name = next((w.get("name") or "(untitled)" for w in windows(data) if w.get("pid") == r.get("window")), "")
+                # A window opened during the wait is not among those read before it.
+                named = lambda ws: next((w.get("name") or "(untitled)" for w in ws if w.get("pid") == r.get("window")), "")
+                name = named(found) or named(windows(data))
                 line, done = resume_said(r, name, text)
                 print(line)
                 return 0 if done else 1
