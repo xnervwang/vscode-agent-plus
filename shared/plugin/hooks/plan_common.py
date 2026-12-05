@@ -628,17 +628,24 @@ def write_turn(plan, turn):
     return write_quietly(turn_file(plan), json.dumps(turn))
 
 
-def this_turn(plan, payload):
-    """The mark beside `plan` if it is for this event's turn, else None."""
+# For `mark` below: the caller has not read the turn mark, so it is read here.
+UNREAD_MARK = object()
+
+
+def this_turn(plan, payload, mark=UNREAD_MARK):
+    """The mark beside `plan` if it is for this event's turn, else None. `mark` is read_turn(plan) when the caller has
+    already read it."""
     prompt = payload.get(A.TURN_FIELD)
-    turn = read_turn(plan) if isinstance(prompt, str) and prompt else None
+    if not isinstance(prompt, str) or not prompt:
+        return None
+    turn = read_turn(plan) if mark is UNREAD_MARK else mark
     return turn if turn and turn.get("prompt") == prompt else None
 
 
-def turn_began(plan, payload):
+def turn_began(plan, payload, mark=UNREAD_MARK):
     """Start time (epoch seconds) of this event's turn, from the mark beside `plan`; None if the mark is missing or is
     for another turn."""
-    turn = this_turn(plan, payload)
+    turn = this_turn(plan, payload, mark)
     began = turn.get("began") if turn else None
     return float(began) if isinstance(began, (int, float)) and not isinstance(began, bool) else None
 
@@ -665,15 +672,15 @@ def peer_message(prompt):
     return isinstance(prompt, str) and PEER_START.match(prompt) is not None
 
 
-def notice_turn(plan, payload):
+def notice_turn(plan, payload, mark=UNREAD_MARK):
     """Whether this event's turn was begun by a steward notice, as the injection marked it."""
-    turn = this_turn(plan, payload)
+    turn = this_turn(plan, payload, mark)
     return bool(turn and turn.get("notice") is True)
 
 
-def peer_turn(plan, payload):
+def peer_turn(plan, payload, mark=UNREAD_MARK):
     """Whether this event's turn was begun by a message from another session, as the injection marked it."""
-    turn = this_turn(plan, payload)
+    turn = this_turn(plan, payload, mark)
     return bool(turn and turn.get("peer") is True)
 
 

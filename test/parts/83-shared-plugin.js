@@ -218,6 +218,53 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
     let offer = '';
     try { offer = said(JSON.parse(r.stdout)); } catch (_) { offer = r.stdout || r.stderr; }
     eq([/keeping no work plan/.test(offer), offer.endsWith(NOTE)], [true, true], `${agent}: the one offer of a plan ends by asking for the user's language too`);
+
+    /* The walk for the offer stops early and decides the same as a walk through the whole tail: at the turn's start when
+       the turn has too few tool calls, else once enough user turns are counted. */
+    {
+      const [userLine, toolLine] = ({
+        claude: [{ type: 'user', timestamp: '2026-01-01T00:00:00Z', message: { role: 'user', content: 'go on' } },
+          { type: 'assistant', timestamp: '2026-01-01T00:00:01Z', message: { role: 'assistant', content: [{ type: 'tool_use', name: 'Bash', input: { command: 'ls' } }] } }],
+        codex: [{ timestamp: '2026-01-01T00:00:00Z', type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage' } } },
+          { timestamp: '2026-01-01T00:00:01Z', type: 'response_item', payload: { type: 'function_call', name: 'shell', arguments: '{"command":["ls"]}' } }],
+        opencode: [{ type: 'user_message', timestamp: '2026-01-01T00:00:00Z', text: 'go on' },
+          { type: 'tool_call', timestamp: '2026-01-01T00:00:01Z', name: 'bash', input: { command: 'ls' } }],
+      })[agent].map((l) => JSON.stringify(l));
+      /* Each case is the tool calls after each user message, oldest first. */
+      const shapes = [[3, 3, 1], [0, 0, 0, 4], [2, 2, 2, 2, 2], [5], [1, 1], [0, 2, 0, 3], [4, 0, 0, 0, 0, 0, 0, 2]];
+      const cases = shapes.map((turns) => turns.flatMap((n) => [userLine, ...Array(n).fill(toolLine)]));
+      const probe = `
+import importlib.util, json, os, sys
+sys.path.insert(0, sys.argv[1])
+spec = importlib.util.spec_from_file_location("nudge", os.path.join(sys.argv[1], "nudge-work-plan.py"))
+N = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(N)
+
+class Lines:
+    def __init__(self, lines):
+        self.all, self.read = lines, 0
+
+    def lines(self, limit=0):
+        for line in reversed(self.all):
+            self.read += 1
+            yield line
+
+need_tools, need_turns = int(sys.argv[3]), int(sys.argv[4])
+offered = lambda s: s[0] is not None and s[1] >= need_tools and s[3] >= need_turns
+out = []
+for lines in json.loads(sys.argv[2]):
+    quick = Lines(lines)
+    out.append([offered(N.turn_shape(Lines(lines))), offered(N.turn_shape(quick, enough=(need_tools, need_turns))), quick.read])
+print(json.dumps(out))
+`;
+      const r = run(['-c', probe, hooksOf[agent], JSON.stringify(cases), '2', '3'], '');
+      let got = [];
+      try { got = JSON.parse(r.stdout); } catch (_) { got = r.stderr || r.stdout; }
+      eq(Array.isArray(got) && got.map(([full, quick]) => full === quick), shapes.map(() => true),
+        `${agent}: the offer's walk stops early and decides the same as a walk through the whole tail`);
+      eq(Array.isArray(got) && [got[0][2], got[4][2], got[2][2]], [2, 2, 9],
+        `${agent}: with too few tool calls it stops at the turn's start, and otherwise once enough user turns are counted`);
+    }
   }
 
   /* plan_agent.SESSION_ID has to stay narrow enough that no other file in the data directory passes for a plan. */
