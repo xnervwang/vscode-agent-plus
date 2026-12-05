@@ -297,7 +297,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     fs.writeFileSync(file, '/* MARK v2 */\nok');
     eq(read(make(() => true)), ['patched', 0], 'when quickPatched finds this version\'s mark, the target is patched without the whole file being read');
     eq([states(make(() => false)), states(make(undefined))], [[['patched', 1], ['outdated', 1], ['clean', 1]], [['patched', 1], ['outdated', 1], ['clean', 1]]],
-      'when the quick check does not find it, or the target has none, the whole file is read and gives the same answers');
+      'when the quick check does not find it, or the target has none, the whole file is read, with the same answers '
+        + 'in both cases');
   }
 
   {

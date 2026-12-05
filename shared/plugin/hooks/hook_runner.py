@@ -62,8 +62,7 @@ def say(line):
 
 
 def use_bytecode_cache(data_dir):
-    """From now on, writes bytecode under <data_dir>/pycache, if Python is 3.8 or later and data_dir is absolute.
-    Returns whether it does."""
+    """From now on, writes bytecode under <data_dir>/pycache, if Python is 3.8 or later and data_dir is absolute."""
     if sys.version_info < (3, 8) or not isinstance(data_dir, str) or not data_dir or "$" in data_dir \
             or not os.path.isabs(data_dir):
         return False
@@ -308,7 +307,7 @@ def selftest():
                 run(payload, "Stop", [("cached.py", 5)], "claude", [data], folder=tmp)
                 cached = [f for _, _, files in os.walk(os.path.join(data, CACHE_DIR)) for f in files]
                 beside = os.listdir(os.path.join(tmp, "__pycache__")) if os.path.isdir(os.path.join(tmp, "__pycache__")) else []
-                check("  and a script run after that leaves its bytecode there, not beside it",
+                check("  and a script run after that leaves its bytecode there, not beside the script",
                       any(f.startswith("cached.") for f in cached) and not any(f.startswith("cached.") for f in beside))
             else:
                 check("before Python 3.8 bytecode does not go to the data directory", not used)

@@ -220,7 +220,7 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
     eq([/keeping no work plan/.test(offer), offer.endsWith(NOTE)], [true, true], `${agent}: the one offer of a plan ends by asking for the user's language too`);
 
     /* The walk for the offer stops early and gives the same result as a walk through the whole tail: at the turn's
-       start when the turn has too few tool calls, else once enough user turns are counted. */
+       start when the turn has too few tool calls, otherwise as soon as enough user turns are counted. */
     {
       const [userLine, toolLine] = ({
         claude: [{ type: 'user', timestamp: '2026-01-01T00:00:00Z', message: { role: 'user', content: 'go on' } },
