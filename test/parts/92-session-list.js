@@ -522,7 +522,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.refresh({ relist: true });
     t.control.setTabs([{ label: 'x', input: {} }], 0);
     await list.refresh();
-    eq([acc.slice(-1)[0], list.model().accounts.map((a) => a.info.rows[0].value)], ['ses_aaaaaaaaaaaaaaaaaaaaaaaaaa', ['Bedrock']],
+    const shownAccounts = list.model().accounts.map((a) => a.info.rows[0].value);
+    eq([acc.slice(-1)[0], shownAccounts], ['ses_aaaaaaaaaaaaaaaaaaaaaaaaaa', ['Bedrock']],
       'an agent\'s Account & usage part is asked about its conversation last in front, after another one comes to the front');
     const syncAccount = oc.accountInfo, syncNotice = oc.sessionsNotice;
     oc.accountInfo = async () => ({ rows: [{ label: 'Provider', value: 'Bedrock' }] });
@@ -548,6 +549,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([(await l2.sweep()).why, (await l2.sweep({ now: true })).ran, l2.store().record('codex', 'old').archived], ['done lately', true, true],
       'a pass asked for at once runs within the hour of the last one, as after the user changes when to archive');
     l2.dispose();
+  }
+
+  /* ── The model is built only when something asks for it ── */
+  {
+    const t = setup();
+    const built = [];
+    const codex = source('codex', [conv('a', { running: true, activity: 'waiting', waitingFor: { kind: 'choice' } }), conv('b'), conv('c', { running: true, activity: 'working' })],
+      { features: ['sessions', 'accountInfo'] });
+    codex.accountInfo = () => { built.push(1); return { rows: [{ label: 'Plan', value: 'Pro' }] }; };
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    await list.refresh({ relist: true });
+    const unasked = built.length;
+    const counts = list.counts();
+    const m = list.model();
+    list.model();
+    eq([unasked, built.length, counts, m.counts.all, m.counts.needs], [0, 1, m.counts, 3, 1],
+      'refreshing the list does not build its model, which is built once when asked for, and the counts without it are the model\'s');
+    list.dispose();
   }
 
   /* ── Restricted Mode ── */

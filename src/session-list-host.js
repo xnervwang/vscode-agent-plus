@@ -26,9 +26,9 @@ const CLOSED_KEY = 'agentPlus.lastClosedWasConversation';
 const ASKS_DAYS = 14;
 
 /*
- * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), waitOf(sourceId,
- * sessionId), openElsewhere(target) } from src/views.js; `planOf` gives { plan }, `waitOf` what another window reports
- * the conversation waiting for (src/session-list.js), and `openElsewhere` brings another window's conversation forward.
+ * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), waits(),
+ * openElsewhere(target) } from src/views.js; `planOf` gives { plan }, `waits` what other windows report conversations
+ * waiting for (src/session-list.js), and `openElsewhere` brings another window's conversation forward.
  */
 function startSessionList(host, opts = {}) {
   const { vscode, context, registry, say } = host;
@@ -59,7 +59,7 @@ function startSessionList(host, opts = {}) {
   };
   const list = createSessionList({
     vscode, registry, say, trusted: host.trusted, settings, memento: context.workspaceState, globalMemento: context.globalState,
-    asksOf, waitOf: host.waitOf, open: host.openElsewhere, shared: host.shared, closed: () => setClosed(true),
+    asksOf, waits: host.waits, open: host.openElsewhere, shared: host.shared, closed: () => setClosed(true),
   }, opts.list || {});
   const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say });
   keep(vscode.window.registerWebviewViewProvider(VIEW_ID, view));

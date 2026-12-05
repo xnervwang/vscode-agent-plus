@@ -127,6 +127,9 @@ function capsOf(source) {
     delete: sources.get(a, 'delete') === true, own };
 }
 
+/* A row whose source is no longer registered: it can do nothing. */
+const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false }, label: sources.labelOf(null), temp: false });
+
 const settle = (p, ms, fallback) => new Promise((resolve) => {
   let done = false;
   const t = setTimeout(() => { if (!done) { done = true; resolve(fallback); } }, ms);
@@ -148,10 +151,10 @@ function resultsOf(answer, ids, why) {
 
 /*
  * `host` is { vscode, registry, say, trusted(), settings(), memento, globalMemento,
- * asksOf(sourceId, session, { near }), waitOf(sourceId, sessionId), open(target), shared(name) }. `asksOf` says how
- * many questions the conversation's plan puts to the user after their last message; `waitOf` gives { waitingFor } while
- * another window reports the conversation waiting for the user, else null; `open` brings another window's conversation
- * forward (src/window-open.js).
+ * asksOf(sourceId, session, { near }), waits(), open(target), shared(name) }. `asksOf` says how many questions the
+ * conversation's plan puts to the user after their last message; `waits` is called once a build and gives a function of
+ * (sourceId, sessionId) that answers { waitingFor } while another window reports that conversation waiting for the user,
+ * else null; `open` brings another window's conversation forward (src/window-open.js).
  */
 function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid } = {}) {
   const { vscode, registry, say = () => {} } = host;
@@ -172,7 +175,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* What build() last found for Needs you: the rows its filter keeps, and the hidden rows it would keep if shown. */
   let needList = Object.freeze([]);
   let quietList = Object.freeze([]);
+  /* The model is built when something asks for it, at most once a refresh, and a hidden view asks only for the counts. */
   let modelValue = null;
+  let countsValue = null;
   let closed = false;
   let timer = null;
   let pendingGroup = null;
@@ -316,6 +321,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const next = new Map();
     const closedAt = new Map(closedList().map((c) => [c.k, c.at]));
     const s = settings();
+    let waitOf = null;
+    try { waitOf = host.waits ? host.waits() : null; } catch (_) { waitOf = null; }
     for (const e of entries()) {
       const st = lists.get(e.id);
       for (const x of (st && st.sessions) || []) {
@@ -329,7 +336,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         /* When another window reports this conversation waiting before its source's own list says so, the row is drawn
            waiting here too, so that its dot and every count of the conversations that need the user change together. */
         let wait = null;
-        try { wait = x.activity === 'waiting' || !host.waitOf ? null : host.waitOf(e.id, x.sessionId) || null; } catch (_) { wait = null; }
+        try { wait = x.activity === 'waiting' || !waitOf ? null : waitOf(e.id, x.sessionId) || null; } catch (_) { wait = null; }
         const own = wait ? Object.assign({}, x, { activity: 'waiting', waitingFor: wait.waitingFor || null, detail: true }) : x;
         let questions = 0;
         /* `near` has asksOf read the plan however long ago the conversation was last active. */
@@ -355,13 +362,22 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     for (const r of rows.values()) if (r.sourceId === sourceId) out[r.sessionId] = rules.deleteDueAt(r, { days: +s.deleteAfterDays, on: s.deleteArchived !== false });
     return Object.freeze(out);
   }
+  /* Each source's rows and their due times are put in one string per source, in one pass over the rows, and a listener
+     hears of the sources whose string changed. */
   function tellDue() {
-    for (const e of entries()) {
-      const sig = JSON.stringify(dueOf(e.id));
-      if (dueSig.get(e.id) === sig) continue;
-      const had = dueSig.has(e.id);
-      dueSig.set(e.id, sig);
-      if (had) for (const fn of dueListeners) { try { fn({ sourceId: e.id }); } catch (_) { /* a failing listener is ignored */ } }
+    const s = settings();
+    const opts = { days: +s.deleteAfterDays, on: s.deleteArchived !== false };
+    const parts = new Map(entries().map((e) => [e.id, []]));
+    for (const r of rows.values()) {
+      const p = parts.get(r.sourceId);
+      if (p) p.push(r.sessionId, rules.deleteDueAt(r, opts));
+    }
+    for (const [id, p] of parts) {
+      const sig = p.join('\n');
+      if (dueSig.get(id) === sig) continue;
+      const had = dueSig.has(id);
+      dueSig.set(id, sig);
+      if (had) for (const fn of dueListeners) { try { fn({ sourceId: id }); } catch (_) { /* a failing listener is ignored */ } }
     }
   }
 
@@ -978,9 +994,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     green: 'A turn is running', greenRing: 'Background work is running', '': '' };
   const dotWords = (r, dot) => (dot === 'red' && rules.dialogOf(r) ? 'A dialog waits for you' : DOT_WORDS[dot] || '');
 
-  function rowView(r, sectionLabel, depth) {
-    const e = entryOf(r.sourceId);
-    const caps = e ? capsOf(e.source) : { open: [], rename: false, delete: false };
+  /* `per` is what buildModel works out once for the whole model: each source's caps, label and whether it starts
+     temporary conversations, and the ids of the groups not deleted. */
+  function rowView(r, sectionLabel, depth, per) {
+    const src = per.sources.get(r.sourceId) || NO_SOURCE;
+    const caps = src.caps;
     const dot = r.detail ? rules.dotOf(r) : '';
     const unread = r.detail && rules.unread(r);
     const why = rules.deleteBlocker(r);
@@ -988,7 +1006,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const where = [];
     if (r.here) where.push(`Open in this window${look.where.get(r.key) === 'sidebar' ? ', in the sidebar' : ''}`);
     for (const x of r.elsewhere) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of x.detail) where.push(`  ${d}`); }
-    const hover = [`${sources.labelOf(e ? e.source : null)} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
+    const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
       dotWords(r, dot), ...where, r.processes ? `Open in ${r.processes} processes at once` : '', ...r.badges.map((b) => b.tooltip).filter(Boolean),
       ...r.hover].filter(Boolean);
@@ -996,12 +1014,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       key: r.key, s: r.sourceId, id: r.sessionId, title: withoutMarks(r.title) || '(untitled)', time: span, detail: r.detail, dot, stripe: rules.stripeOf(r),
       color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward,
       badges: r.badges, branch: r.branch, worktree: r.worktree, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
-      archived: r.archived, grouped: !!(r.group && store.groupKnown(r.group) && store.groups().some((g) => g.id === r.group)),
+      archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
       here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'),
-      ctx: { row: true, here: r.here, archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && canTemp(r.sourceId),
+      ctx: { row: true, here: r.here, archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'),
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
-      archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && !r.archived && canTemp(r.sourceId),
+      archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && !r.archived && src.temp,
       deletable: !why && caps.delete, deleteWhy: why,
     };
   }
@@ -1037,15 +1055,18 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const s = settings();
     const visible = [...rows.values()].filter((r) => !r.hidden);
     const groups = store.groups().map((g, i, all) => ({ id: g.id, name: g.name, made: true, first: i === 0, last: i === all.length - 1 }));
+    const groupOf = new Map(groups.map((g) => [g.id, g]));
+    const per = { groups: new Set(groupOf.keys()),
+      sources: new Map(entries().map((e) => [e.id, { caps: capsOf(e.source), label: sources.labelOf(e.source), temp: sources.supports(e.source, 'temporary') }])) };
     const parts = rules.sections(visible, { groups, recent: +s.recentlyClosed || 0, before: placed });
     placed = rules.placesOf(parts);
     const sections = parts.map((p) => ({
       key: p.key, label: p.label, kind: p.key.startsWith('group:') ? 'group' : p.key, groupId: p.groupId || '',
-      made: !!p.made, first: !!(groups.find((g) => g.id === p.groupId) || {}).first, last: !!(groups.find((g) => g.id === p.groupId) || {}).last,
-      rows: (p.key === 'closed' ? p.rows.map((r) => [r, 0]) : nest(p.rows)).map(([r, d]) => Object.assign(rowView(r, p.label, d),
+      made: !!p.made, first: !!(groupOf.get(p.groupId) || {}).first, last: !!(groupOf.get(p.groupId) || {}).last,
+      rows: (p.key === 'closed' ? p.rows.map((r) => [r, 0]) : nest(p.rows)).map(([r, d]) => Object.assign(rowView(r, p.label, d, per),
         p.key === 'closed' ? { time: `closed ${age(r.closedAt, now())}` } : {})),
     }));
-    const srcs = entries().map((e) => { const c = capsOf(e.source); return { id: e.id, label: sources.labelOf(e.source), logo: sources.logoOf(e.source), create: c.create,
+    const srcs = entries().map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), create: c.create,
       temporary: c.temporary.length > 0, temporaryAt: c.temporary }; });
     const accounts = [];
     for (const e of entries()) {
@@ -1144,7 +1165,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       tellTemp();
       markSeen();
       placeNew();
-      modelValue = buildModel();
+      countsValue = rules.counts([...rows.values()].filter((r) => !r.hidden));
+      modelValue = null;
       fire();
       sweep().catch((err) => say(`session list: sweep: ${(err && err.message) || err}`));
       deleteDueTemps().catch((err) => say(`session list: deleting temporary conversations: ${(err && err.message) || err}`));
@@ -1187,7 +1209,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     refresh: (o) => { attach(); return refresh(o); },
     /* `ms`, when it is a finite number, is how long to wait before the refresh; otherwise the usual debounce. */
     schedule: (ms) => { attach(); schedule(Number.isFinite(ms) ? ms : undefined); },
-    model: () => modelValue || buildModel(),
+    model: () => modelValue || (modelValue = buildModel()),
+    /* The model's counts, without building the model. */
+    counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     act, groupAct, create, chooseNew, rename, open: openRow, accountLink, noticeAction, sweep,
     renameGroup: (id, name) => { if (store.renameGroup(id, name)) schedule(0); },

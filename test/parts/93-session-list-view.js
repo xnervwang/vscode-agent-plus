@@ -36,7 +36,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const changes = new fake.EventEmitter();
     let model = { sections: [], counts: { all: 3, open: 1, running: 1, needs: 2 }, sources: [{ id: 'codex', label: 'Codex', logo: { light: svg, dark: svg }, create: ['tab'] }] };
     const rec = (name) => (...a) => { asked.push([name, ...a]); return name === 'act' && a[0] === 'newGroupFrom' ? { renameGroup: 'g1' } : name === 'groupAct' && a[0] === 'newGroup' ? { renameGroup: 'g2' } : 'done'; };
-    const list = { model: () => model, onDidChange: changes.event, schedule: () => asked.push(['schedule']) };
+    const list = { model: () => model, counts: () => model.counts, onDidChange: changes.event, schedule: () => asked.push(['schedule']) };
     for (const n of ['open', 'act', 'groupAct', 'rename', 'renameGroup', 'moveTo', 'create', 'chooseNew', 'wantDetail', 'accountLink', 'noticeAction', 'noteNoDelete']) list[n] = rec(n);
     const v = new V.SessionListView(vscode, { list, extensionUri: vscode.Uri.file('/ext') });
     const view = viewOf(vscode);
@@ -87,6 +87,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     model = Object.assign({}, model, { counts: { all: 3, needs: 1 } });
     changes.fire();
     eq([view.sent.length, view.badge.value], [0, 1], 'nothing is sent while the view is hidden, but its badge keeps up');
+    {
+      const changed = new fake.EventEmitter();
+      let asks = 0;
+      const counted = { sections: [], counts: { all: 5, needs: 4 }, sources: [] };
+      const quiet = { model: () => { asks++; return counted; }, counts: () => counted.counts, onDidChange: changed.event, schedule: () => {} };
+      const hidden = viewOf(vscode);
+      new V.SessionListView(vscode, { list: quiet, extensionUri: vscode.Uri.file('/ext') }).resolveWebviewView(hidden);
+      hidden.hide();
+      changed.fire();
+      eq([asks, hidden.badge && hidden.badge.value], [0, 4], 'a hidden view takes its badge from the list\'s counts and does not ask for the model');
+    }
     view.show();
     await wait(0);
     eq([view.sent.length, asked.pop()], [1, ['schedule']], 'and once on screen again, it is sent and the list read again');

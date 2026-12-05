@@ -82,9 +82,8 @@ class SessionListView {
   }
 
   post() {
-    const m = this.list.model();
     if (this.view) {
-      const n = (m.counts && m.counts.needs) || 0;
+      const n = this.list.counts().needs || 0;
       this.view.badge = n ? { value: n, tooltip: `${n} conversation${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you` } : undefined;
     }
     if (!this.visible) return false;

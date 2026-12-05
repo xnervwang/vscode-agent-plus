@@ -419,11 +419,14 @@ function create(host, opts = {}) {
       return await opener.open(Object.assign({}, target, row), { elsewhere: true });
     } catch (e) { say('open: ' + ((e && e.message) || e)); return 'nowhere'; }
   };
-  const waitOf = (sourceId, sessionId) => {
-    const it = needs.waitingElsewhere().find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
-    return it ? { waitingFor: it.waitingFor || null } : null;
+  /* What other windows report waiting, read once for a whole build of the session list; the first report of a
+     conversation is the one used. */
+  const waitsElsewhere = () => {
+    const by = new Map();
+    for (const x of needs.waitingElsewhere()) if (!by.has(keyOfPair(x))) by.set(keyOfPair(x), { waitingFor: x.waitingFor || null });
+    return (sourceId, sessionId) => by.get(keyOfPair({ sourceId, sessionId })) || null;
   };
-  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waitOf, openElsewhere }, opts.sessionList || {});
+  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
   /* After each build, what the list counts and hides goes into this window's attention file (setNeeds). */
