@@ -3644,8 +3644,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const running = () => call(`const e = vscode.extensions.getExtension('${ID}'); return e ? { version: e.packageJSON.version, active: e.isActive, pid: process.pid } : null;`);
     const listed = () => { try { return JSON.parse(fs.readFileSync(path.join(profile.exts, 'extensions.json'), 'utf8')).filter((e) => e.identifier && e.identifier.id === ID).map((e) => e.version); } catch (_) { return []; } };
     /* A machine with no inotify instance or watch left for this user refuses the watch itself, which the extension logs
-       (src/update-notice.js); then this step cannot tell whether the notice works. The log is the one of the newest
-       extension host, the one this window runs. */
+       (src/update-notice.js); then this step cannot tell whether the notice works. It reads the log of the newest
+       extension host, which is this window's. */
     const refused = () => {
       const at = (f) => path.basename(path.dirname(f));
       const newest = walk(path.join(profile.user, 'logs')).filter((f) => /[\\/]output_logging_[^\\/]+[\\/]\d+-Agent Plus\.log$/.test(f))
