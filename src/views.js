@@ -123,19 +123,13 @@ function create(host, opts = {}) {
   /* A file event's path and a source's planPath can differ in letter case on a file system that ignores case, for
      example in the drive letter. */
   const sameFile = (a, b) => !!a && !!b && foldCase(path.normalize(a)) === foldCase(path.normalize(b));
-  /* What the source's planPath gives for the conversation now. */
   const planFileFor = (sourceId, session) => {
     const source = sourceId && session ? registry.get(sourceId) : null;
     return source ? sources.planFileOf(source, session) || '' : '';
   };
-  /* The conversation whose plan the Work plan view last read, and the file planPath gave for it. */
   let viewRead = { sourceId: '', session: '', file: '' };
-  /*
-   * A setting that turns a source's plans on or off changes what its planPath gives without changing any file, and the
-   * source says so only with onDidChangeConversations. This finds a conversation of source `id` whose plan must then be
-   * read again because what planPath gives for it has changed since the last read: the one in front, or one whose
-   * summary is asked for.
-   */
+  /* A setting that turns a source's plans on or off changes what its planPath gives without changing any file, and the
+     source says so only with onDidChangeConversations. */
   const planPathMoved = (id) => {
     if (focus.sourceId === id && viewRead.sourceId === id && viewRead.session === focus.sessionId
       && planFileFor(id, focus.sessionId) !== viewRead.file) return [id, focus.sessionId];

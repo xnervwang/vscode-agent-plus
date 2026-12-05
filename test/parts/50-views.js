@@ -325,8 +325,6 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     b.close();
   }
 
-  /* Turning a source's plans on or off with a setting changes what its planPath gives but no file in the plan folder,
-     and the source says so only with onDidChangeConversations. */
   {
     const b = boot(root, tmp, { viewOptions: Object.assign({}, timing, { refreshMs: 1e9, debounceMs: 10 }) });
     const { vscode, control } = b;
