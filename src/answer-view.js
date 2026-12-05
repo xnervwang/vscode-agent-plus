@@ -164,8 +164,8 @@ class AnswerView {
     }
     const next = Object.assign({}, fresh, { key: this.current.key, gone: false });
     const was = this.current;
-    /* The row line says how long ago the question was asked, so a pass that finds the question unchanged still redraws
-       it once that wording would change. */
+    /* The row line says how long ago the question was asked, so the page is redrawn when that age changes, even if
+       nothing else has. */
     const same = ['question', 'rowTitle', 'note', 'detail', 'running', 'since', 'conversation']
       .every((k) => next[k] === was[k]) && !was.gone && this.age(next.since) === this.shownAge;
     this.current = next;

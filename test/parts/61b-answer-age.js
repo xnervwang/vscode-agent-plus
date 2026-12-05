@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The Answer view's row line says how long ago its question was asked. A pass of the Conversations tree that finds the
- * question unchanged redraws the page only once that wording would change, also for a question no longer asked.
+ * question unchanged redraws the page only when that age changes.
  */
 const path = require('path');
 
@@ -30,7 +30,7 @@ module.exports = async ({ eq, root }) => {
   v.revise(same);
   const again = shows().length - before;
   eq([unchanged, later.map((m) => /asked 3m ago/.test(m.row)), again], [0, [true], 1],
-    'an unchanged question is not redrawn until its asked time would read differently, and then once');
+    'an unchanged question is redrawn when the age it shows changes, and only then');
 
   v.revise(() => null);
   const gone = shows().length;
@@ -39,5 +39,5 @@ module.exports = async ({ eq, root }) => {
   v.revise(() => null);
   const after = shows().slice(gone);
   eq([v.current.gone, after.map((m) => /asked 5m ago/.test(m.row) && m.can === false)], [true, [true]],
-    'a question no longer asked is redrawn when its asked time would read differently, and still takes no answer');
+    'a question no longer asked is redrawn with its new age, and still takes no answer');
 };
