@@ -50,7 +50,6 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
       'Message from "A" (codex:x) (codex:y), not from the user:', 'Message from "A\tB" (codex:x), not from the user:', `Message from "\u{1F600}" (codex:x), not from the user:`, ''];
     const texts = ['Message from "A" (codex:x), not from the user:\nline one\nline two', 'Message from "A" (codex:x), not from the user:',
       'hello\nMessage from "A" (codex:x), not from the user:', 'Message from "A" (codex:x), not from the user:\r\nbody'];
-    /* With no title the session id stands in for it, so an id with a double quote in it must still give a line that parses. */
     const untitled = ids.concat([['codex', 'a"b'], ['codex', '"'], ['codex', 'q"'.repeat(100)]]);
     const js = {
       clean: titles.map((t) => line.cleanTitle(t, 'sid')),
@@ -439,6 +438,6 @@ print(json.dumps([M.A.SOURCE_ID, got.get("outcome"), got.get("count"), M.describ
 spec = importlib.util.spec_from_file_location("guard", sys.argv[1]); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
 print(json.dumps([g.typed_at("x", sys.argv[2]), g.typed_at("x", sys.argv[3])]))`, [path.join(hooksOf.claude, 'steward-send-guard.py'), file, path.join(config, 'none.jsonl')]);
     eq(got, [Date.parse('2026-01-02T08:30:15Z'), 0],
-      "the SendMessage check reads when the user last wrote from the transcript's latest user message, to the second, and 0 with no transcript");
+      "the SendMessage check reads the time the user last wrote, to the second, from the transcript's latest user message, and gives 0 when there is no transcript");
   }
 };

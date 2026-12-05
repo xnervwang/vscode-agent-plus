@@ -72,7 +72,6 @@ function searchToRestore(saved, boot) {
     side: ['M2.5 3.5h11v9h-11z', 'M6.5 3.5v9'],
     /* An hourglass, drawn rather than the emoji, which a machine without a colour emoji font shows as a box. */
     hourglass: ['M4 2.5h8', 'M4 13.5h8', 'M5 2.5c0 3 3 3.5 3 5.5s-3 2.5-3 5.5', 'M11 2.5c0 3-3 3.5-3 5.5s3 2.5 3 5.5'],
-    /* The same hourglass with its body filled, for the temporary toggle while it is on. */
     hourglassSolid: ['M4 2.5h8', 'M4 13.5h8', 'M5 2.5c0 3 3 3.5 3 5.5s-3 2.5-3 5.5h6c0-3-3-3.5-3-5.5s3-2.5 3-5.5z'],
   };
   const icon = (name, cls = 'sl-icon') => {
@@ -402,8 +401,8 @@ function searchToRestore(saved, boot) {
         if (tempOn && b.disabled && cur.create.includes(w)) nameButton(b, `${cur.label} starts temporary conversations only in ${w === 'tab' ? 'the sidebar' : 'a tab'}`);
         else nameButton(b, w === 'tab' ? 'Start a conversation in a new editor tab' : 'Start a conversation in the sidebar');
       }
-      nameButton(newTemp, cur.temporary ? (tempOn ? 'Temporary conversation: on. The next conversation you start is temporary. Click to turn off'
-        : 'Temporary conversation: off. Click to make the next conversation you start temporary: it stays out of this list and is deleted after it is closed')
+      nameButton(newTemp, cur.temporary ? (tempOn ? 'Temporary conversation: on. The next one you start is temporary. Click to turn off'
+        : 'Temporary conversation: off. Click to make the next conversation you start temporary. It stays out of this list and is deleted after it is closed')
         : `${cur.label} cannot start temporary conversations`);
       fitNew();
     }

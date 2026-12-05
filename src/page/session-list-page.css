@@ -50,8 +50,8 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-new-half.sl-primary:hover { background: var(--sl-primary-hover, var(--vscode-button-hoverBackground)); }
 .sl-new-half:disabled { opacity: .45; cursor: default; }
 .sl-new-agent:focus-visible, .sl-new-half:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
-/* The temporary toggle, as tall as the bar. Off, it is an outlined hourglass in a thin frame; on, the hourglass is solid
-   on the New bar's accent fill, and high contrast themes edge it in their active border, so the two read apart. */
+/* The temporary toggle, as tall as the bar. On, it shows the solid hourglass on the New bar's accent fill, so on and off
+   differ at a glance. */
 .sl-new-temp {
   flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
   border: 1px solid var(--vscode-button-border, var(--vscode-widget-border, var(--vscode-contrastBorder, transparent))); border-radius: 4px;
