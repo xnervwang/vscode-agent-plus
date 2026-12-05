@@ -54,9 +54,13 @@ const LOOKED_AFTER = { 'claude-code': 'A', codex: 'B', 'opencode-plus': 'B' };
 const SUPERVISOR_MEMBERS = ['manage', 'relay', 'peek', 'lastNotice'];
 /* What a looked-after conversation's module gives for the permission prompt part of a cell. */
 const WAIT_MEMBERS = ['waitOnPermission', 'endPermission'];
-/* Claude Code Plus's words in a notice for another agent's conversation that waits on a prompt (src/steward-view.js
-   otherWait there). */
+/* Claude Code Plus's words in a notice for a conversation that waits on a permission prompt: for another agent's
+   conversation (src/steward-view.js otherWait there), and for a Claude Code conversation. */
 const ONLY_USER = 'only the user can answer it there';
+const CLAUDE_PROMPT = 'answer to a permission prompt';
+/* The Supervisor panel of Claude Code Plus; with it closed, a Claude Code supervisor is not told of a Claude Code
+   conversation it leads that waits on a permission prompt. */
+const SUPERVISOR_VIEW = 'workbench.view.extension.claudeCodePlusSteward';
 /* The core features the cells need (docs/protocol.md, "Supervisors in any agent"). */
 const SUPERVISOR_FEATURES = ['supervise', 'confirmRequest'];
 const NOTICE = 'Supervisor notice from ';
@@ -617,8 +621,9 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
     const T = to.agent;
     await tool(to, 'waitOnPermission', () => T.m.waitOnPermission(page, T.handle, to.key), 150000);
     try {
-      const { told, notice } = await noticeWith(sup, to, [ONLY_USER]);
-      ok(c, !!told, `${sup.title} gets a notice that ${to.title} waits on a permission prompt that only the user can answer in its window`, notice);
+      const words = T.id === 'claude-code' ? CLAUDE_PROMPT : ONLY_USER;
+      const { told, notice } = await noticeWith(sup, to, [words]);
+      ok(c, !!told, `${sup.title} gets a notice that ${to.title} waits on the user's answer to a permission prompt`, notice);
       const text = `${short} asks for you: carry on once the command is approved.`;
       const said = await tool(sup, 'relay', () => sup.agent.m.relay(page, sup.agent.handle, sup.key, to.key, text));
       ok(c, typeof said === 'string' && !/^(Sent|Queued)/.test(said), 'while the prompt is open, supervise_relay does not send the message or queue it', said);
@@ -693,27 +698,34 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       const latest = latestIn(seen);
       ok(c, !!latest && latest !== '(none found)', 'and gives the reply to the message passed on as its latest reply', seen);
 
+      /* A Claude Code conversation has no inbox on Windows, so a Claude Code supervisor gets no notices there. */
+      const noInbox = S.id === 'claude-code' && process.platform === 'win32';
+      if (noInbox) noteOn(c, 'on Windows a Claude Code conversation has no inbox, so the notice steps were not run');
       /* The user types in the conversation directly; Claude Code Plus tells the lead, quoting the line typed. */
-      const prior = await tool(sup, 'lastNotice', () => S.m.lastNotice(page, S.handle, sup.key), 40000);
-      const typed = `Typed in ${to.title} directly: look at the slow test as well.`;
-      const t1 = Date.now();
-      await tool(to, 'say', () => T.m.say(page, T.handle, to.key, typed), 150000);
-      const own = await until(() => { const x = attentionOf(to.key); return x && x.lastUserAt >= t1 ? x : null; }, 30000, 500);
-      ok(c, !!own && own.lastTurnByUser === true, `what say() typed starts a turn of the user's in ${to.title}`, attentionOf(to.key));
-      let notice = null;
-      const told = await until(async () => {
-        notice = await tool(sup, 'lastNotice', () => S.m.lastNotice(page, S.handle, sup.key), 40000).catch(() => null);
-        const t = typeof notice === 'string' ? notice.trim() : '';
-        return t && t !== (prior || '').trim() && t.startsWith(NOTICE) && t.includes(to.sessionId) && t.includes(typed) ? t : null;
-      }, 90000, 1500);
-      ok(c, !!told, `${sup.title} gets a notice from Claude Code Plus that names ${to.title} and quotes what the user typed there`, { prior, newest: notice });
-      await show(sup);
-      await look(`${c.name}-told`, `The editor shows the ${S.label} conversation "${sup.title}" in front. Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user" and says that "${to.title}" finished a turn the user started by typing in it directly, not through the supervisor, quoting "${typed}". Above it are the supervisor's earlier turns, among them its supervise_relay and supervise_peek calls. Nothing in the page is cut off, and there is no error text.`);
+      if (!noInbox) {
+        const prior = await tool(sup, 'lastNotice', () => S.m.lastNotice(page, S.handle, sup.key), 40000);
+        const typed = `Typed in ${to.title} directly: look at the slow test as well.`;
+        const t1 = Date.now();
+        await tool(to, 'say', () => T.m.say(page, T.handle, to.key, typed), 150000);
+        const own = await until(() => { const x = attentionOf(to.key); return x && x.lastUserAt >= t1 ? x : null; }, 30000, 500);
+        ok(c, !!own && own.lastTurnByUser === true, `what say() typed starts a turn of the user's in ${to.title}`, attentionOf(to.key));
+        let notice = null;
+        const told = await until(async () => {
+          notice = await tool(sup, 'lastNotice', () => S.m.lastNotice(page, S.handle, sup.key), 40000).catch(() => null);
+          const t = typeof notice === 'string' ? notice.trim() : '';
+          return t && t !== (prior || '').trim() && t.startsWith(NOTICE) && t.includes(to.sessionId) && t.includes(typed) ? t : null;
+        }, 90000, 1500);
+        ok(c, !!told, `${sup.title} gets a notice from Claude Code Plus that names ${to.title} and quotes what the user typed there`, { prior, newest: notice });
+        await show(sup);
+        await look(`${c.name}-told`, `The editor shows the ${S.label} conversation "${sup.title}" in front. Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user" and says that "${to.title}" finished a turn the user started by typing in it directly, not through the supervisor, quoting "${typed}". Above it are the supervisor's earlier turns, among them its supervise_relay and supervise_peek calls. Nothing in the page is cut off, and there is no error text.`);
+      }
 
       /* A question for the user on the conversation's plan, and a permission prompt it waits on. The stand-in for Claude
          Code does not play Claude Code Plus's notices of either. */
       if (cc.standIn) noteOn(c, 'the Claude Code module is the stand-in, which sends no notice of a plan question or a permission prompt');
-      else {
+      else if (!noInbox) {
+        await exec(SUPERVISOR_VIEW).catch((e) => noteOn(c, `opening the Supervisor panel failed: ${(e && e.message) || e}`));
+        await sleep(1000);
         await askedOnPlan(c, sup, to);
         const lacks = WAIT_MEMBERS.filter((m) => typeof T.m[m] !== 'function');
         if (lacks.length) noteOn(c, `the ${T.label} module gives no ${lacks.join(' or ')}, so the permission prompt part was not run`);

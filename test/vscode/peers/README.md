@@ -118,7 +118,10 @@ the members the cell needs (see "What a module gives"):
 
 The plan question and permission prompt steps run only with the real Claude Code module, as the stand-in sends no
 such notices; the permission prompt step also needs `waitOnPermission` and `endPermission` from the looked-after
-conversation's module. A step that does not run is named in the cell's note.
+conversation's module. The runner opens Claude Code Plus's Supervisor panel before these two steps, since without it a
+Claude Code supervisor is not told of a Claude Code conversation that waits on a permission prompt. On Windows a Claude
+Code conversation has no inbox, so a Claude Code supervisor gets no notices there, and its cell skips every notice step.
+A step that does not run is named in the cell's note.
 
 Otherwise the runner reports the cell as not run and names each missing member and its module.
 
@@ -131,7 +134,7 @@ Each cell runs these steps in order:
 | Peek | `peek()` must name the conversation by its title in quotes. An answer of `Not done` fails the check. The `latest reply:` line must be followed by a reply; `(none found)` fails the check. The reply is to the message the supervisor passed on, which counts as the user's last message. |
 | Notice | `say()` types a line into the conversation. The attention file must report the turn as the user's. Within 90 seconds after `say()` returns, `lastNotice()` must return a new notice that starts with `Supervisor notice from `, contains the conversation's session ID and quotes the line typed. Agent Plus's supervisor skill (`shared/plugin/skills/supervisor/SKILL.md`) describes this notice under "A turn the user typed directly". |
 | Plan question | The runner adds a row to the looked-after conversation's plan, at the path `planPathOf()` returns, in `waiting` with `waitingOn` `user`, a question naming the conversation and the supervisor, and `opened`, `since` and `asked` set to the current time, written to a temporary file and renamed into place. Within 90 seconds, `lastNotice()` must return a notice that starts with `Supervisor notice from `, contains the conversation's session ID and quotes the question. The runner then puts the plan back as it was. |
-| Permission prompt | `waitOnPermission()` leaves the conversation waiting on a permission prompt. Within 90 seconds, `lastNotice()` must return a notice that contains the conversation's session ID and `only the user can answer it there`, Claude Code Plus's words for a prompt in another agent's window. A message passed on with `relay()` meanwhile must not be answered `Sent` or `Queued`. `endPermission()` then ends the prompt. |
+| Permission prompt | `waitOnPermission()` leaves the conversation waiting on a permission prompt. Within 90 seconds, `lastNotice()` must return a notice that contains the conversation's session ID and Claude Code Plus's words for the prompt: `only the user can answer it there` for another agent's conversation, `answer to a permission prompt` for a Claude Code one. A message passed on with `relay()` meanwhile must not be answered `Sent` or `Queued`. `endPermission()` then ends the prompt. |
 | Bare id | Only for a looked-after conversation of Codex or OpenCode, and only when the Claude Code module sets `refusesBareIds`. `manage(..., 'take')` with the conversation's session ID alone, without its source ID, must not answer `Done: ` and must name the conversation's key. |
 | List | After `manage(..., 'drop')`, `stewardsOf()` must no longer list the supervisor. After `manage(..., 'take')`, it must list the supervisor again. Both `manage()` calls must answer `Done: `. Claude Code Plus makes either change only if the user's latest message in the supervisor conversation is less than 30 minutes old. If the message is older, the runner notes this in the result. Each cell ends with a final `drop`. `Claude Code A` and `Codex B` are each looked after in two cells, so the runner takes the conversation off the supervisor's list at the end of each cell. |
 
