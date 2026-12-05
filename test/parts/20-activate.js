@@ -204,8 +204,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   }
 
   /*
-   * The host's update notice (src/update-notice.js). Each write puts a new extensions.json in place of the old one, as
-   * the editor does.
+   * The host's update notice (src/update-notice.js). Each write puts a new extensions.json, the list of installed
+   * extensions, in place of the old one, as the editor does.
    */
   {
     const pkg = require(path.join(root, 'package.json'));
