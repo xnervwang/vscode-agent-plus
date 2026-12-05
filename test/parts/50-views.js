@@ -298,7 +298,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     provider.refresh = (...a) => { counted.passes++; return realRefresh.apply(provider, a); };
     const fire = (file) => { for (const w of control.state.watchers) if (!w.disposed) w.fire('change', vscode.Uri.file(file)); };
     const now = () => [counted.passes, counted.lists];
-    /* What should happen is waited for, up to a limit a busy machine needs; what should not is given a moment. */
+    /* On a busy machine the pass and list redraw that a file event starts can take far longer than a short pause. The
+       wait after the counts match gives a pass that should not come time to show up. */
     const reach = async (want) => {
       for (const end = Date.now() + 5000; Date.now() < end && JSON.stringify(now()) !== JSON.stringify(want);) await wait(10);
       await wait(40);
@@ -324,8 +325,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     b.close();
   }
 
-  /* A setting that turns a source's plans on or off gives a planPath where there was none, or none where there was
-     one, and the source says so only with onDidChangeConversations: no file in the plan folder changes. */
+  /* Turning a source's plans on or off with a setting changes what its planPath gives but no file in the plan folder,
+     and the source says so only with onDidChangeConversations. */
   {
     const b = boot(root, tmp, { viewOptions: Object.assign({}, timing, { refreshMs: 1e9, debounceMs: 10 }) });
     const { vscode, control } = b;
@@ -353,7 +354,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     changed.fire();
     const turnedOff = await reach('none');
     eq([off, turnedOn, turnedOff], ['Gated none', 'gated', 'none'],
-      'a source whose plans are turned on or off shows or hides the plan of the conversation in front once it says its conversations changed');
+      'the plan in front, turned on or off by a setting, shows up or goes away on onDidChangeConversations alone');
     b.close();
   }
 
