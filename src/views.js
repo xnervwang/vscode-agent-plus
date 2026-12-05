@@ -104,11 +104,15 @@ function create(host, opts = {}) {
   };
   /*
    * Plans are read again for every conversation of this workspace on every pass, and a plan file can be 8 MB. A file
-   * whose modification time and size are both what they were last time is the same file, so the parse is kept. The
-   * modification time is in milliseconds, so a writer that replaced a file within the same millisecond and kept its
-   * size exactly would not be noticed; the refresh command drops the whole cache for that.
+   * whose inode, modification time and size are all what they were last time is the same file, so the parse is kept.
+   * A writer that renames a new file into place gives it a new inode; one that rewrote the file in place within the
+   * same millisecond and kept its size exactly would not be noticed, and the refresh command drops the whole cache for
+   * that.
    */
   const plans = new Map();
+  /* The rows of each plan's archive as last parsed (src/workplan.js archivedRows), so a plan written again does not
+     have its unchanged archive parsed again too. Kept while its plan is in `plans`. */
+  const archives = new Map();
   /* Each pass of the Conversations tree is numbered and every plan read stamped with it; one not read for two passes
      is let go, so a window open for weeks does not keep every plan it was ever shown. */
   let pass = 0;
@@ -125,13 +129,13 @@ function create(host, opts = {}) {
     if (!st) { plans.delete(file); return { file, plan: null }; }
     /* The rows moved to the archive beside the plan are part of it (src/workplan.js), so a change to that file is one. */
     const ast = statOf(closedFileOf(file));
-    const also = ast ? `${ast.mtimeMs}:${ast.size}` : '';
+    const also = ast ? `${ast.ino}:${ast.mtimeMs}:${ast.size}` : '';
     const had = plans.get(file);
     if (had) had.pass = pass;
-    if (st && had && had.session === session && had.mtimeMs === st.mtimeMs && had.size === st.size && had.also === also) {
+    if (st && had && had.session === session && had.ino === st.ino && had.mtimeMs === st.mtimeMs && had.size === st.size && had.also === also) {
       return { file, plan: had.plan };
     }
-    const plan = readPlanAt(file, session, MAX_PLAN_BYTES);
+    const plan = readPlanAt(file, session, MAX_PLAN_BYTES, archives);
     /*
      * The protocol asks nothing of how a plan file is written, so a reader can land in the middle of one. A file that
      * does not parse and was written moments ago is being written right now: the plan that last parsed is shown for a
@@ -142,7 +146,7 @@ function create(host, opts = {}) {
       rereadAfter(WRITING_MS - (Date.now() - st.mtimeMs) + 50);
       return { file, plan: had.plan };
     }
-    if (st) plans.set(file, { session, mtimeMs: st.mtimeMs, size: st.size, also, plan, pass });
+    if (st) plans.set(file, { session, ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, also, plan, pass });
     else plans.delete(file);
     return { file, plan };
   };
@@ -153,7 +157,11 @@ function create(host, opts = {}) {
     if (rereadTimer || closing) return;
     rereadTimer = setTimeout(() => { rereadTimer = 0; refreshPlans(); }, Math.max(0, ms));
   };
-  const letGo = () => { for (const [file, had] of plans) if (had.pass < pass - 1) plans.delete(file); };
+  const letGo = () => {
+    for (const [file, had] of plans) if (had.pass < pass - 1) plans.delete(file);
+    const kept = new Set([...plans.keys()].map(closedFileOf));
+    for (const closed of archives.keys()) if (!kept.has(closed)) archives.delete(closed);
+  };
   const planMtime = (file) => { const had = plans.get(file); if (had) return had.mtimeMs; const st = statOf(file); return st ? st.mtimeMs : 0; };
   const workplan = new WorkPlanProvider({ read: (session, sourceId) => planOf(sourceId, session).plan });
   workplan.setScoped(true);
@@ -1195,7 +1203,7 @@ function create(host, opts = {}) {
     return sources.usableId(sourceId) && sources.usableId(sessionId) ? { sourceId, sessionId } : null;
   };
   const commands = {
-    refreshWorkPlan: () => { plans.clear(); workplan.signature = ''; refreshPlans(); refreshConversations(true); },
+    refreshWorkPlan: () => { plans.clear(); archives.clear(); workplan.signature = ''; refreshPlans(); refreshConversations(true); },
     openWorkPlanFile: async (element) => {
       const file = (element && element.plan && element.plan.file) || (workplan.shown() && workplan.shown().file);
       if (!file) { noticeTime.info(vscode, 'The conversation in front has no work plan.'); return; }

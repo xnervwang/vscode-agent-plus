@@ -96,5 +96,33 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     eq([/^for 10m · \d\d\/\d\d \d\d:\d\d$/.test(doing), /^\d\d\/\d\d \d\d:\d\d$/.test(todo)], [true, true],
       'a doing row gives its duration before the time it was opened, since a narrow view cuts a description from its end; a todo row shows only the time it was opened');
   }
+
+  /* The archive beside a plan is parsed again only when it has changed, and the rows taken from it are copies. */
+  {
+    const adir = tmp('archived-plans');
+    const pfile = path.join(adir, 'a.json');
+    const cfile = plan.closedFileOf(pfile);
+    fs.mkdirSync(path.dirname(cfile), { recursive: true });
+    const writePlan = (title) => fs.writeFileSync(pfile, JSON.stringify({ title, nodes: [{ archived: true, state: 'done', title: 'old' }, { title: 'new', state: 'todo' }] }));
+    const writeArchive = (title) => fs.writeFileSync(cfile, JSON.stringify({ nodes: [{ row: '1', title, state: 'done', note: 'kept' }] }));
+    writePlan('one'); writeArchive('Old work');
+    const kept = new Map();
+    const real = fs.readFileSync;
+    let archiveReads = 0;
+    fs.readFileSync = (p, ...rest) => { if (p === cfile) archiveReads++; return real.call(fs, p, ...rest); };
+    try {
+      const first = plan.readPlanAt(pfile, 'a', plan.MAX_PLAN_BYTES, kept);
+      writePlan('two');
+      const second = plan.readPlanAt(pfile, 'a', plan.MAX_PLAN_BYTES, kept);
+      const unchanged = archiveReads;
+      second.nodes[0].title = 'changed by a reader';
+      const third = plan.readPlanAt(pfile, 'a', plan.MAX_PLAN_BYTES, kept);
+      writeArchive('Older work, longer');
+      const fourth = plan.readPlanAt(pfile, 'a', plan.MAX_PLAN_BYTES, kept);
+      eq([first.nodes[0].title, second.title, unchanged, third.nodes[0].title, fourth.nodes[0].title, archiveReads],
+        ['Old work', 'two', 1, 'Old work', 'Older work, longer', 2],
+        'a plan written again reuses its unchanged archive\'s rows without reading the archive, a row changed by a reader leaves them as they were, and a changed archive is read again');
+    } finally { fs.readFileSync = real; }
+  }
   undo();
 };

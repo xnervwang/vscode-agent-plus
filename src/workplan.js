@@ -44,6 +44,7 @@
  * forgiving quietly: a file that exists and cannot be parsed comes back as an entry with an error on it, so the view can
  * say so. A plan that silently shows nothing is indistinguishable from no work left.
  */
+const fs = require('fs');
 const path = require('path');
 const { readBounded } = require('./bounded');
 
@@ -143,16 +144,30 @@ function brief(raw) {
 /** Where the closed rows moved out of the plan in `file` are kept. */
 const closedFileOf = (file) => path.join(path.dirname(file), 'closed', path.basename(file));
 
-/** The rows of the archive beside the plan in `file`, by row number; empty when there is none or it does not parse. */
-function archivedRows(file, max) {
-  const body = readBounded(closedFileOf(file), max);
+/*
+ * The rows of the archive beside the plan in `file`, by row number; empty when there is none or it does not parse.
+ * `kept`, when given, is a Map from archive file to what was read from it last, and an archive with the same inode, size
+ * and modification time is not read again. The rows in it are shared between reads, so they are copied before use.
+ */
+function archivedRows(file, max, kept = null) {
+  const closed = closedFileOf(file);
+  let stamp = '';
+  if (kept) {
+    let st = null;
+    try { st = fs.statSync(closed, { throwIfNoEntry: false }) || null; } catch (_) { st = null; }
+    if (!st) { kept.delete(closed); return new Map(); }
+    stamp = `${st.ino}:${st.size}:${st.mtimeMs}`;
+    const had = kept.get(closed);
+    if (had && had.stamp === stamp) return had.rows;
+  }
+  const body = readBounded(closed, max);
   const rows = new Map();
-  if (!body) return rows;
-  let parsed;
-  try { parsed = JSON.parse(body); } catch (_) { return rows; }
+  let parsed = null;
+  try { parsed = body ? JSON.parse(body) : null; } catch (_) { parsed = null; }
   for (const n of parsed && Array.isArray(parsed.nodes) ? parsed.nodes : []) {
     if (n && typeof n === 'object' && typeof n.row === 'string') rows.set(n.row, n);
   }
+  if (kept) kept.set(closed, { stamp, rows });
   return rows;
 }
 
@@ -171,8 +186,8 @@ function restoreArchived(nodes, rows, prefix = '', depth = 0) {
   });
 }
 
-/** The plan in `file` for conversation `session`, or null when there is none. */
-function readPlanAt(file, session, max = MAX_PLAN_BYTES) {
+/** The plan in `file` for conversation `session`, or null when there is none. `archives` is archivedRows()'s `kept`. */
+function readPlanAt(file, session, max = MAX_PLAN_BYTES, archives = null) {
   if (!file || !session) return null;
   const body = readBounded(file, max);
   /* An empty file goes on to fail the parse below: it is what a writer that truncates first leaves for a moment. */
@@ -194,7 +209,7 @@ function readPlanAt(file, session, max = MAX_PLAN_BYTES) {
     const archived = parsed.nodes.some(function has(n) {
       return n && typeof n === 'object' && (n.archived === true || (Array.isArray(n.children) && n.children.some(has)));
     });
-    const rows = archived ? archivedRows(file, max) : new Map();
+    const rows = archived ? archivedRows(file, max, archives) : new Map();
     for (const raw of rows.size ? restoreArchived(parsed.nodes, rows) : parsed.nodes) {
       const n = node(raw, 0, budget);
       if (n) entry.nodes.push(n);
