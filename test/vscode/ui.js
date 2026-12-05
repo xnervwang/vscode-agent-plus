@@ -3191,7 +3191,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const offDark = await toggleLook();
     check(!offDark.inBar && offDark.gap >= 4 && offDark.border === '1px' && offDark.height === offDark.barHeight,
       'the temporary toggle sits beside the New bar in a frame of its own, a gap away and as tall as the bar', offDark);
-    await look('sessions-temp-toggle-off', { expect: 'The top of the Conversations list: the New bar (the agent, New in tab, New in sidebar) in one frame and, a small gap to its right, the hourglass toggle in a square frame of its own, not pressed: an outlined hourglass, no fill, only a thin border.' },
+    await look('sessions-temp-toggle-off', { expect: 'The top of the Conversations list: the New bar (the agent, New in tab, and New in sidebar, which a narrow side bar shows as its icon only) in one frame and, a small gap to its right, the hourglass toggle in a square frame of its own, not pressed: an outlined hourglass, no fill, only a thin border.' },
       sl.locator('.sl-top'));
     await toggle.click();
     check(await toggle.getAttribute('aria-pressed') === 'true', 'clicking the toggle turns it on');
