@@ -3741,7 +3741,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         && (await shown()).filter((n) => n.text === said(later[0])).length <= 1,
         `installed from the command line, ${later[1]} gets the same notice, and the notice for ${later[0]} is not shown a second time`,
         { install: fromCli.said, listed: listed(), notices: await shown(), running: r2 });
-      await look('update-notice-cli', { toasts: true, expect: `A notification at the bottom right that starts with a time in brackets and says "Agent Plus ${later[1]} is installed. Reload the window once to start it; until then this window runs ${was.version}.", with a Reload Window button. The notification about ${later[0]} may still show above it; no other notification names a version of Agent Plus.` },
+      await look('update-notice-cli', { toasts: true, expect: `A notification at the bottom right that starts with a time in brackets and says "Agent Plus ${later[1]} is installed. Reload the window once to start it; until then this window runs ${was.version}.", with a Reload Window button. The notification about ${later[0]} may still show below it, as VS Code puts the newest notification on top; no other notification names a version of Agent Plus.` },
         toastLoc(said(later[1])));
 
       /* 3: the run's own package back, an earlier version than the one installed. */
