@@ -299,4 +299,27 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     eq([states(make(() => false)), states(make(undefined))], [[['patched', 1], ['outdated', 1], ['clean', 1]], [['patched', 1], ['outdated', 1], ['clean', 1]]],
       'when the quick check does not find it, or the target has none, the whole file is read and gives the same answers');
   }
+
+  {
+    const { publisher, others, shownElsewhere, STALE_MS, DROP_MS } = mod('window-entries.js');
+    const plan = tmp('windows-dropped');
+    const t0 = Date.now();
+    publisher(plan, () => ({ name: 'killed', sessions: [] }), { pid: 7171 })(t0 - DROP_MS - 1000);
+    publisher(plan, () => ({ name: 'quiet', sessions: [] }), { pid: 7272 })(t0 - STALE_MS - 1000);
+    const half = path.join(plan, 'windows', '7373.json');
+    fs.writeFileSync(half, '{ half');
+    const old = new Date(t0 - DROP_MS - 1000);
+    fs.utimesSync(half, old, old);
+    fs.writeFileSync(path.join(plan, 'windows', '7474.json'), '{ half');
+    const files = () => fs.readdirSync(path.join(plan, 'windows')).sort();
+    others(plan, { self: 1, now: t0, alive: () => true });
+    shownElsewhere(plan, { self: 1, now: t0, alive: () => true });
+    const kept = files();
+    others(plan, { self: 7171, now: t0, alive: () => true, dropAfter: DROP_MS });
+    const own = files();
+    shownElsewhere(plan, { self: 1, now: t0, alive: () => true, dropAfter: DROP_MS });
+    eq([kept, own, files()], [['7171.json', '7272.json', '7373.json', '7474.json'], ['7171.json', '7272.json', '7474.json'], ['7272.json', '7474.json']],
+      'asked to, a window removes the entries of others last written longer ago than DROP_MS, a half-written one by its modification time, and '
+        + 'leaves its own, newer ones and every entry when it is not asked');
+  }
 };
