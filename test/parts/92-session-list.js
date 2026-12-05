@@ -745,7 +745,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     lr.dispose();
   }
 
-  /* ── Entries left in the windows folder by windows that did not close cleanly ── */
+  /* ── Entries left by windows that did not close cleanly ── */
   {
     const shared = tmp('left-shared');
     const wdir = path.join(shared, 'session-list', 'windows');

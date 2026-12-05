@@ -187,7 +187,7 @@ def run(payload, event, scripts, host, args=(), budget=None, folder=HOOKS, clock
 def main(table, host, argv=None, budget=None, folder=HOOKS):
     """Called by an extension's own entry script, which runs as `<entry> [<data directory>]` with the event on
     standard input. `table` maps an event name (hook_event_name) to [(script file name, seconds)]; `host` is "claude"
-    or "codex"; `budget` goes to run()."""
+    or "codex"."""
     args = list(sys.argv if argv is None else argv)[1:]
     try:
         payload = sys.stdin.buffer.read()
@@ -311,8 +311,8 @@ def selftest():
                 check("  and a script run after that leaves its bytecode there, not beside it",
                       any(f.startswith("cached.") for f in cached) and not any(f.startswith("cached.") for f in beside))
             else:
-                check("before Python 3.8 bytecode is left as it is", not used)
-            check("a data directory that is not absolute leaves it alone", not use_bytecode_cache("data"))
+                check("before Python 3.8 bytecode does not go to the data directory", not used)
+            check("bytecode does not go to a data directory that is not absolute", not use_bytecode_cache("data"))
         finally:
             if sys.version_info >= (3, 8):
                 sys.pycache_prefix = prefix

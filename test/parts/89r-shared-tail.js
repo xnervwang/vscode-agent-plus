@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * plan_common.Tail.bytes_after: the bytes of a transcript after an offset, as far as the file reached when the tail was
+ * plan_common.Tail.bytes_after: the bytes of a transcript after an offset, up to where the file ended when the tail was
  * opened, read through the same cached windows that lines() uses.
  */
 const cp = require('child_process');

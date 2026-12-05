@@ -120,7 +120,8 @@ function create(host, opts = {}) {
   /* Most conversations have no plan file and a session list build asks about every row, so a missing file costs no
      exception, and neither its archive nor the reader looks at it again. */
   const statOf = (file) => { try { return fs.statSync(file, { throwIfNoEntry: false }) || null; } catch (_) { return null; } };
-  /* A file event's path and a source's planPath can differ in case where the file system does not, as a drive letter. */
+  /* A file event's path and a source's planPath can differ in letter case on a file system that ignores case, for
+     example in the drive letter. */
   const sameFile = (a, b) => !!a && !!b && foldCase(path.normalize(a)) === foldCase(path.normalize(b));
   const planOf = (sourceId, session) => {
     const source = registry.get(sourceId);
@@ -351,7 +352,7 @@ function create(host, opts = {}) {
     return drawn;
   };
   /* The conversations of each source in this window's tabs, worked out once per synchronous run and dropped on the next
-     microtask: the attention refresh asks about every conversation any window reports, each second. */
+     microtask: once a second, the attention refresh asks about all the conversations the windows report. */
   let tabSessions = null;
   const inTabs = (sourceId, source) => {
     if (!tabSessions) { tabSessions = new Map(); queueMicrotask(() => { tabSessions = null; }); }

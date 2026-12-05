@@ -202,7 +202,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     two.close();
   }
 
-  /* A refresh asks a source about each of this window's tabs once, however many conversations the windows report. */
   {
     let views = null;
     const b = boot(root, tmp, { viewOptions: { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, attentionMs: 20,
