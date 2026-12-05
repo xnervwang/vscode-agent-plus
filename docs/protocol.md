@@ -548,8 +548,6 @@ In Claude Code Plus and Codex Plus, `onOpen` runs `agentPlus.showWorkPlanOf` and
 
 ## Session list
 
-> Draft, not implemented yet. Field names and limits may still change before the first version that ships it.
-
 The session list is a webview view in an activity bar container of Agent Plus's own. It lists the conversations of this window's project from every registered source that lists `'sessions'`, together. The core keeps the list's own state for every source alike: groups, archived, pinned, title colours, the last reply the user saw, recently closed. A source lists its agent's conversations, says where else one is open, and carries out actions on them. A source with no `'sessions'` keeps its conversations out of the list and loses nothing else.
 
 ### What the source provides
