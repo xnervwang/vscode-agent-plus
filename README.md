@@ -63,7 +63,7 @@ code --install-extension xnervwang.codex-plus-<version>.vsix --force
 
 - `--force` installs a `.vsix` whose version number is already installed, which a rebuilt one is.
 - A rebuilt `.vsix` needs VS Code quit and opened again, not only the window reloaded, when it changes a view's `when` clause.
-- After an update, the window says which version is installed and offers to reload; until you reload, it runs the earlier version.
+- After an update, a notice names the version now installed and has a Reload Window button. The window runs the earlier version until it is reloaded.
 
 - In a Remote SSH window, install Agent Plus and the extension that uses it on the remote.
 - In Restricted Mode the views are read only: no answer is sent and nothing is written. An untrusted window also cannot see the extension that uses this one, since VS Code disables an extension when one of its dependencies is disabled, so Agent Plus hides the views and says nothing until the workspace is trusted.
