@@ -111,8 +111,8 @@ function create(host, opts = {}) {
    * that.
    */
   const plans = new Map();
-  /* The rows of each plan's archive as last parsed (src/workplan.js archivedRows), so a plan written again does not
-     have its unchanged archive parsed again too. Kept while its plan is in `plans`. */
+  /* The rows of each plan's archive as last parsed (src/workplan.js archivedRows), so an unchanged archive is not
+     parsed again each time its plan is written. Kept while its plan is in `plans`. */
   const archives = new Map();
   /* Each pass of the Conversations tree is numbered and every plan read stamped with it; one not read for two passes
      is let go, so a window open for weeks does not keep every plan it was ever shown. */

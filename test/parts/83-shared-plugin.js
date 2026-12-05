@@ -230,7 +230,7 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
         opencode: [{ type: 'user_message', timestamp: '2026-01-01T00:00:00Z', text: 'go on' },
           { type: 'tool_call', timestamp: '2026-01-01T00:00:01Z', name: 'bash', input: { command: 'ls' } }],
       })[agent].map((l) => JSON.stringify(l));
-      /* Each case is the tool calls after each user message, oldest first. */
+      /* Each case lists the tool calls after each user message, oldest first. */
       const shapes = [[3, 3, 1], [0, 0, 0, 4], [2, 2, 2, 2, 2], [5], [1, 1], [0, 2, 0, 3], [4, 0, 0, 0, 0, 0, 0, 2]];
       const cases = shapes.map((turns) => turns.flatMap((n) => [userLine, ...Array(n).fill(toolLine)]));
       const probe = `

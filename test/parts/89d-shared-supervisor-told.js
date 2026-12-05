@@ -225,6 +225,6 @@ print(json.dumps([m for m in ("steward_table", "plan_common", "agent_states") if
       'a supervisor\'s seen file is not written again on a turn where nothing it records changed');
     write(d, { lead: { lead: OBS, term: 4, why: 'takeover', was: LEAD } });
     turn(d, LEAD);
-    eq(Math.round(fs.statSync(seen).mtimeMs) > old.getTime(), true, 'and is written once something it records changes');
+    eq(Math.round(fs.statSync(seen).mtimeMs) > old.getTime(), true, 'and is written again after the lead it records changes');
   }
 };

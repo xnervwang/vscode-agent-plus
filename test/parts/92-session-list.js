@@ -559,7 +559,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     l2.dispose();
   }
 
-  /* ── The model is built only when something asks for it ── */
+  /* ── When the model is built ── */
   {
     const t = setup();
     const built = [];

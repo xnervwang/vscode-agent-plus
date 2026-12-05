@@ -1770,8 +1770,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
         'and opens the Settings editor on the stand-in extension\'s five feature settings', settings || await page.evaluate(() => !!document.querySelector('.settings-editor')));
       await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by codexPlus setting ids (the end of the box may cut the last of them off), 5 Settings Found, and below it settings of Codex Plus, each a ticked checkbox, in the order Conversation Brief, Detached End Notices, Tell Codex Your Time Zone, Wake Ups and Work Plan; in a short window the last of them are below the picture.' });
       /* The Settings editor covers the window, as an editor or as a box over it, and hovering the status bar does nothing
-         until it closes. Escape closes the box. An editor stays open after it, and is closed as the active editor only
-         while it still shows. */
+         until it closes. Escape closes the box. An editor stays open, and is closed as the active editor only while it
+         still shows. */
       await page.keyboard.press('Escape');
       if (await page.evaluate(() => { const ed = document.querySelector('.settings-editor'); return !!ed && !!ed.offsetParent; })) await exec('workbench.action.closeActiveEditor');
       await openNotes();

@@ -49,7 +49,7 @@ HOSTS = {"claude": {"context_in_reason": ()}, "codex": {"context_in_reason": ("S
 HOOKS = os.path.dirname(os.path.abspath(__file__))
 KNOWN = ("hookSpecificOutput", "decision", "reason", "systemMessage")
 # A script's seconds are only an allowance. With the budget at their sum, an event that runs one script would otherwise
-# always start it with a little less than that. Running short by less than this does not skip a script.
+# always start it with a little less than that.
 GRACE = 0.5
 CACHE_DIR = "pycache"
 
@@ -110,7 +110,7 @@ def run_script(path, payload, args):
 
 
 def answer_of(text):
-    """The JSON object a script printed, or None when it printed no object."""
+    """The JSON object a script printed, or None."""
     text = (text or "").strip()
     if not text:
         return None
@@ -185,7 +185,7 @@ def run(payload, event, scripts, host, args=(), budget=None, folder=HOOKS, clock
 
 
 def main(table, host, argv=None, budget=None, folder=HOOKS):
-    """The entry point for an extension's own entry script, run as `<entry> [<data directory>]` with the event on
+    """Called by an extension's own entry script, which runs as `<entry> [<data directory>]` with the event on
     standard input. `table` maps an event name (hook_event_name) to [(script file name, seconds)]; `host` is "claude"
     or "codex"; `budget` goes to run()."""
     args = list(sys.argv if argv is None else argv)[1:]
@@ -278,7 +278,7 @@ def selftest():
         check("sys.argv, sys.path, os.environ, the current directory and the standard streams are put back",
               (list(sys.argv), list(sys.path), dict(os.environ), os.getcwd(), sys.stdin, sys.stdout) == before)
         codex = run(payload, "Stop", [("context.py", 5), ("blocks.py", 5), ("both.py", 5)], "codex", [data], folder=tmp)
-        check("Codex's Stop carries the contexts in the reason, after the reasons",
+        check("Codex's Stop carries the contexts at the end of the reason",
               codex == {"decision": "block", "reason": "R1\n\nR2\n\nA hello\n\nC", "systemMessage": "M"})
         claude = run(payload, "Stop", [("context.py", 5), ("blocks.py", 5)], "claude", [data], folder=tmp)
         check("Claude Code's keeps them beside the block",
@@ -286,7 +286,7 @@ def selftest():
                          "hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": "A hello"}})
         sys.stderr = io.StringIO()
         check("when no script answers, the answer is {}", run(payload, "Stop", [("raises.py", 5)], "codex", [data], folder=tmp) == {})
-        check("and with the budget at the scripts' sum, the first one runs", "out of time" not in sys.stderr.getvalue())
+        check("and with the budget equal to the sum of the scripts' seconds, the first one runs", "out of time" not in sys.stderr.getvalue())
         sys.stderr = saved_err
 
         times = iter([0, 0, 7, 12])
