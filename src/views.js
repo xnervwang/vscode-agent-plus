@@ -123,6 +123,25 @@ function create(host, opts = {}) {
   /* A file event's path and a source's planPath can differ in letter case on a file system that ignores case, for
      example in the drive letter. */
   const sameFile = (a, b) => !!a && !!b && foldCase(path.normalize(a)) === foldCase(path.normalize(b));
+  /* What the source's planPath gives for the conversation now, '' for none. */
+  const planFileFor = (sourceId, session) => {
+    const source = sourceId && session ? registry.get(sourceId) : null;
+    return source ? sources.planFileOf(source, session) || '' : '';
+  };
+  /* The conversation the Work plan view last read a plan for, and the file its source gave. */
+  let viewRead = { sourceId: '', session: '', file: '' };
+  /*
+   * A conversation of source `id` whose planPath now gives another file than the last pass read: the one in front, or
+   * one whose summary is asked for. A setting that turns a source's plans on or off changes no file, and the source
+   * says so only with onDidChangeConversations. Returns its [sourceId, sessionId], or null for none.
+   */
+  const planPathMoved = (id) => {
+    if (focus.sourceId === id && viewRead.sourceId === id && viewRead.session === focus.sessionId
+      && planFileFor(id, focus.sessionId) !== viewRead.file) return [id, focus.sessionId];
+    if (!summaryBus.wanted()) return null;
+    for (const s of summaries.values()) if (s.sourceId === id && planFileFor(id, s.sessionId) !== (s.file || '')) return [id, s.sessionId];
+    return null;
+  };
   const planOf = (sourceId, session) => {
     const source = registry.get(sourceId);
     const file = source ? sources.planFileOf(source, session) : '';
@@ -165,7 +184,11 @@ function create(host, opts = {}) {
     for (const closed of archives.keys()) if (!kept.has(closed)) archives.delete(closed);
   };
   const planMtime = (file) => { const had = plans.get(file); if (had) return had.mtimeMs; const st = statOf(file); return st ? st.mtimeMs : 0; };
-  const workplan = new WorkPlanProvider({ read: (session, sourceId) => planOf(sourceId, session).plan });
+  const workplan = new WorkPlanProvider({ read: (session, sourceId) => {
+    const { file, plan } = planOf(sourceId, session);
+    viewRead = { sourceId, session, file };
+    return plan;
+  } });
   workplan.setScoped(true);
   const view = keep(vscode.window.createTreeView('agentPlus.workPlan', { treeDataProvider: workplan }));
   let viewSays;
@@ -768,13 +791,14 @@ function create(host, opts = {}) {
     const now = summaryNow(sourceId, sessionId);
     const key = summaryKey(sourceId, sessionId);
     summaries.delete(key);
-    summaries.set(key, { sourceId, sessionId, last: now });
+    summaries.set(key, { sourceId, sessionId, last: now, file: planFileFor(sourceId, sessionId) });
     while (summaries.size > MAX_SUMMARIES) summaries.delete(summaries.keys().next().value);
     return now ? freeze(JSON.parse(JSON.stringify(now))) : null;
   };
   function recheckSummaries() {
     if (closing || !summaries.size || !summaryBus.wanted()) return;
     for (const s of summaries.values()) {
+      s.file = planFileFor(s.sourceId, s.sessionId);
       let now = null;
       try { now = summaryNow(s.sourceId, s.sessionId); } catch (e) { say('plan summary: ' + ((e && e.message) || e)); continue; }
       if (planSummary.same(now, s.last)) continue;
@@ -1165,6 +1189,8 @@ function create(host, opts = {}) {
       if (!registry.has(entry)) return;
       const st = listState(entry);
       if (st.pending) st.askAgain = true; else st.askNext = true;
+      const moved = planPathMoved(id);
+      if (moved) plansSoon(moved);
       convSoon();
       pumpSoon();
     }));

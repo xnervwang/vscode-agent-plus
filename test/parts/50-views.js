@@ -324,6 +324,39 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     b.close();
   }
 
+  /* A setting that turns a source's plans on or off gives a planPath where there was none, or none where there was
+     one, and the source says so only with onDidChangeConversations: no file in the plan folder changes. */
+  {
+    const b = boot(root, tmp, { viewOptions: Object.assign({}, timing, { refreshMs: 1e9, debounceMs: 10 }) });
+    const { vscode, control } = b;
+    vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(ws) }];
+    const dir = tmp('plans-gated');
+    const F = 'eeeeeeee-1111-4222-8333-444444444444';
+    fs.writeFileSync(path.join(dir, F + '.json'), JSON.stringify({ nodes: [{ title: 'gated', state: 'todo' }] }));
+    let on = false;
+    const focused = new vscode.EventEmitter(), changed = new vscode.EventEmitter();
+    b.api.registerSource({ protocol: 1, id: 'gated', label: 'Gated', planPath: (id) => (on ? path.join(dir, id + '.json') : null), planDir: () => dir,
+      sessionForTab: () => null, onDidFocus: focused.event, isFocused: () => true, onDidChangeConversations: changed.event,
+      listConversations: async () => [] });
+    await wait(30);
+    focused.fire({ sessionId: F });
+    const view = control.state.views['agentPlus.workPlan'];
+    const title = () => { const x = view.provider.shown(); return x && x.nodes.length ? x.nodes[0].title : 'none'; };
+    const reach = async (want) => { for (const end = Date.now() + 5000; Date.now() < end && title() !== want;) await wait(10); return title(); };
+    for (const end = Date.now() + 5000; Date.now() < end && view.description !== 'Gated';) await wait(10);
+    await wait(40);
+    const off = [view.description, title()].join(' ');
+    on = true;
+    changed.fire();
+    const turnedOn = await reach('gated');
+    on = false;
+    changed.fire();
+    const turnedOff = await reach('none');
+    eq([off, turnedOn, turnedOff], ['Gated none', 'gated', 'none'],
+      'a source whose plans are turned on or off shows or hides the plan of the conversation in front once it says its conversations changed');
+    b.close();
+  }
+
   /* Restricted Mode. */
   {
     const b = boot(root, tmp, { trusted: false, viewOptions: timing });
