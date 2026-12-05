@@ -197,4 +197,34 @@ module.exports = async ({ eq, note, tmp, root }) => {
       for (const k of sleepers) k.kill();
     }
   }
+
+  /* Without the supervisors' table steward.py says nothing and imports none of its modules; a supervisor's seen file is
+     not written again while what it records is unchanged. */
+  {
+    const bare = tmp('told-bare');
+    const probe = `
+import json, runpy, sys
+sys.argv = [sys.argv[1], sys.argv[2]]
+try:
+    runpy.run_path(sys.argv[0], run_name="__main__")
+except SystemExit:
+    pass
+print(json.dumps([m for m in ("steward_table", "plan_common", "agent_states") if m in sys.modules]))
+`;
+    const r = cp.spawnSync(python, ['-B', '-c', probe, path.join(hooks, 'steward.py'), bare],
+      { input: JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env });
+    eq([r.stdout.trim(), turn(bare, M)], ['[]', ''], 'without the supervisors\' table steward.py prints nothing and imports none of its modules');
+
+    const d = world();
+    turn(d, LEAD);
+    const seen = path.join(d, `${LEAD}.steward-seen`);
+    const old = new Date((Math.floor(Date.now() / 1000) - 3600) * 1000);
+    fs.utimesSync(seen, old, old);
+    const again = turn(d, LEAD);
+    eq([again.includes('Nothing has changed'), Math.round(fs.statSync(seen).mtimeMs)], [true, old.getTime()],
+      'a supervisor\'s seen file is not written again on a turn where nothing it records changed');
+    write(d, { lead: { lead: OBS, term: 4, why: 'takeover', was: LEAD } });
+    turn(d, LEAD);
+    eq(Math.round(fs.statSync(seen).mtimeMs) > old.getTime(), true, 'and is written once something it records changes');
+  }
 };
