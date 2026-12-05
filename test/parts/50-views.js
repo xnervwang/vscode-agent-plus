@@ -298,15 +298,21 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     provider.refresh = (...a) => { counted.passes++; return realRefresh.apply(provider, a); };
     const fire = (file) => { for (const w of control.state.watchers) if (!w.disposed) w.fire('change', vscode.Uri.file(file)); };
     const now = () => [counted.passes, counted.lists];
+    /* What should happen is waited for, up to a limit a busy machine needs; what should not is given a moment. */
+    const reach = async (want) => {
+      for (const end = Date.now() + 5000; Date.now() < end && JSON.stringify(now()) !== JSON.stringify(want);) await wait(10);
+      await wait(40);
+      return now();
+    };
     if (refreshMs === 1e9) {
       fs.writeFileSync(path.join(dir, 'stewards.json'), '{}');
       fire(path.join(dir, 'stewards.json')); await wait(40);
       const other = now();
-      fire(planFile('listed')); await wait(40);
-      const listedPlan = now();
+      fire(planFile('listed'));
+      const listedPlan = await reach([1, 1]);
       fs.writeFileSync(planFile('tree'), JSON.stringify({ nodes: [{ title: 'new', state: 'todo' }] }));
-      fire(planFile('tree')); await wait(40);
-      const treePlan = now();
+      fire(planFile('tree'));
+      const treePlan = await reach([2, 1]);
       fire(planFile('unknown')); await wait(40);
       eq([list.has('codex', 'listed'), list.has('codex', 'tree'), other, listedPlan, treePlan, now()], [true, false, [0, 0], [1, 1], [2, 1], [2, 1]],
         'in the plan folder, a file that is not a plan starts no pass and a new plan of a conversation shown '
