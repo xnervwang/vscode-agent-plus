@@ -17,10 +17,11 @@
  * left by a window that died while writing, and is taken over.
  *
  * A conversation is keyed by its source and id. A deleted group leaves a marker so that a window that had not seen
- * the deletion does not bring it back; its conversations read as ungrouped.
+ * the deletion does not bring it back; its conversations read as ungrouped. A conversation the list deleted has its
+ * record removed; a window that changes it after that makes a record holding only that change.
  *
  * A temporary conversation (docs/protocol.md, Temporary conversations) has the field `t`: { by, addedAt, closedAt,
- * deleteAt }, or null once it is ordinary again or deleted. `closedAt` and `deleteAt` are 0 while it is open.
+ * deleteAt }, or null once it is ordinary again. `closedAt` and `deleteAt` are 0 while it is open.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -105,6 +106,7 @@ function apply(d, op) {
     /* The earliest start any window reports wins. */
     case 'since': if (op.since > 0 && !(d.since > 0 && d.since <= op.since)) d.since = op.since; break;
     case 'label': d.label = op.label; break;
+    case 'forget': for (const k of op.keys) delete d.s[k]; break;
     default: break;
   }
 }
@@ -236,6 +238,8 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     markUnread: (list, on) => change({ type: 'unread', keys: keysOf(list), on: !!on }),
     /* `value` is a temporary record, or null to make the conversations ordinary. */
     setTemp: (list, value) => change({ type: 'temp', keys: keysOf(list), value: tempOf(value) }),
+    /* Removes the records of conversations that no longer exist. */
+    forget: (list) => change({ type: 'forget', keys: keysOf(list) }),
     /* A new group, last; resolves to its id, or '' with no room left. */
     newGroup(name) {
       const have = this.groups();

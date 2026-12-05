@@ -540,6 +540,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           if (gone.length && capsOf(e.source).delete) {
             const results = await runAction(e, 'delete', gone.map((r) => r.sessionId), {});
             for (const r of results) (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: (rows.get(keyOf(e.id, r.sessionId)) || {}).title || r.sessionId }, r));
+            dropDeleted(e, results);
           }
         }
         store.swept();
@@ -712,11 +713,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       for (const e of entries()) {
         const mine = due.filter((r) => r.sourceId === e.id);
         if (!mine.length || !sources.supports(e.source, 'temporary')) continue;
-        for (const res of await runAction(e, 'delete', mine.map((r) => r.sessionId), { temporary: true })) {
+        const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), { temporary: true });
+        for (const res of results) {
           const r = rows.get(keyOf(e.id, res.sessionId)) || {};
-          if (res.outcome === 'done') { store.setTemp([[e.id, res.sessionId]], null); tempSeenHere.delete(keyOf(e.id, res.sessionId)); if (r.temp) r.temp = null; deleted.push(r.title || res.sessionId); }
+          if (res.outcome === 'done') { tempSeenHere.delete(keyOf(e.id, res.sessionId)); if (r.temp) r.temp = null; deleted.push(r.title || res.sessionId); }
           else left.push(`"${r.title || res.sessionId}" (${res.reason || res.outcome})`);
         }
+        dropDeleted(e, results);
       }
       store.flush();
       tellTemp();
@@ -740,6 +743,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   const entryOf = (sourceId) => entries().find((e) => e.id === sourceId) || null;
+  /* The conversations of source `e` that a delete reports done leave the store, and the copy of that source's list here,
+     so that until the source lists them no more they are not drawn with no record, as conversations never archived. */
+  function dropDeleted(e, results) {
+    const ids = new Set(results.filter((r) => r.outcome === 'done').map((r) => r.sessionId));
+    if (!ids.size) return;
+    store.forget([...ids].map((id) => [e.id, id]));
+    const st = lists.get(e.id);
+    if (st) st.sessions = st.sessions.filter((x) => !ids.has(x.sessionId));
+  }
   const tell = (text) => { try { noticeTime.info(vscode, text); } catch (_) { /* nothing to show it in */ } };
   const warn = (text) => { try { noticeTime.warning(vscode, text); } catch (_) { /* nothing to show it in */ } };
 
@@ -879,7 +891,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id && !rules.deleteBlocker(rows.get(r.key) || r));
       if (!mine.length) continue;
-      for (const res of await runAction(e, 'delete', mine.map((r) => r.sessionId), {})) if (res.outcome !== 'done') failed.push(`"${(rows.get(keyOf(e.id, res.sessionId)) || {}).title || res.sessionId}": ${res.reason || res.outcome}`);
+      const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), {});
+      for (const res of results) if (res.outcome !== 'done') failed.push(`"${(rows.get(keyOf(e.id, res.sessionId)) || {}).title || res.sessionId}": ${res.reason || res.outcome}`);
+      dropDeleted(e, results);
     }
     if (failed.length) warn(`Not deleted: ${failed.join('; ')}`);
     schedule();

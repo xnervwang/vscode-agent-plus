@@ -459,6 +459,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       asked && /Left alone: "Pinned": it is pinned/.test(asked[1])],
     [['delete', ['a'], {}], 'Delete "Old" from disk?', true, true, true],
     'only archived, unpinned ones are deleted, after a confirmation that says what goes and what is left alone');
+    list.store().flush();
+    await list.refresh();
+    const kept = list.store().keys().map((k) => k[1]);
+    const drawn = list.model().sections.flatMap((x) => x.rows).map((r) => r.id).sort();
+    eq([kept.includes('a'), list.store().record('codex', 'p').pinned, drawn], [false, true, ['b', 'p']],
+      'a deleted conversation\'s record leaves the store and its row the list before its agent lists it again; the ones left alone keep theirs');
     list.dispose();
   }
 
@@ -481,6 +487,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     st.flush();
     eq([first.ran, st.record('codex', 'idle').archived, st.record('codex', 'fresh').archived, codex.calls.filter((c) => c[0] === 'delete')],
       [true, true, false, [['delete', ['gone'], {}]]], 'the hourly pass archives what was inactive long enough and deletes what was archived long enough');
+    eq(st.keys().some((k) => k[1] === 'gone'), false, 'and the record of what it deleted leaves the store');
     eq((await list.sweep()).why, 'done lately', 'and does not run again within the hour');
     await list.refresh({ relist: true });
     eq(Object.entries(list.deletionDue('codex')).filter(([, v]) => v !== null), [['idle', now0 + 2 * 3600e3 + 90 * DAY]],

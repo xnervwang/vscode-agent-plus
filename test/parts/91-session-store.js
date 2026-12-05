@@ -128,5 +128,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([seen, parses], [[true, 'red', 'blue'], 2],
     'while changes wait to be written, they are applied to one copy per change rather than one per read');
   shut.dispose();
+
+  /* A deleted conversation's record goes; a window that had not seen that and changes it later makes a small one. */
+  {
+    const fdir = tmp('session-store-forget');
+    const x = S.createStore({ dir: fdir, key, now }), y = S.createStore({ dir: fdir, key, now });
+    const C = ['codex', 'gone'], D = ['codex', 'stays'];
+    clock = 20000; x.archive([C, D], true); x.pin([D], true); x.color([C], 'red'); x.flush();
+    clock = 21000; x.forget([C]); x.flush();
+    const after = [y.keys().map((k) => k[1]).sort(), y.record(...C).archived, y.record(...C).color, y.record(...D).archived];
+    clock = 21500; y.markUnread([C], true); y.flush();
+    const raw = JSON.parse(fs.readFileSync(x.file, 'utf8')).s[S.keyOf(...C)];
+    eq([after, Object.keys(raw), x.record(...C).archived, x.record(...C).unreadMark], [[['stays'], false, null, true], ['u'], false, true],
+      'forgetting a conversation removes its whole record and leaves the others; a later change from another window brings back only that change');
+    x.dispose(); y.dispose();
+  }
   a.dispose(); b.dispose();
 };
