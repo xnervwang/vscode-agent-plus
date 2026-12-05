@@ -37,7 +37,8 @@ module.exports = async ({ note, eq, tmp, root }) => {
   eq(cases.map(([, list]) => un.toTell(list, ID, '1.17.0', toldBefore)), cases.map(([, , want]) => want),
     'a window running 1.17.0 is told of ' + cases.map(([what, , want]) => `${what}: ${want || 'nothing'}`).join('; '));
 
-  /* A profile other than the default keeps its own extensions.json beside its global storage. */
+  /* A profile other than the default keeps its own extensions.json beside its global storage; a profile without one
+     shares the default profile's extensions. */
   {
     const dir = tmp('update-list');
     const user = path.join(dir, 'User'), exts = path.join(dir, 'exts'), mine = path.join(exts, `${ID}-1.17.0`);
@@ -46,7 +47,7 @@ module.exports = async ({ note, eq, tmp, root }) => {
     eq([un.listFile(mine, path.join(user, 'globalStorage', ID)), un.listFile(mine, path.join(user, 'profiles', 'p1', 'globalStorage', ID)),
       un.listFile(mine, path.join(user, 'profiles', 'p2', 'globalStorage', ID))],
     [path.join(exts, 'extensions.json'), path.join(user, 'profiles', 'p1', 'extensions.json'), path.join(exts, 'extensions.json')],
-    'the default profile reads the extensions.json beside the installs; another profile reads its own, or the default one when it has none (it shares the default profile\'s extensions)');
+    'the default profile reads the extensions.json beside the installs; another profile reads its own, or the default one when it has none');
   }
 
   /* The watch and its reads, on a stand-in file system and clock. */

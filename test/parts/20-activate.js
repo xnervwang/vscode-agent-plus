@@ -250,7 +250,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
         'in Restricted Mode the list is not watched; once the workspace is trusted, the window reads it and says which later version is installed');
     }
 
-    /* The update button of a dependent speaking a newer protocol, with VS Code writing the list as it installs. */
+    /* The update button of a dependent that speaks a newer protocol; VS Code writes the list as it installs. */
     const fetchFn = async (url) => (/extensionquery/.test(url)
       ? { ok: true, json: async () => ({ results: [{ extensions: [{ versions: [{ version: bump(3),
         properties: [{ key: 'Microsoft.VisualStudio.Code.Engine', value: '^1.96.0' }],

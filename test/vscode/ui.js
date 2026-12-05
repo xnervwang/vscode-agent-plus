@@ -12,7 +12,7 @@
  *   main         the helper and the stand-in source in source/, through which each step makes the conversations it
  *                needs: the first-install notices, the request limit, the Conversations view's dots, envelopes and
  *                rows, the Answer view, briefs, the Work plan view, notifications and their count, the token mode,
- *                the view settings and Show Status; last, the update notice
+ *                the view settings, Show Status and the update notice
  *   restricted   the same two in Restricted Mode
  *
  * The feature list check reads three helpers in each step: setting() and exec(), and viaUi(), which names the command
@@ -3644,7 +3644,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const running = () => call(`const e = vscode.extensions.getExtension('${ID}'); return e ? { version: e.packageJSON.version, active: e.isActive, pid: process.pid } : null;`);
     const listed = () => { try { return JSON.parse(fs.readFileSync(path.join(profile.exts, 'extensions.json'), 'utf8')).filter((e) => e.identifier && e.identifier.id === ID).map((e) => e.version); } catch (_) { return []; } };
     /* A machine with no inotify instance or watch left for this user refuses the watch itself, which the extension logs
-       (src/update-notice.js); then nothing here can be told, however the code behaves. The log is the one of the newest
+       (src/update-notice.js); then this step cannot tell whether the notice works. The log is the one of the newest
        extension host, the one this window runs. */
     const refused = () => {
       const at = (f) => path.basename(path.dirname(f));
@@ -3663,7 +3663,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const was = await running();
     check(!!was && was.active && listed().includes(was.version), 'the window runs the installed version of this extension', { running: was, listed: listed() });
     if (!was || !was.active) return;
-    if (!vsix || !fs.existsSync(vsix)) { check(false, 'the run\'s .vsix is there to repack as later versions', vsix); return; }
+    if (!vsix || !fs.existsSync(vsix)) { check(false, 'the run\'s .vsix is there', vsix); return; }
     if (refused()) { note(`the update notice is not checked: this machine refused to watch extensions.json (${refused()})`); return; }
     const bump = (n) => was.version.split('.').map((x, i, a) => (i === a.length - 1 ? String(Number(x) + n) : x)).join('.');
     const later = [bump(1), bump(2)];
@@ -3755,7 +3755,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         && !all3.some((n) => n.text.startsWith(`Agent Plus ${was.version} is installed.`)),
         `with ${was.version} installed back over ${later[1]}, no new notice appears`, { install: back.said, listed: listed(), notices: all3 });
 
-      /* 4: the Reload Window button on the second notice. */
+      /* 4: Reload Window. */
       const before = Date.now();
       const clicked = await page.evaluate((text) => {
         const n = [...document.querySelectorAll('.notification-list-item')].find((e) => e.offsetParent && e.innerText.includes(text));
