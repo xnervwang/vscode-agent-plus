@@ -151,5 +151,33 @@ module.exports = async ({ eq, note, tmp, root }) => {
         'Old and closed ' + 'x'.repeat(64) + '…', 'done', 0],
       `${agent}: without the archive a placeholder reads as a closed row with its title cut short`);
     }
+
+    /* The archive is read only when a row is put back or moved out, and written once when rows are only moved out. */
+    {
+      const probe = `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("plan_row", sys.argv[1])
+R = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(R)
+loads, saves = [], []
+load, save = R.load_archive, R.save_archive
+R.load_archive = lambda path: loads.append(path) or load(path)
+R.save_archive = lambda path, rows: saves.append(sorted(rows)) or save(path, rows)
+status = R.main(sys.argv[2:])
+print(json.dumps([status, len(loads), saves]))
+`;
+      const counted = (p, ...args) => {
+        const r = cp.spawnSync(python, ['-B', '-c', probe, path.join(hooks, 'plan-row.py'), p.file, ...args],
+          { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+        try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch (_) { return r.stderr.slice(-300) || r.stdout; }
+      };
+      const p = fresh('counted');
+      eq(counted(p, 'set', '6', 'doing'), [0, 1, [['1', '4.2']]],
+        `${agent}: a change that only moves rows out reads the archive once and writes it once`);
+      eq(counted(p, 'set', '6', 'done'), [0, 0, []], `${agent}: a change that neither puts a row back nor moves one out does not read the archive`);
+      fs.writeFileSync(p.closed, '{ not json');
+      eq([counted(p, 'set', '3', 'todo')[0], row(p, 'set', '1', '--note', 'again').status], [0, 1],
+        `${agent}: an archive that does not parse refuses only a change that needs it`);
+    }
   }
 };
