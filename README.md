@@ -1,6 +1,6 @@
 # Agent Plus
 
-A dependency of Claude Code Plus and Codex Plus: installing either one installs this too. Installed on its own it does nothing.
+A dependency of Claude Code Plus, Codex Plus and OpenCode Agent Plus: installing any of them installs this too. Installed on its own it does nothing.
 
 | Feature | Where |
 | --- | --- |
@@ -36,7 +36,7 @@ A dependency of Claude Code Plus and Codex Plus: installing either one installs 
 
 | Feature | What it adds to the agent's context | Interface features | Essential features | All features | Custom |
 | --- | --- | --- | --- | --- | --- |
-| Work plan | The plan's open rows each turn, reminders to keep the plan, and the descriptions of the plan tools, from a plugin Claude Code Plus and Codex Plus install into their agents | Off, plugin unloaded | On | On | `claudeCodePlus.workPlan`, `codexPlus.workPlan`, `opencodeAgentPlus.workPlan` |
+| Work plan | The plan's open rows each turn, reminders to keep the plan, and the descriptions of the plan tools, from a plugin Claude Code Plus, Codex Plus and OpenCode Agent Plus install into their agents | Off, plugin unloaded | On | On | `claudeCodePlus.workPlan`, `codexPlus.workPlan`, `opencodeAgentPlus.workPlan` |
 | Time-zone note | Your time zone, when it differs from the machine the agent runs on | Off | On | On | `claudeCodePlus.tellClaudeYourTimeZone`, `codexPlus.tellCodexYourTimeZone`, `opencodeAgentPlus.tellOpenCodeYourTimeZone` |
 | Conversation brief | A request to keep a summary of the conversation and where it stands | Off | Off | On | `claudeCodePlus.conversationBrief`, `codexPlus.conversationBrief`, `opencodeAgentPlus.conversationBrief` |
 | Wake-ups (Codex Plus) | A prompt the model scheduled, sent to its conversation when due | Off | Off | On | `codexPlus.wakeUps` |
@@ -52,7 +52,7 @@ In a running conversation, a mode change applies from the next message to the pl
 
 ## Install
 
-- From the marketplace: install Claude Code Plus or Codex Plus; VS Code installs this with it.
+- From the marketplace: install Claude Code Plus, Codex Plus or OpenCode Agent Plus; VS Code installs this with it.
 - From `.vsix` files: install this one first, then the extension that uses it.
 
 ```sh

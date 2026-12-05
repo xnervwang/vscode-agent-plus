@@ -1,7 +1,7 @@
 {
   "name": "agent-plus",
   "displayName": "Agent Plus",
-  "description": "Work plan sidebar, Conversations panel and Answer view shared by Claude Code Plus and Codex Plus.",
+  "description": "Work plan sidebar, Conversations panel and Answer view shared by Claude Code Plus, Codex Plus and OpenCode Agent Plus.",
   "version": "1.17.3",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
