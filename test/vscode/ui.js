@@ -3635,11 +3635,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await src('return src.removeSupervisor();');
   });
 
-  /* A later version of this extension is installed while the window runs this one, first from the window, as the
-     Extensions view and Install from VSIX do, then from the command line of the VS Code that runs it. The editor neither
-     restarts the extension nor tells it, so the extension shows a notice that the window runs the earlier version until
-     it is reloaded (src/update-notice.js). Last, the run's own package, now an earlier version, is installed back
-     without a notice. */
+  /* A later version of this extension is installed while the window runs an earlier one, first by the window's own
+     install command, as the Extensions view and Install from VSIX do, then from the command line of the VS Code that
+     runs it. The editor neither restarts the extension nor tells it, so the extension shows a notice that the window
+     runs the earlier version until it is reloaded (src/update-notice.js). */
   await step('update-notice', async () => {
     const ID = 'xnervwang.agent-plus';
     const running = () => call(`const e = vscode.extensions.getExtension('${ID}'); return e ? { version: e.packageJSON.version, active: e.isActive, pid: process.pid } : null;`);
@@ -3662,14 +3661,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       else check(cond, msg, detail);
     };
     const was = await running();
-    check(!!was && was.active && listed().includes(was.version), 'the window runs the version of this extension that is installed', { running: was, listed: listed() });
+    check(!!was && was.active && listed().includes(was.version), 'the window runs the installed version of this extension', { running: was, listed: listed() });
     if (!was || !was.active) return;
     if (!vsix || !fs.existsSync(vsix)) { check(false, 'the run\'s .vsix is there to repack as later versions', vsix); return; }
     if (refused()) { note(`the update notice is not checked: this machine refused to watch extensions.json (${refused()})`); return; }
     const bump = (n) => was.version.split('.').map((x, i, a) => (i === a.length - 1 ? String(Number(x) + n) : x)).join('.');
     const later = [bump(1), bump(2)];
 
-    /* The package of the run with another version in its manifest and its package.json. */
+    /* Copies the run's .vsix with another version written into its manifest and its package.json. */
     const cp = require('child_process');
     const py = process.platform === 'win32' ? 'python' : 'python3';
     const repack = (version) => {
@@ -3773,7 +3772,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       }
       const r4 = reloaded && await until(async () => { const r = await running().catch(() => null); return r && r.active && r; }, 60000, 1000);
       verdict(clicked && !!r4 && r4.version === was.version && r4.pid !== was.pid,
-        `its Reload Window button reloads the window, which runs ${was.version} again`, { clicked, host: !!host, running: r4 || null });
+        `after a click on Reload Window in the notice for ${later[1]}, a new extension host runs ${was.version}`, { clicked, host: !!host, running: r4 || null });
     } finally {
       if (!listed().every((v) => v === was.version)) cli(vsix, true);
       if (!reloaded) await reloadHere().catch(() => {});

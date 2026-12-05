@@ -31,7 +31,7 @@ module.exports = async ({ note, eq, tmp, root }) => {
     ['uninstalled, its entry gone', [entry('0.1.0', 'xnervwang.codex-plus')], ''],
     ['a later version it was told of before', [entry('1.17.5')], ''],
     ['two entries of it, and another extension of a higher version', [entry('1.17.1'), entry('1.18.0'), entry('9.0.0', 'other.thing')], '1.18.0'],
-    ['its id in other letter cases', [{ identifier: { id: 'XnervWang.Agent-Plus' }, version: '1.17.2' }], '1.17.2'],
+    ['its id capitalized differently', [{ identifier: { id: 'XnervWang.Agent-Plus' }, version: '1.17.2' }], '1.17.2'],
     ['a list that is not an array', { version: '9.0.0' }, ''],
   ];
   eq(cases.map(([, list]) => un.toTell(list, ID, '1.17.0', toldBefore)), cases.map(([, , want]) => want),
@@ -134,7 +134,7 @@ module.exports = async ({ note, eq, tmp, root }) => {
     eq([r.watching(), refusedAtStart.offered, refusedAtStart.logs.filter((l) => /EMFILE/.test(l)).length, whileGone, back.armed.length, back.offered,
       gone.armed.length, gone.timers.length, gone.logs.filter((l) => /ENOENT/.test(l)).length],
     [false, ['1.17.1'], 1, [1, 0], 2, ['1.17.1'], 1, 0, 1],
-    'a watch the machine refuses is logged once and the list is still read at the start; when a replaced file is not back yet, the watch is set '
+    'the module logs a refused watch once and still reads the list at the start; when a replaced file is not back yet, the watch is set '
       + 'again a moment later, and after five retries the module gives up and logs one line');
   }
 
@@ -167,10 +167,10 @@ module.exports = async ({ note, eq, tmp, root }) => {
       'on a real file, each later version is offered once, also after the file was replaced twice and when it is written in place; an earlier one is not');
   }
 
-  /* In src/host.js: the list of the window's profile, this build's version, and a reload offered with the version. */
+  /* How src/host.js starts the watch. */
   const hostText = fs.readFileSync(path.join(root, 'src', 'host.js'), 'utf8');
   eq([/updates = updateNotice\.create\(\{\s*file: updateNotice\.listFile\(context\.extensionPath, context\.globalStorageUri\.fsPath\), id: dependents\.SELF, running,\s*offer: \(version\) => offerReload\(`Agent Plus \$\{version\} is installed\. Reload the window once to start it; until then this window runs \$\{running\}\.`\)/.test(hostText),
     /onDidChange\([^)]*update/i.test(hostText)],
   [true, false],
-  'the host watches the list of the window\'s profile for a version later than its own and offers a reload naming it, and does not wait for an extensions event, which the editor does not send');
+  'the host watches the list of the window\'s profile for a version later than its own and offers a reload naming it, and does not wait for an extensions event');
 };

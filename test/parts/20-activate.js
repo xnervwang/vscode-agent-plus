@@ -242,7 +242,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     await wait(100);
     const trusted = installedSaid(r).map((m) => m[0]);
     r.close();
-    if (refused) note(`the update notice was not checked in a stand-in editor: this machine refused the watch (${refused[1]})`);
+    if (refused) note(`the host's update notice was not checked: this machine refused to watch extensions.json (${refused[1]})`);
     else {
       eq([later, same], [[[[said(bump(1)), 'Reload Window']], 1], [1, 1]],
         `with ${bump(1)} written into the list while ${here} runs, the window says so once and its Reload Window button runs workbench.action.reloadWindow; with ${here} written again it says nothing`);
