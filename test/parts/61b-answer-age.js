@@ -4,8 +4,7 @@
 
 'use strict';
 /*
- * The Answer view's row line says how long ago its question was asked. A pass of the Conversations tree that finds the
- * question unchanged redraws the page only when that age changes.
+ * The Answer view says how long ago the question was asked.
  */
 const path = require('path');
 
