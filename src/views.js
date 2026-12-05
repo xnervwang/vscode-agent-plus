@@ -349,6 +349,21 @@ function create(host, opts = {}) {
     drawnFor.set(sourceId, { at: Date.now(), drawn });
     return drawn;
   };
+  /* The conversations of each source in this window's tabs, worked out once per synchronous run and dropped on the next
+     microtask: the attention refresh asks about every conversation any window reports, each second. */
+  let tabSessions = null;
+  const inTabs = (sourceId, source) => {
+    if (!tabSessions) { tabSessions = new Map(); queueMicrotask(() => { tabSessions = null; }); }
+    let ids = tabSessions.get(sourceId);
+    if (!ids) {
+      ids = new Set();
+      for (const g of (vscode.window.tabGroups || {}).all || []) {
+        for (const t of g.tabs || []) { const id = sources.call(source, 'sessionForTab', [t], null); if (typeof id === 'string') ids.add(id); }
+      }
+      tabSessions.set(sourceId, ids);
+    }
+    return ids;
+  };
   const showsHere = (sourceId, sessionId) => {
     const source = registry.get(sourceId);
     if (!source) return false;
@@ -356,8 +371,7 @@ function create(host, opts = {}) {
     if (sources.call(source, 'isFocused', [sessionId], false) === true) return true;
     const shows = sources.optional(source, 'shows');
     if (shows) { try { if (shows(sessionId) === true) return true; } catch (_) { /* not shown */ } }
-    for (const g of (vscode.window.tabGroups || {}).all || []) for (const t of g.tabs || []) if (sources.call(source, 'sessionForTab', [t], null) === sessionId) return true;
-    return false;
+    return inTabs(sourceId, source).has(sessionId);
   };
   const revealHere = async (sourceId, sessionId, row) => {
     const source = registry.get(sourceId);

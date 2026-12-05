@@ -165,8 +165,9 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), needed = new Map();
   let names = [];
   try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled, needed }; }
-  /* On Windows a read can fail while that window renames its new copy into place; that read uses the kept copy
-     instead, so the window's conversations stay in the union. */
+  /* `kept` holds each file's parse with its inode, size and modification time, and a file with the same three is not
+     read again: every window reads every file each second. On Windows a read can fail while that window renames its new
+     copy into place; that read uses the kept copy instead, so the window's conversations stay in the union. */
   if (kept) for (const n of [...kept.keys()]) if (!names.includes(n)) kept.delete(n);
   /* With `dropAfter`, remove each file last written that long ago, going by the modification time of one that cannot be
      read, and keeping one whose modification time cannot be read either. */
@@ -179,9 +180,15 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   };
   for (const n of names) {
     if (!WINDOW.test(n)) continue;
+    const had = kept ? kept.get(n) : null;
+    let stamp = '';
+    if (kept) { try { const st = fs.statSync(path.join(dir, n)); stamp = `${st.ino}:${st.size}:${st.mtimeMs}`; } catch (_) { stamp = ''; } }
     let d;
-    try { d = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); if (kept) kept.set(n, d); }
-    catch (_) { d = kept ? kept.get(n) : null; if (!d) { if (dropAfter) dropped(n, mtime(n)); continue; } }
+    if (had && stamp && had.stamp === stamp) d = had.d;
+    else {
+      try { d = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); if (kept) kept.set(n, { stamp, d }); }
+      catch (_) { d = had ? had.d : null; if (!d) { if (dropAfter) dropped(n, mtime(n)); continue; } }
+    }
     if (dropAfter && dropped(n, d && Number.isFinite(d.at) ? d.at : mtime(n))) continue;
     if (!d || d.format !== FORMAT || !Array.isArray(d.items) || !(now - d.at < STALE_MS)) continue;
     live.add(n);

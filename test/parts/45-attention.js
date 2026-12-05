@@ -202,6 +202,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     two.close();
   }
 
+  /* A refresh asks a source about each of this window's tabs once, however many conversations the windows report. */
+  {
+    let views = null;
+    const b = boot(root, tmp, { viewOptions: { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100, attentionMs: 20,
+      attentionWarmupMs: 0, attentionBatchMs: 10 }, views: (h, o) => (views = require(path.join(root, 'src', 'views.js')).create(h, o)) });
+    const { vscode, control } = b;
+    let asked = 0;
+    const waiting = ['w1', 'w2', 'w3', 'w4'].map((id) => ({ sessionId: id, title: id, cwd: '/w', state: 'prompt', activity: 'waiting', running: true }));
+    b.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', listConversations: async () => [],
+      listAllConversations: async () => waiting, sessionForTab: (tab) => { asked++; return tab && tab.input && tab.input.sid ? tab.input.sid : null; } });
+    control.setTabs(['t1', 't2', 'w1'].map((sid) => ({ label: sid, input: { sid } })), 0);
+    for (let i = 0; i < 100 && views._parts.needs.all().length < 4; i++) await wait(30);
+    asked = 0;
+    views._parts.needs.refresh();
+    eq([views._parts.needs.all().length, asked], [4, 3], 'one refresh with four conversations reported asks about each of the three tabs once');
+    b.close();
+  }
+
   /* Titles in the shared files: a steward's gets its crown again, marks left in a title are taken out. */
   const tdir = path.join(tmp('titles'), 'attention');
   fs.mkdirSync(tdir, { recursive: true });
@@ -219,6 +237,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const good = fs.readFileSync(file, 'utf8');
     const ids = (r) => [...r.merged.values()].map((it) => it.sessionId);
     eq(ids(at.readAll(tdir, clock, kept)), ['s', 'o', 'p'], 'a window\'s file read whole is kept');
+    const real = fs.readFileSync;
+    let reads = 0;
+    fs.readFileSync = (p, ...rest) => { if (p === file) reads++; return real.call(fs, p, ...rest); };
+    let again, rewritten;
+    try {
+      again = ids(at.readAll(tdir, clock, kept));
+      const unchanged = reads;
+      fs.writeFileSync(file, good.replace('"Plain', '"Plainer'));
+      rewritten = [unchanged, [...at.readAll(tdir, clock, kept).merged.values()].map((it) => it.title).pop(), reads];
+    } finally { fs.readFileSync = real; }
+    eq([again, rewritten], [['s', 'o', 'p'], [0, 'Plainer', 1]], 'a file that has not changed is not read again, and one that has is');
+    fs.writeFileSync(file, good);
+    at.readAll(tdir, clock, kept);
     fs.writeFileSync(file, good.slice(0, 20));
     eq([ids(at.readAll(tdir, clock, kept)), ids(at.readAll(tdir, clock))], [['s', 'o', 'p'], []],
       'a read of it that fails uses the copy last read whole, so its conversations stay; with nothing kept they drop out');
