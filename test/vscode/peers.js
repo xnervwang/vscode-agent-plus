@@ -352,10 +352,11 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
     if (!good) c.failures.push(what);
     return good;
   };
-  const run = async (c, fn) => {
+  const run = async (c, fn, after) => {
     if (only && !only.test(c.name)) return;
     console.log(`\n── ${c.name}`);
     try { await fn(); } catch (e) { ok(c, false, 'ran to its end', String((e && e.stack) || e).split('\n').slice(0, 4).join(' | ')); }
+    if (after) { try { await after(); } catch (e) { c.note = [c.note, `tidying up after it failed: ${(e && e.message) || e}`].filter(Boolean).join('; '); } }
     if (c.result === 'not run') c.result = c.failures.length ? 'fail' : 'pass';
   };
   const send = (from, to, text) => within(() => from.agent.m.send(page, from.agent.handle, from.key, to.key, text), 120000, `${from.agent.label}: send()`);
@@ -589,8 +590,10 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       console.log(`\n── ${c.name}: not run, as ${c.note}`);
       continue;
     }
+    let tidy = false, supNow = null;
     await run(c, async () => {
       const sup = await supervisorOf(S);
+      supNow = sup;
       const short = sup.title.split(' ')[0];
 
       /* The user ticks the conversation for the supervisor, which leads it. */
@@ -653,24 +656,36 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       await look(`${c.name}-told`, `The editor shows the ${S.label} conversation "${sup.title}" in front. Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user" and says that "${to.title}" finished a turn the user started by typing in it directly, not through the supervisor, quoting "${typed}". Above it are the supervisor's earlier turns, among them its supervise_relay and supervise_peek calls. Nothing in the page is cut off, and there is no error text.`);
 
       /* The supervisor changes its own list, which needs the user's message in the supervisor conversation to be under
-         30 minutes old; the first message, typed when it was opened, is one. */
+         30 minutes old; the first message, typed when it was opened, is one. A supervisor left with no conversation is
+         one no more, and Claude Code Plus refuses its requests, so it ticks one more conversation and unticks it while
+         it still has the first, then unticks the first. */
       const userAt = (attentionOf(sup.key) || {}).lastUserAt || 0;
       if (Date.now() - userAt >= SAID_MS) c.note = [c.note, `the user's last message in ${sup.title} is more than 30 minutes old, so Claude Code Plus refuses a change of its list`].filter(Boolean).join('; ');
-      const off = async (what) => {
-        const r = await tool(sup, 'manage', () => S.m.manage(page, S.handle, sup.key, to.key, 'drop'));
-        ok(c, typeof r === 'string' && /^Done: /.test(r), `supervise_manage drop answers done${what}`, r);
-        let now = [];
-        const gone = await until(async () => { now = await stewardsNow(to); return isOn(now, sup) ? null : true; }, 15000, 300);
-        ok(c, !!gone, `and Agent Plus names ${sup.title} no more among the supervisors of ${to.title}`, now);
-      };
-      await off('');
-      const back = await tool(sup, 'manage', () => S.m.manage(page, S.handle, sup.key, to.key, 'take'));
+      const extra = conv(S, 'A');
+      const back = await tool(sup, 'manage', () => S.m.manage(page, S.handle, sup.key, extra.key, 'take'));
       ok(c, typeof back === 'string' && /^Done: /.test(back), 'supervise_manage take answers done', back);
       let now = [];
-      const again = await until(async () => { now = await stewardsNow(to); return isOn(now, sup); }, 15000, 300);
-      ok(c, !!again, `and Agent Plus names ${sup.title} among the supervisors of ${to.title} again`, now);
-      /* Off the list once more, so the next cell finds the conversation as this one did. */
-      await off(' again, leaving the conversation as the cell found it');
+      const again = await until(async () => { now = await stewardsNow(extra); return isOn(now, sup); }, 15000, 300);
+      ok(c, !!again, `and Agent Plus names ${sup.title} among the supervisors of ${extra.title}`, now);
+      const off = async (x, what) => {
+        const r = await tool(sup, 'manage', () => S.m.manage(page, S.handle, sup.key, x.key, 'drop'));
+        ok(c, typeof r === 'string' && /^Done: /.test(r), `supervise_manage drop answers done${what}`, r);
+        let left = [];
+        const gone = await until(async () => { left = await stewardsNow(x); return isOn(left, sup) ? null : true; }, 15000, 300);
+        ok(c, !!gone, `and Agent Plus names ${sup.title} no more among the supervisors of ${x.title}`, left);
+      };
+      await off(extra, ` for ${extra.title}`);
+      await off(to, ` for ${to.title}, leaving it as the cell found it`);
+      tidy = true;
+    }, async () => {
+      /* A cell that stopped part way may have left its supervisor on the conversations, which would keep the next cell's
+         supervisor from leading them; it is taken off them here if it can be, and the cell says so if it cannot. */
+      if (tidy || !supNow) return;
+      for (const x of [to, conv(S, 'A')]) {
+        try { await tool(supNow, 'manage', () => S.m.manage(page, S.handle, supNow.key, x.key, 'drop'), 60000); } catch (_) { /* said below */ }
+        const left = await stewardsNow(x).catch(() => []);
+        if (isOn(left, supNow)) c.note = [c.note, `${supNow.title} is still among the supervisors of ${x.title}, which the next cells may run into`].filter(Boolean).join('; ');
+      }
     });
   }
 }
