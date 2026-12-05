@@ -52,7 +52,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
     {
       const p = fresh('turns', plan);
       const first = inject(p);
+      const old = new Date((Math.floor(Date.now() / 1000) - 3600) * 1000);
+      fs.utimesSync(p.side('.injected'), old, old);
       const second = inject(p);
+      const keptAt = Math.round(fs.statSync(p.side('.injected')).mtimeMs);
       const aged = JSON.parse(JSON.stringify(plan));
       aged.nodes[0].since = iso(now - 3 * 3600);
       p.write(aged);
@@ -60,6 +63,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
       aged.nodes[2].title = 'Later, but sooner';
       p.write(aged);
       const fourth = inject(p);
+      eq([keptAt, fs.statSync(p.side('.injected')).mtimeMs > old.getTime()], [old.getTime(), true],
+        `${agent}: what was last shown is not written again while the plan is unchanged, and is once it changes`);
       eq([FULL.test(first), /Ship it/.test(first), fs.existsSync(p.side('.injected'))], [true, true, true],
         `${agent}: a conversation's first injection is the whole block, and the hook keeps what it showed beside the plan`);
       eq([second.split('\n').length, /^This conversation's work plan/.test(second), /has not changed/.test(second),
