@@ -129,7 +129,7 @@ function create(host, opts = {}) {
   };
   let viewRead = { sourceId: '', session: '', file: '' };
   /* A setting that turns a source's plans on or off changes what its planPath gives without changing any file, and the
-     source says so only with onDidChangeConversations. */
+     source reports it only by firing onDidChangeConversations. */
   const planPathMoved = (id) => {
     if (focus.sourceId === id && viewRead.sourceId === id && viewRead.session === focus.sessionId
       && planFileFor(id, focus.sessionId) !== viewRead.file) return [id, focus.sessionId];

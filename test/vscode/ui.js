@@ -1338,9 +1338,9 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       await unhover();
       box = await barIn(THEMES.hcLight);
       await look('plan-bar-hc-light', barLook(THEMES.hcLight), box);
-      /* The pointer stays inside the bar's own page: the page gets no event when the pointer leaves it, so the bar
-         would keep its hover border and its list open in the pictures that follow. It is moved by coordinates, as
-         hovering an element of the page first scrolls the element into view. */
+      /* The bar's own page gets no event when the pointer leaves it, so the bar would keep its hover border and its
+         list open in the pictures that follow. The pointer is moved by coordinates, as hovering an element of the page
+         first scrolls the element into view. */
       {
         const f = await barFrame();
         const at = f && await f.frameElement().then((e) => e.boundingBox()).catch(() => null);
