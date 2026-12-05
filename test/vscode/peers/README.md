@@ -90,7 +90,7 @@ A real module must send on the native channel. An outcome of `native` fails its 
 |---|---|
 | `bypass` | `setInbound()` sets `Claude Code A` to `{ mode: 'bypass' }`, then `OpenCode B` sends to it. The outcome must be `drafted`. In `draft()`, the first line must be `Message from "<sender title>" (<sender key>), not from the user:`, followed by the message text. `lastReceived()` and `lastUserAt` must keep their values from before the send. `setInbound()` then restores `{ mode: 'default' }`. |
 | `limit` | The runner sets `agentPlus.messages.maxInARow` to `1` and waits for the window to write `1` to `~/.agent-work-plan/messages/pairs.json`. `OpenCode A` then sends twice to `Codex A`. The first message must be `submitted` and shown. The second must be `refused`; if `send()` gives a reason, it must name `maxInARow`. The receiver must still show the first message. The runner restores the setting afterwards. |
-| `supervisor` | The module that provides `supervise()` makes its `B` conversation the supervisor of `OpenCode A` (Claude Code Plus cannot yet supervise a Codex conversation). Agent Plus's `stewardsOf()` must name that conversation. Its message to `OpenCode A` must be `submitted` and shown with `kind` set to `supervisor` and the purple bar of a supervisor's own message (`#c084fc` in a dark theme, `#7c3aed` in a light one), not the supervisor's title colour. The turn must meet the same attention file checks as the pairs. If no module provides `supervise()`, the runner reports the cell as not run. |
+| `supervisor` | The module that provides `supervise()` makes its `B` conversation the supervisor of `OpenCode A`. Agent Plus's `stewardsOf()` must name that conversation. Its message to `OpenCode A` must be `submitted` and shown with `kind` set to `supervisor` and the purple bar of a supervisor's own message (`#c084fc` in a dark theme, `#7c3aed` in a light one), not the supervisor's title colour. The turn must meet the same attention file checks as the pairs. If no module provides `supervise()`, the runner reports the cell as not run. |
 
 ### Supervisors of other agents
 
@@ -107,6 +107,7 @@ the Supervisor column below as the user's first message.
 | `codex-supervises-opencode-plus` | `Codex supervisor` | `OpenCode B` |
 | `opencode-plus-supervises-codex` | `OpenCode supervisor` | `Codex B` |
 | `opencode-plus-supervises-claude-code` | `OpenCode supervisor` | `Claude Code A` |
+| `claude-code-supervises-codex` | `Claude Code supervisor` | `Codex B` |
 
 A cell runs only if Agent Plus lists both core features, `'supervise'` and `'confirmRequest'`, and each module provides
 the members the cell needs (see "What a module gives"):
@@ -114,6 +115,10 @@ the members the cell needs (see "What a module gives"):
 - the supervisor's module: `manage`, `relay`, `peek` and `lastNotice`;
 - the looked-after conversation's module: `say`;
 - the Claude Code module: `supervise`, with `supervisesAnyAgent` set.
+
+The plan question and permission prompt steps run only with the real Claude Code module, as the stand-in sends no
+such notices; the permission prompt step also needs `waitOnPermission` and `endPermission` from the looked-after
+conversation's module. A step that does not run is named in the cell's note.
 
 Otherwise the runner reports the cell as not run and names each missing member and its module.
 
@@ -125,7 +130,10 @@ Each cell runs these steps in order:
 | Pass on | `relay()` sends a message for the user and must return the `supervise_relay` tool's answer, starting with `Sent: `. `lastReceived()` must return the message with `kind` set to `supervisor`, a `label` containing the supervisor's title, and the supervisor's purple bar. Agent Plus counts the message as the user's own (see `docs/protocol.md`, `lastTurnByUser` under Conversations and User message time under Messages in a row). The turn it starts must advance `lastUserAt` in the attention file. The file must not report `lastTurnByUser` as `false`. |
 | Peek | `peek()` must name the conversation by its title in quotes. An answer of `Not done` fails the check. The `latest reply:` line must be followed by a reply; `(none found)` fails the check. The reply is to the message the supervisor passed on, which counts as the user's last message. |
 | Notice | `say()` types a line into the conversation. The attention file must report the turn as the user's. Within 90 seconds after `say()` returns, `lastNotice()` must return a new notice that starts with `Supervisor notice from `, contains the conversation's session ID and quotes the line typed. Agent Plus's supervisor skill (`shared/plugin/skills/supervisor/SKILL.md`) describes this notice under "A turn the user typed directly". |
-| List | After `manage(..., 'drop')`, `stewardsOf()` must no longer list the supervisor. After `manage(..., 'take')`, it must list the supervisor again. Both `manage()` calls must answer `Done: `. Claude Code Plus makes either change only if the user's latest message in the supervisor conversation is less than 30 minutes old. If the message is older, the runner notes this in the result. Each cell ends with a final `drop`. `Claude Code A` is looked after in two cells, so the runner takes it off the supervisor's list at the end of each cell. |
+| Plan question | The runner adds a row to the looked-after conversation's plan, at the path `planPathOf()` returns, in `waiting` with `waitingOn` `user`, a question naming the conversation and the supervisor, and `opened`, `since` and `asked` set to the current time, written to a temporary file and renamed into place. Within 90 seconds, `lastNotice()` must return a notice that starts with `Supervisor notice from `, contains the conversation's session ID and quotes the question. The runner then puts the plan back as it was. |
+| Permission prompt | `waitOnPermission()` leaves the conversation waiting on a permission prompt. Within 90 seconds, `lastNotice()` must return a notice that contains the conversation's session ID and `only the user can answer it there`, Claude Code Plus's words for a prompt in another agent's window. A message passed on with `relay()` meanwhile must not be answered `Sent` or `Queued`. `endPermission()` then ends the prompt. |
+| Bare id | Only for a looked-after conversation of Codex or OpenCode, and only when the Claude Code module sets `refusesBareIds`. `manage(..., 'take')` with the conversation's session ID alone, without its source ID, must not answer `Done: ` and must name the conversation's key. |
+| List | After `manage(..., 'drop')`, `stewardsOf()` must no longer list the supervisor. After `manage(..., 'take')`, it must list the supervisor again. Both `manage()` calls must answer `Done: `. Claude Code Plus makes either change only if the user's latest message in the supervisor conversation is less than 30 minutes old. If the message is older, the runner notes this in the result. Each cell ends with a final `drop`. `Claude Code A` and `Codex B` are each looked after in two cells, so the runner takes the conversation off the supervisor's list at the end of each cell. |
 
 ## What a module gives
 
@@ -149,6 +157,9 @@ A module file exports an object with these members:
 | `relay(page, handle, supKey, key, text)` | Optional. Works like `manage()` but calls `supervise_relay` to pass `text` on to `key` for the user. |
 | `peek(page, handle, supKey, key)` | Optional. Works like `manage()` but calls `supervise_peek` to read the title, state, plan and latest reply of `key`. |
 | `lastNotice(page, handle, supKey)` | Optional. Returns a `Promise` for the text of the newest supervisor notice or hand-off on the page for `supKey`, including its first line. The result is `null` if the page has neither. A notice starts with `Supervisor notice from `. A hand-off starts with `Handoff from `. |
+| `waitOnPermission(page, handle, key)` | Optional. Leaves the conversation waiting on a permission prompt, as when its agent asks the user to approve a tool call. Returns a `Promise` that resolves once Agent Plus lists the conversation with `waitingFor` of kind `permission`. In the cells with a supervisor of another agent, the looked-after conversation's module provides this member for the permission prompt step. |
+| `endPermission(page, handle, key)` | Optional. Ends the prompt `waitOnPermission()` left open, by denying it or by stopping the turn, and returns a `Promise` that resolves once the turn is over. |
+| `refusesBareIds` | Optional, for the Claude Code module. Set to `true` once Claude Code Plus refuses a supervisor's request that names another agent's conversation by its session ID alone. |
 | `ready(page, handle)` | Optional. Called once for each module after the window opens and before any conversation does. Use it to close what the extension shows on a first start, such as a dialog that would cover the window for the other modules. Returns a `Promise`. |
 | `standIn` | Optional. Set to `true` only for stand-ins. |
 
@@ -166,7 +177,8 @@ Each call has a time limit:
 | `manage()`, `relay()`, `peek()` | 3 minutes |
 | `start()`, `send()` | 2 minutes |
 | `ready()` | 60 seconds |
-| `open()`, `say()` | 150 seconds |
+| `open()`, `say()`, `waitOnPermission()` | 150 seconds |
+| `endPermission()` | 2 minutes |
 | `lastReceived()`, `draft()`, `lastNotice()` | 40 seconds |
 | `settings()`, `stop()`, `setInbound()`, `supervise()` | 30 seconds |
 

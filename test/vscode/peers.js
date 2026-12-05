@@ -13,10 +13,11 @@
  * the runner checks what the receiving conversation shows and what Agent Plus's attention file says of the turn it
  * started. Three cells more: a receiver that bypasses permission prompts gets the message in its input box
  * only, a supervisor's message is drawn as one, and with agentPlus.messages.maxInARow at 1 the second message in a row
- * is refused. Four cells have a Codex or an OpenCode conversation supervise a conversation of another agent: the user's
- * tick makes it the lead, it passes a message on for the user, peeks at the reply, is told when the user types in the
- * conversation directly, and takes the conversation off its list and back (peers/README.md, "Supervisors of other
- * agents"); Claude Code Plus's window carries out what such a supervisor asks.
+ * is refused. Five cells have a conversation supervise a conversation of another agent: the user's tick makes it the
+ * lead, it passes a message on for the user, peeks at the reply, is told when the user types in the conversation
+ * directly, when a row of its plan asks the user something and when it waits on a permission prompt, and takes the
+ * conversation off its list and back (peers/README.md, "Supervisors of other agents"); Claude Code Plus's window carries
+ * out what such a supervisor asks.
  *
  * An agent whose module is not given, by its flag or its AGENT_PLUS_PEER_* variable, is played by its stand-in in
  * peers/. --cells (or AGENT_PLUS_PEER_CELLS) runs only the cells whose names match. The results go to <out>/peers.md
@@ -48,9 +49,14 @@ const MEMBERS = ['extensions', 'start', 'settings', 'stop', 'open', 'send', 'las
 /* The cells where another agent's conversation supervises: [supervisor's agent, looked-after conversation's agent], and
    which conversation of each agent is looked after. The supervisors are conversations of their own, opened for these
    cells, so that none is on another's list. */
-const SUPERVISES = [['codex', 'claude-code'], ['codex', 'opencode-plus'], ['opencode-plus', 'codex'], ['opencode-plus', 'claude-code']];
+const SUPERVISES = [['codex', 'claude-code'], ['codex', 'opencode-plus'], ['opencode-plus', 'codex'], ['opencode-plus', 'claude-code'], ['claude-code', 'codex']];
 const LOOKED_AFTER = { 'claude-code': 'A', codex: 'B', 'opencode-plus': 'B' };
 const SUPERVISOR_MEMBERS = ['manage', 'relay', 'peek', 'lastNotice'];
+/* What a looked-after conversation's module gives for the permission prompt part of a cell. */
+const WAIT_MEMBERS = ['waitOnPermission', 'endPermission'];
+/* Claude Code Plus's words in a notice for another agent's conversation that waits on a prompt (src/steward-view.js
+   otherWait there). */
+const ONLY_USER = 'only the user can answer it there';
 /* The core features the cells need (docs/protocol.md, "Supervisors in any agent"). */
 const SUPERVISOR_FEATURES = ['supervise', 'confirmRequest'];
 const NOTICE = 'Supervisor notice from ';
@@ -571,6 +577,55 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
   const tool = (s, name, fn, ms = 180000) => within(fn, ms, `${s.agent.label}: ${name}()`);
   /* The part of a supervise_peek answer after its "latest reply:" line (peeking.py). */
   const latestIn = (said) => { const lines = String(said || '').split('\n'); const i = lines.indexOf('latest reply:'); return i < 0 ? '' : lines.slice(i + 1).join('\n').trim(); };
+  const noteOn = (c, what) => { c.note = [c.note, what].filter(Boolean).join('; '); };
+  const writeAtomic = (file, text) => { const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, text); fs.renameSync(tmp, file); };
+  /* The newest notice to `sup` that names `to` and has every string of `has` in it, or null after `ms`. */
+  const noticeWith = async (sup, to, has, ms = 90000) => {
+    let notice = null;
+    const told = await until(async () => {
+      notice = await tool(sup, 'lastNotice', () => sup.agent.m.lastNotice(page, sup.agent.handle, sup.key), 40000).catch(() => null);
+      const t = typeof notice === 'string' ? notice.trim() : '';
+      return t.startsWith(NOTICE) && t.includes(to.sessionId) && has.every((x) => t.includes(x)) ? t : null;
+    }, ms, 1500);
+    return { told, notice };
+  };
+  /* A row of `to`'s plan waits on the user with a question, written as the plan's row command writes one; the lead
+     is told of the question. The plan is put back as it was afterwards. */
+  const askedOnPlan = async (c, sup, to) => {
+    const plan = await call(`${CORE} return typeof core.planPathOf === 'function' ? core.planPathOf(arg[0], arg[1]) : '';`, [to.agent.id, to.sessionId]).catch(() => '');
+    if (!plan || !path.isAbsolute(plan)) { noteOn(c, `Agent Plus gives no plan path for ${to.title}, so no question was put on its plan`); return; }
+    let before = null;
+    try { before = fs.readFileSync(plan, 'utf8'); } catch (_) { before = null; }
+    let doc = null;
+    try { doc = before ? JSON.parse(before) : null; } catch (_) { doc = null; }
+    if (!doc || !Array.isArray(doc.nodes)) doc = { format: 1, nodes: [] };
+    const question = `Should ${to.title} run the slow test again before it reports to ${sup.title}?`;
+    const at = new Date().toISOString();
+    doc.nodes.push({ title: 'Report the checks', state: 'waiting', waitingOn: 'user', question, opened: at, since: at, asked: at });
+    fs.mkdirSync(path.dirname(plan), { recursive: true });
+    writeAtomic(plan, JSON.stringify(doc, null, 2));
+    try {
+      const { told, notice } = await noticeWith(sup, to, [question]);
+      ok(c, !!told, `${sup.title} gets a notice that names ${to.title} and quotes the question a row of its plan puts to the user`, notice);
+    } finally {
+      if (before === null) fs.rmSync(plan, { force: true }); else writeAtomic(plan, before);
+    }
+  };
+  /* `to` waits on a permission prompt: the lead is told that only the user can answer it in that window, and a message
+     passed on meanwhile is not sent. The module denies the request afterwards. */
+  const waitsOnPermission = async (c, sup, to, short) => {
+    const T = to.agent;
+    await tool(to, 'waitOnPermission', () => T.m.waitOnPermission(page, T.handle, to.key), 150000);
+    try {
+      const { told, notice } = await noticeWith(sup, to, [ONLY_USER]);
+      ok(c, !!told, `${sup.title} gets a notice that ${to.title} waits on a permission prompt that only the user can answer in its window`, notice);
+      const text = `${short} asks for you: carry on once the command is approved.`;
+      const said = await tool(sup, 'relay', () => sup.agent.m.relay(page, sup.agent.handle, sup.key, to.key, text));
+      ok(c, typeof said === 'string' && !/^(Sent|Queued)/.test(said), 'while the prompt is open, supervise_relay does not send the message or queue it', said);
+    } finally {
+      try { await tool(to, 'endPermission', () => T.m.endPermission(page, T.handle, to.key), 120000); } catch (e) { noteOn(c, `endPermission failed: ${(e && e.message) || e}`); }
+    }
+  };
   for (const [sid, tid] of SUPERVISES) {
     const S = byId[sid], T = byId[tid];
     const to = conv(T, LOOKED_AFTER[tid]);
@@ -654,6 +709,23 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       ok(c, !!told, `${sup.title} gets a notice from Claude Code Plus that names ${to.title} and quotes what the user typed there`, { prior, newest: notice });
       await show(sup);
       await look(`${c.name}-told`, `The editor shows the ${S.label} conversation "${sup.title}" in front. Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user" and says that "${to.title}" finished a turn the user started by typing in it directly, not through the supervisor, quoting "${typed}". Above it are the supervisor's earlier turns, among them its supervise_relay and supervise_peek calls. Nothing in the page is cut off, and there is no error text.`);
+
+      /* A question for the user on the conversation's plan, and a permission prompt it waits on. The stand-in for Claude
+         Code does not play Claude Code Plus's notices of either. */
+      if (cc.standIn) noteOn(c, 'the Claude Code module is the stand-in, which sends no notice of a plan question or a permission prompt');
+      else {
+        await askedOnPlan(c, sup, to);
+        const lacks = WAIT_MEMBERS.filter((m) => typeof T.m[m] !== 'function');
+        if (lacks.length) noteOn(c, `the ${T.label} module gives no ${lacks.join(' or ')}, so the permission prompt part was not run`);
+        else await waitsOnPermission(c, sup, to, short);
+      }
+
+      /* A bare session id of another agent's conversation is not taken as a Claude Code conversation: Claude Code Plus
+         refuses it and names the key to give. Run when the Claude Code module says its extension does so. */
+      if (T.id !== 'claude-code' && cc.m.refusesBareIds === true) {
+        const bare = await tool(sup, 'manage', () => S.m.manage(page, S.handle, sup.key, to.sessionId, 'take'));
+        ok(c, typeof bare === 'string' && !/^Done: /.test(bare) && bare.includes(to.key), `supervise_manage take with the bare session id of ${to.title} is refused, naming ${to.key}`, bare);
+      }
 
       /* The supervisor changes its own list, which needs the user's message in the supervisor conversation to be under
          30 minutes old; the first message, typed when it was opened, is one. A supervisor left with no conversation is
