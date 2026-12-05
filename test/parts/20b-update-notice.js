@@ -152,6 +152,8 @@ module.exports = async ({ note, eq, tmp, root }) => {
     put('1.17.0');
     const offered = [], logs = [];
     const w = un.create({ file, id: ID, running: '1.17.0', offer: (v) => offered.push(v), log: (m) => logs.push(m), settleMs: 100 });
+    /* fs.watch on macOS starts watching when the event loop next polls, so a change made before then is not seen. */
+    await pause(200);
     const steps = [];
     for (const [v, inPlace] of [['1.17.1'], ['1.17.2'], ['1.17.2', true], ['1.18.0', true], ['1.16.9']]) {
       put(v, inPlace);
