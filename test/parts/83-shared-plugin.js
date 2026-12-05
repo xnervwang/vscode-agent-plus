@@ -121,7 +121,7 @@ print(json.dumps(missing))`, path.join(shared, 'hooks'), shared, JSON.stringify(
 
   const imageTests = {};
   for (const agent of AGENTS) {
-    for (const hook of ['changes.py', 'resume-work-plan.py', 'tell-time-zone.py', 'tell-reply-images.py', 'tell-message-from.py']
+    for (const hook of ['changes.py', 'resume-work-plan.py', 'tell-time-zone.py', 'tell-reply-images.py', 'tell-message-from.py', 'hook_runner.py']
       .filter((h) => !ONLY[h] || ONLY[h].includes(agent))) {
       const r = run([path.join(hooksOf[agent], hook), '--selftest'], '', { TZ: 'UTC' });
       if (hook === 'tell-reply-images.py') imageTests[agent] = r.stdout.split('\n');

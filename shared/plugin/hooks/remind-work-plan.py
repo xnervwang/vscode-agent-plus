@@ -27,7 +27,7 @@ import json
 import os
 import sys
 
-sys.dont_write_bytecode = True
+sys.dont_write_bytecode = not getattr(sys, "pycache_prefix", None)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import (REMIND_EVENT, TURN_FIELD, any_in, event_calls, keeps_plan, plan_file, read_payload, read_turn,
