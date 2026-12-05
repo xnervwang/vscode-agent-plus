@@ -2769,8 +2769,8 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     }
     await slClose();
     await sl.evaluate(() => { const g = document.querySelector('.sl-section[data-key^="group:"]'); if (g) g.scrollIntoView({ block: 'start' }); });
-    /* Leave through the group's list padding, which is not a row, once the scroll is done: the webview keeps the
-       pointer's last position, and a row that ends up under it would take the hover. */
+    /* Once the scroll is done, the pointer leaves the list from the group's list padding, where there is no row: the
+       webview keeps the pointer's last position, and a row that ends up under it would take the hover. */
     await sl.locator('.sl-section[data-key^="group:"] > .sl-list').hover({ position: { x: 1, y: 1 } });
     await page.mouse.move(5, 5);
     await sleep(300);
