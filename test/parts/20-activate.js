@@ -204,10 +204,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   }
 
   /*
-   * A later version written into the list of installed extensions while this one runs (src/update-notice.js), and the
-   * same version written again: the editor replaces the file, so it is replaced here too. Restricted Mode watches
-   * nothing until the workspace is trusted. And when the update button above installs a later Agent Plus, only the
-   * watch announces it.
+   * The host's update notice (src/update-notice.js). Each write puts a new extensions.json in place of the old one, as
+   * the editor does.
    */
   {
     const pkg = require(path.join(root, 'package.json'));
@@ -249,7 +247,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       eq([later, same], [[[[said(bump(1)), 'Reload Window']], 1], [1, 1]],
         `with ${bump(1)} written into the list while ${here} runs, the window says so once and its Reload Window button runs workbench.action.reloadWindow; with ${here} written again it says nothing`);
       eq([untrusted, trusted], [0, [said(bump(2))]],
-        'in Restricted Mode the list is not watched, and trusting the workspace reads it and says which later version is installed');
+        'in Restricted Mode the list is not watched; once the workspace is trusted, the window reads it and says which later version is installed');
     }
 
     /* The update button of a dependent speaking a newer protocol, with VS Code writing the list as it installs. */

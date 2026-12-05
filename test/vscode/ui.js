@@ -12,8 +12,7 @@
  *   main         the helper and the stand-in source in source/, through which each step makes the conversations it
  *                needs: the first-install notices, the request limit, the Conversations view's dots, envelopes and
  *                rows, the Answer view, briefs, the Work plan view, notifications and their count, the token mode,
- *                the view settings and Show Status; last, the notice that a later version of Agent Plus is installed
- *                while the window runs this one
+ *                the view settings and Show Status; last, the update notice
  *   restricted   the same two in Restricted Mode
  *
  * The feature list check reads three helpers in each step: setting() and exec(), and viaUi(), which names the command
@@ -3640,8 +3639,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
      Extensions view and Install from VSIX do, then from the command line of the VS Code that runs it. The editor neither
      restarts the extension nor tells it, so the extension shows a notice that the window runs the earlier version until
      it is reloaded (src/update-notice.js). Last, the run's own package, now an earlier version, is installed back
-     without a notice, and the Reload Window button of the last notice reloads the window, which runs that package
-     again. */
+     without a notice. */
   await step('update-notice', async () => {
     const ID = 'xnervwang.agent-plus';
     const running = () => call(`const e = vscode.extensions.getExtension('${ID}'); return e ? { version: e.packageJSON.version, active: e.isActive, pid: process.pid } : null;`);
@@ -3667,7 +3665,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!was && was.active && listed().includes(was.version), 'the window runs the version of this extension that is installed', { running: was, listed: listed() });
     if (!was || !was.active) return;
     if (!vsix || !fs.existsSync(vsix)) { check(false, 'the run\'s .vsix is there to repack as later versions', vsix); return; }
-    if (refused()) { note(`a later version installed while the window runs is not checked: this machine refused to watch extensions.json (${refused()})`); return; }
+    if (refused()) { note(`the update notice is not checked: this machine refused to watch extensions.json (${refused()})`); return; }
     const bump = (n) => was.version.split('.').map((x, i, a) => (i === a.length - 1 ? String(Number(x) + n) : x)).join('.');
     const later = [bump(1), bump(2)];
 
@@ -3693,7 +3691,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return r.status === 0 ? { file: dst } : { error: `${r.status} ${(r.stderr || '').slice(0, 300)}` };
     };
     const packed = later.map(repack);
-    check(packed.every((p) => p.file), `the package is made again as ${later.join(' and ')}`, packed);
+    check(packed.every((p) => p.file), `the run's .vsix is repacked as ${later.join(' and ')}`, packed);
     if (!packed.every((p) => p.file)) return;
 
     const [tool] = require('@vscode/test-electron').resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true });
@@ -3758,7 +3756,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         && !all3.some((n) => n.text.startsWith(`Agent Plus ${was.version} is installed.`)),
         `with ${was.version} installed back over ${later[1]}, no new notice appears`, { install: back.said, listed: listed(), notices: all3 });
 
-      /* 4: Reload Window on the notice of the last version told. */
+      /* 4: the Reload Window button on the second notice. */
       const before = Date.now();
       const clicked = await page.evaluate((text) => {
         const n = [...document.querySelectorAll('.notification-list-item')].find((e) => e.offsetParent && e.innerText.includes(text));
