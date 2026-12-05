@@ -84,7 +84,7 @@ def recipients(to, found):
 
 def typed_at(sid, path=None, cwds=()):
     """The epoch milliseconds of the user's last message in Claude Code conversation `sid`, from its transcript; 0 if
-    none is found. The transcript is looked for first under `cwds`, the folders of its session records."""
+    none is found. It looks for the transcript first under `cwds`, the folders of its session records."""
     try:
         import peeking
         path = path or peeking.transcript(sid, cwds)

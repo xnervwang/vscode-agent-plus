@@ -193,7 +193,8 @@ both = messaging.last_users_at(keys, home)
 calls = len(listed)
 print(json.dumps([both, calls, [messaging.last_user_at(k, home) for k in keys]]))`, [attention]);
     eq(users, [{ 'claude-code:a': 9, 'claude-code:b': 7, 'claude-code:c': 0 }, 1, [9, 7, 0]],
-      'last_users_at() reads the attention files once for several conversations and gives what last_user_at() gives for each');
+      'last_users_at() reads the attention files once for several conversations, with the same result for each as '
+        + 'last_user_at()');
   }
 
   /* ── steward.py for a supervisor of each agent ── */

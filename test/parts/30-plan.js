@@ -97,7 +97,6 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
       'a doing row gives its duration before the time it was opened, since a narrow view cuts a description from its end; a todo row shows only the time it was opened');
   }
 
-  /* The archive beside a plan is parsed again only when it has changed, and the rows taken from it are copies. */
   {
     const adir = tmp('archived-plans');
     const pfile = path.join(adir, 'a.json');
@@ -121,7 +120,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
       const fourth = plan.readPlanAt(pfile, 'a', plan.MAX_PLAN_BYTES, kept);
       eq([first.nodes[0].title, second.title, unchanged, third.nodes[0].title, fourth.nodes[0].title, archiveReads],
         ['Old work', 'two', 1, 'Old work', 'Older work, longer', 2],
-        'a plan written again reuses its unchanged archive\'s rows without reading the archive, a row changed by a reader leaves them as they were, and a changed archive is read again');
+        'a plan written again reuses its unchanged archive\'s rows without reading the archive; a reader that '
+        + 'changes a row it was given does not change the kept rows; a changed archive is read again');
     } finally { fs.readFileSync = real; }
   }
   undo();

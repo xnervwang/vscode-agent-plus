@@ -362,8 +362,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     for (const r of rows.values()) if (r.sourceId === sourceId) out[r.sessionId] = rules.deleteDueAt(r, { days: +s.deleteAfterDays, on: s.deleteArchived !== false });
     return Object.freeze(out);
   }
-  /* A listener hears of a source when its rows or their due times change; one pass over the rows gathers them for
-     every source. */
   function tellDue() {
     const s = settings();
     const opts = { days: +s.deleteAfterDays, on: s.deleteArchived !== false };

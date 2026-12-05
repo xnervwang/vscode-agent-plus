@@ -27,8 +27,8 @@ const ASKS_DAYS = 14;
 
 /*
  * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), waits(),
- * openElsewhere(target) } from src/views.js; `planOf` gives { plan }, `waits` what other windows report conversations
- * waiting for (src/session-list.js), and `openElsewhere` brings another window's conversation forward.
+ * openElsewhere(target) } from src/views.js; `planOf` gives { plan }, and `waits` and `openElsewhere` become the list's
+ * `waits` and `open` (src/session-list.js).
  */
 function startSessionList(host, opts = {}) {
   const { vscode, context, registry, say } = host;

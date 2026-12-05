@@ -134,8 +134,8 @@ def project_folder(cwd):
 
 
 def transcript(sid, cwds=()):
-    """The newest transcript of `sid`: looked for first in the project folders of `cwds`, the folders its session
-    records name, then in every project folder."""
+    """The newest transcript of `sid`, looked for first in the project folders of `cwds` (the folders its session
+    records name), then in every project folder."""
     found = []
     for cwd in cwds:
         name = project_folder(cwd)

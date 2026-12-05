@@ -177,7 +177,7 @@ print(json.dumps([status, len(loads), saves]))
       eq(counted(p, 'set', '6', 'done'), [0, 0, []], `${agent}: a change that neither puts a row back nor moves one out does not read the archive`);
       fs.writeFileSync(p.closed, '{ not json');
       eq([counted(p, 'set', '3', 'todo')[0], row(p, 'set', '1', '--note', 'again').status], [0, 1],
-        `${agent}: an archive that does not parse refuses only a change that needs it`);
+        `${agent}: when the archive does not parse, only a change that needs it is refused`);
     }
   }
 };

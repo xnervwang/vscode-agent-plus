@@ -43,14 +43,13 @@ import re
 import sys
 import time
 
-# Per host, the events where a block carries no additionalContext beside it, so it goes into the reason. Claude Code
-# reads both on every event; Codex reads only decision and reason on Stop.
+# Per host, the events where a block carries no additionalContext beside it, so the contexts go into the reason.
+# Claude Code reads both on every event; Codex reads only decision and reason on Stop.
 HOSTS = {"claude": {"context_in_reason": ()}, "codex": {"context_in_reason": ("Stop",)}}
 HOOKS = os.path.dirname(os.path.abspath(__file__))
 KNOWN = ("hookSpecificOutput", "decision", "reason", "systemMessage")
-# A script's seconds are an allowance rather than a measurement, and with the budget at their sum an event that runs one
-# script would otherwise always start it with a little less than its allowance. Running short by less than this does
-# not skip a script.
+# A script's seconds are only an allowance. With the budget at their sum, an event that runs one script would otherwise
+# always start it with a little less than that. Running short by less than this does not skip a script.
 GRACE = 0.5
 CACHE_DIR = "pycache"
 
@@ -63,8 +62,8 @@ def say(line):
 
 
 def use_bytecode_cache(data_dir):
-    """Write bytecode under <data_dir>/pycache from now on, on Python 3.8 and later with an absolute data_dir. Returns
-    whether it does."""
+    """From now on, writes bytecode under <data_dir>/pycache, if Python is 3.8 or later and data_dir is absolute.
+    Returns whether it does."""
     if sys.version_info < (3, 8) or not isinstance(data_dir, str) or not data_dir or "$" in data_dir \
             or not os.path.isabs(data_dir):
         return False
@@ -162,8 +161,8 @@ def merge(answers, event, host):
 
 
 def run(payload, event, scripts, host, args=(), budget=None, folder=HOOKS, clock=time.monotonic):
-    """The merged answer of `scripts`, [(file name in `folder`, seconds)], run in order on `payload` (bytes) for
-    `event`. `budget` is the seconds the host allows, by default the sum of the scripts' seconds."""
+    """Runs `scripts` in order on `payload` (bytes) for `event` and returns their merged answer. Each script is (file
+    name in `folder`, seconds); `budget` is the seconds the host allows, by default the sum of the scripts' seconds."""
     if host not in HOSTS:
         raise ValueError("unknown host %r" % (host,))
     scripts = list(scripts)
@@ -286,7 +285,7 @@ def selftest():
               claude == {"decision": "block", "reason": "R1",
                          "hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": "A hello"}})
         sys.stderr = io.StringIO()
-        check("nothing said is an empty answer", run(payload, "Stop", [("raises.py", 5)], "codex", [data], folder=tmp) == {})
+        check("when no script answers, the answer is {}", run(payload, "Stop", [("raises.py", 5)], "codex", [data], folder=tmp) == {})
         check("and with the budget at the scripts' sum, the first one runs", "out of time" not in sys.stderr.getvalue())
         sys.stderr = saved_err
 

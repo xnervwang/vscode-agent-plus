@@ -442,8 +442,6 @@ function create(host, opts = {}) {
       return await opener.open(Object.assign({}, target, row), { elsewhere: true });
     } catch (e) { say('open: ' + ((e && e.message) || e)); return 'nowhere'; }
   };
-  /* A build of the session list reads what other windows report waiting once, through this; where several report one
-     conversation, the first report is used. */
   const waitsElsewhere = () => {
     const by = new Map();
     for (const x of needs.waitingElsewhere()) if (!by.has(keyOfPair(x))) by.set(keyOfPair(x), { waitingFor: x.waitingFor || null });
@@ -1184,9 +1182,8 @@ function create(host, opts = {}) {
      * A plan folder can also hold files its source rewrites every few seconds, such as a supervisor table, so only an
      * event for a plan file starts a pass: one planOf has already read, or the planPath of a conversation this window
      * shows, taking the file's name as its session id. A planPath that joins any id onto the folder would take a
-     * supervisor table for the plan of a conversation of that name, which is why the conversation has to be one shown.
-     * A conversation not shown yet has its plan read when a pass first shows it. An event that names no file could be
-     * about anything.
+     * supervisor table for the plan of a conversation of that name. An event that names no file could be about
+     * anything.
      */
     const shown = (sessionId) => (focus.sourceId === id && focus.sessionId === sessionId)
       || (!!listed && listed.has(id, sessionId)) || summaries.has(summaryKey(id, sessionId))

@@ -295,7 +295,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     };
     const states = (t) => ['/* MARK v2 */\nok', '/* MARK v1 */\nok', 'ok'].map((text) => { fs.writeFileSync(file, text); return read(t); });
     fs.writeFileSync(file, '/* MARK v2 */\nok');
-    eq(read(make(() => true)), ['patched', 0], 'a target whose quick check finds its mark is patched without the whole file being read');
+    eq(read(make(() => true)), ['patched', 0], 'when quickPatched finds this version\'s mark, the target is patched without the whole file being read');
     eq([states(make(() => false)), states(make(undefined))], [[['patched', 1], ['outdated', 1], ['clean', 1]], [['patched', 1], ['outdated', 1], ['clean', 1]]],
       'when the quick check does not find it, or the target has none, the whole file is read and gives the same answers');
   }

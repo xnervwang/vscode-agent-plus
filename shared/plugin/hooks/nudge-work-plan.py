@@ -311,7 +311,7 @@ def unrecorded_question(payload, path, tail, plan=UNREAD, began=UNREAD):
     an older one is open is not caught. It stays quiet on a Stop that follows one that kept the turn going
     (stop_hook_active), or it would ask again after its own reminder.
 
-    `began` is the turn's start as turn_shape gives it, when the caller has it.
+    A caller that already has the turn's start, as turn_shape gives it, passes it as `began`.
     """
     if payload.get("stop_hook_active"):
         return None

@@ -1771,7 +1771,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
       await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by codexPlus setting ids (the end of the box may cut the last of them off), 5 Settings Found, and below it settings of Codex Plus, each a ticked checkbox, in the order Conversation Brief, Detached End Notices, Tell Codex Your Time Zone, Wake Ups and Work Plan; in a short window the last of them are below the picture.' });
       /* The Settings editor covers the window, as an editor or as a box over it, and hovering the status bar does nothing
          until it closes. Escape closes the box. An editor stays open after it, and is closed as the active editor only
-         while it still shows: otherwise the active editor would be another one. */
+         while it still shows. */
       await page.keyboard.press('Escape');
       if (await page.evaluate(() => { const ed = document.querySelector('.settings-editor'); return !!ed && !!ed.offsetParent; })) await exec('workbench.action.closeActiveEditor');
       await openNotes();
@@ -3016,7 +3016,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
 
   await step('sessions-account', async () => {
     needs('sessions-rows');
-    /* The Codex part below names the conversation in front, so the step puts that one in front whatever ran before. */
+    /* The Codex part below names the conversation in front, so the step opens that one first, whatever ran before. */
     await openConv('sl-ask');
     check(!!await frontIs(SLT.ask), 'the step starts with Asked which branch to release in front');
     await src('return src.configure(arg);', { account: { rows: [{ label: 'Signed in with', value: 'API key' }, { label: 'Tokens today', value: '1.9M' }],
@@ -3192,7 +3192,7 @@ async function run({ exe, profile, env, playwright, out, check: report, note, lo
     const offDark = await toggleLook();
     check(!offDark.inBar && offDark.gap >= 4 && offDark.border === '1px' && offDark.height === offDark.barHeight,
       'the temporary toggle sits beside the New bar in a frame of its own, a gap away and as tall as the bar', offDark);
-    await look('sessions-temp-toggle-off', { expect: 'The top of the Conversations list: the New bar (the agent, New in tab, and New in sidebar, which a narrow side bar shows as its icon only) in one frame and, a small gap to its right, the hourglass toggle in a square frame of its own, not pressed: an outlined hourglass, no fill, only a thin border.' },
+    await look('sessions-temp-toggle-off', { expect: 'The top of the Conversations list: the New bar (the agent, New in tab, and New in sidebar, or only an icon for it in a narrow side bar) in one frame and, a small gap to its right, the hourglass toggle in a square frame of its own, not pressed: an outlined hourglass, no fill, only a thin border.' },
       sl.locator('.sl-top'));
     await toggle.click();
     check(await toggle.getAttribute('aria-pressed') === 'true', 'clicking the toggle turns it on');

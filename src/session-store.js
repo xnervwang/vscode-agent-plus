@@ -18,7 +18,7 @@
  *
  * A conversation is keyed by its source and id. A deleted group leaves a marker so that a window that had not seen
  * the deletion does not bring it back; its conversations read as ungrouped. A conversation the list deleted has its
- * record removed; a window that changes it after that makes a record holding only that change.
+ * record removed; a window that changes it later writes a record holding only the change.
  *
  * A temporary conversation (docs/protocol.md, Temporary conversations) has the field `t`: { by, addedAt, closedAt,
  * deleteAt }, or null once it is ordinary again. `closedAt` and `deleteAt` are 0 while it is open.
