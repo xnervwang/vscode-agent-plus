@@ -67,6 +67,9 @@ const NOTICE = 'Supervisor notice from ';
 /* Claude Code Plus takes a change of its list from such a supervisor only within this time of the user's last message
    in the supervisor conversation. */
 const SAID_MS = 30 * 60000;
+/* A little longer than Claude Code Plus takes between two looks at the conversations its supervisors lead
+   (WORK_CHECK_MS in its src/steward-view.js). */
+const SETTLE_MS = 20000;
 /* The title colours the senders get before the cells, by agent and conversation; the others have none, so that both
    kinds of bar are checked. */
 const COLOURS = { 'claude-code A': 'purple', 'opencode-plus A': 'orange', 'claude-code B': 'cyan' };
@@ -471,36 +474,6 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
 
   const [cc, cx, oc] = agents;
   {
-    const from = conv(oc, 'B'), to = conv(cc, 'A');
-    const c = cell('bypass', 'A receiver that bypasses permission prompts', from, to);
-    await run(c, async () => {
-      const text = `For the input box: from ${from.title} to ${to.title}.`;
-      await within(() => cc.m.setInbound(cc.handle, to.key, { mode: 'bypass' }), 30000, `${cc.label}: setInbound()`);
-      try {
-        const before = await lastReceived(to);
-        const t0 = Date.now();
-        const r = await send(from, to, text);
-        c.via = (r && r.via) || '';
-        ok(c, !!r && r.via === 'generic', 'it goes on Agent Plus\'s channel', r);
-        ok(c, !!r && r.outcome === 'drafted', `${to.title}, which bypasses permission prompts, puts it in its input box only`, r);
-        let box = '';
-        const filled = await until(async () => { box = await within(() => cc.m.draft(page, cc.handle, to.key), 40000, `${cc.label}: draft()`); return typeof box === 'string' && box.includes(text); }, 30000, 700);
-        ok(c, filled, 'its input box holds the message', box);
-        const head = `Message from "${from.title}" (${from.key}), not from the user:`;
-        ok(c, typeof box === 'string' && box.startsWith(`${head}\n`), 'with the first line naming the sender above it', box);
-        const after = await lastReceived(to);
-        ok(c, JSON.stringify(after) === JSON.stringify(before), 'and nothing more is shown as received', { before, after });
-        const it = attentionOf(to.key);
-        ok(c, !it || it.lastUserAt < t0, 'and its lastUserAt is not moved', it);
-        await show(to);
-        await look(c.name, `The editor shows the ${cc.label} conversation "${to.title}" in front, which bypasses permission prompts${cc.standIn ? ' (the line above its input box says so)' : ''}. Its input box holds a message: the line ${head}, then "${text}". The page shows that message nowhere above the box: it was not sent into the conversation.`);
-      } finally {
-        await within(() => cc.m.setInbound(cc.handle, to.key, { mode: 'default' }), 30000, `${cc.label}: setInbound()`).catch((e) => console.log(`  note  ${e.message}`));
-      }
-    });
-  }
-
-  {
     const from = conv(oc, 'A'), to = conv(cx, 'A');
     const c = cell('limit', 'The second message in a row, with the limit at 1', from, to);
     await run(c, async () => {
@@ -609,8 +582,18 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
     fs.mkdirSync(path.dirname(plan), { recursive: true });
     writeAtomic(plan, JSON.stringify(doc, null, 2));
     try {
+      /* Claude Code Plus tells the lead of a question on a Claude Code conversation's plan when the conversation ends a
+         turn or starts to wait for the user, not while it stays idle, so the supervisor passes a message on and the turn
+         it starts ends with the question on the plan. A message passed on is not one the user typed there, so that
+         turn brings no second notice. */
+      if (to.agent.id === 'claude-code') {
+        const said = await tool(sup, 'relay', () => sup.agent.m.relay(page, sup.agent.handle, sup.key, to.key, `${sup.title.split(' ')[0]} asks for you: report the checks once the user answers.`));
+        ok(c, typeof said === 'string' && /^Sent: /.test(said), `supervise_relay sends ${to.title} a message, so that a turn of it ends with the question on its plan`, said);
+      }
       const { told, notice } = await noticeWith(sup, to, [question]);
       ok(c, !!told, `${sup.title} gets a notice that names ${to.title} and quotes the question a row of its plan puts to the user`, notice);
+      await show(sup);
+      await look(`${c.name}-asked`, `The editor shows the ${sup.agent.label} conversation "${sup.title}" in front. Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user", names "${to.title}" and quotes "${question}" as a question for the user. Above it are the supervisor's earlier turns and notices. Nothing in the page is cut off, and there is no error text.`);
     } finally {
       if (before === null) fs.rmSync(plan, { force: true }); else writeAtomic(plan, before);
     }
@@ -624,6 +607,8 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       const words = T.id === 'claude-code' ? CLAUDE_PROMPT : ONLY_USER;
       const { told, notice } = await noticeWith(sup, to, [words]);
       ok(c, !!told, `${sup.title} gets a notice that ${to.title} waits on the user's answer to a permission prompt`, notice);
+      await show(sup);
+      await look(`${c.name}-prompt`, `The editor shows the ${sup.agent.label} conversation "${sup.title}" in front. Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user" and says that "${to.title}" waits on the user's answer to a permission prompt${T.id === 'claude-code' ? '' : ', which only the user can answer there'}. Above it are the supervisor's earlier turns and notices. Nothing in the page is cut off, and there is no error text.`);
       const text = `${short} asks for you: carry on once the command is approved.`;
       const said = await tool(sup, 'relay', () => sup.agent.m.relay(page, sup.agent.handle, sup.key, to.key, text));
       ok(c, typeof said === 'string' && !/^(Sent|Queued)/.test(said), 'while the prompt is open, supervise_relay does not send the message or queue it', said);
@@ -657,6 +642,7 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       const short = sup.title.split(' ')[0];
 
       /* The user ticks the conversation for the supervisor, which leads it. */
+      const earlier = cc.standIn ? null : await tool(sup, 'lastNotice', () => S.m.lastNotice(page, S.handle, sup.key), 40000).catch(() => null);
       await within(() => cc.m.supervise(page, cc.handle, sup.key, to.key), 30000, `${cc.label}: supervise()`);
       let leads = [];
       const led = await until(async () => { leads = await stewardsNow(to); const e = isOn(leads, sup); return e && e.lead === true ? e : null; }, 15000, 300);
@@ -676,6 +662,17 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
         fs.writeFileSync(plan, JSON.stringify({ format: 1, nodes: [{ title: `Look after "${to.title}" (${to.key}) until its checks pass`, state: 'doing' }] }, null, 2));
       } else {
         c.note = [c.note, `Agent Plus gives no plan path for ${sup.title}, so its plan names no conversation`].filter(Boolean).join('; ');
+      }
+      /* With the tick and that row, Claude Code Plus tells the lead, at its next look at the conversations, of a turn
+         the user typed in the conversation in the last 30 minutes, such as one an earlier cell started. The notice
+         starts a turn of the supervisor's, and a request made while it comes in can be taken as part of that turn, so
+         nothing is asked of the supervisor until such a notice has come or there has been time for one. */
+      if (!cc.standIn) {
+        await until(async () => {
+          const n = await tool(sup, 'lastNotice', () => S.m.lastNotice(page, S.handle, sup.key), 40000).catch(() => null);
+          const t = typeof n === 'string' ? n.trim() : '';
+          return t && t !== (earlier || '').trim() && t.startsWith(NOTICE) && t.includes(to.sessionId) ? t : null;
+        }, SETTLE_MS, 1500);
       }
 
       /* A message passed on for the user is the user's (docs/protocol.md, Conversations, lastTurnByUser; Messages in a
@@ -772,6 +769,38 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       }
     });
   }
+
+  /* Last, as it leaves the message in the input box of the Claude Code conversation, where what say() types in the
+     cells above would otherwise be sent with it, and the turn would not be the user's. */
+  {
+    const from = conv(oc, 'B'), to = conv(cc, 'A');
+    const c = cell('bypass', 'A receiver that bypasses permission prompts', from, to);
+    await run(c, async () => {
+      const text = `For the input box: from ${from.title} to ${to.title}.`;
+      await within(() => cc.m.setInbound(cc.handle, to.key, { mode: 'bypass' }), 30000, `${cc.label}: setInbound()`);
+      try {
+        const before = await lastReceived(to);
+        const t0 = Date.now();
+        const r = await send(from, to, text);
+        c.via = (r && r.via) || '';
+        ok(c, !!r && r.via === 'generic', 'it goes on Agent Plus\'s channel', r);
+        ok(c, !!r && r.outcome === 'drafted', `${to.title}, which bypasses permission prompts, puts it in its input box only`, r);
+        let box = '';
+        const filled = await until(async () => { box = await within(() => cc.m.draft(page, cc.handle, to.key), 40000, `${cc.label}: draft()`); return typeof box === 'string' && box.includes(text); }, 30000, 700);
+        ok(c, filled, 'its input box holds the message', box);
+        const head = `Message from "${from.title}" (${from.key}), not from the user:`;
+        ok(c, typeof box === 'string' && box.startsWith(`${head}\n`), 'with the first line naming the sender above it', box);
+        const after = await lastReceived(to);
+        ok(c, JSON.stringify(after) === JSON.stringify(before), 'and nothing more is shown as received', { before, after });
+        const it = attentionOf(to.key);
+        ok(c, !it || it.lastUserAt < t0, 'and its lastUserAt is not moved', it);
+        await show(to);
+        await look(c.name, `The editor shows the ${cc.label} conversation "${to.title}" in front, which bypasses permission prompts${cc.standIn ? ' (the line above its input box says so)' : ''}. Its input box holds a message: the line ${head}, then "${text}". The page shows that message nowhere above the box: it was not sent into the conversation.`);
+      } finally {
+        await within(() => cc.m.setInbound(cc.handle, to.key, { mode: 'default' }), 30000, `${cc.label}: setInbound()`).catch((e) => console.log(`  note  ${e.message}`));
+      }
+    });
+  }
 }
 
 /* The table of the nine pairs, the three other cells, and what failed, in peers.md and peers.json. */
@@ -795,7 +824,7 @@ function writeResults(agents, results, out) {
     lines.push(`| ${c ? c.title : name} | ${(c && c.from) || ''} | ${(c && c.to) || ''} | ${say(c)} |`);
   }
   const label = Object.fromEntries(agents.map((a) => [a.id, a.label]));
-  lines.push('', 'Codex and OpenCode conversations supervising conversations of other agents:', '',
+  lines.push('', 'Conversations supervising conversations of other agents:', '',
     '| cell | supervisor | looked after | result |', '| --- | --- | --- | --- |');
   for (const [sid, tid] of SUPERVISES) {
     const c = find(`${sid}-supervises-${tid}`);
