@@ -26,6 +26,13 @@ function searchToRestore(saved, boot) {
   return saved && typeof saved.search === 'string' && typeof boot === 'string' && boot !== '' && saved.boot === boot ? saved.search : '';
 }
 
+/* The logos the rows were last drawn with, as { sig, version }. A row's signature carries the version, which goes up
+   when the logos in the model change, rather than a logo's data URI of many kilobytes. */
+function logosNow(had, logos) {
+  const sig = JSON.stringify(logos || {});
+  return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
+}
+
 (function () {
   'use strict';
   const host = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : { postMessage() {}, getState() { return null; }, setState() {} };
@@ -254,7 +261,7 @@ function searchToRestore(saved, boot) {
   function fillRow(r, row, place) {
     r._row = row;
     r._place = place;
-    const sig = JSON.stringify([row, ui.searchOpen && ui.search, logoOf(row.s), model.restricted]);
+    const sig = JSON.stringify([row, ui.searchOpen && ui.search, logos.version, light(), model.restricted]);
     if (sig === r._sig) return;
     r._sig = sig;
     r.dataset.key = row.key;
@@ -331,6 +338,8 @@ function searchToRestore(saved, boot) {
 
   /* ── the model ── */
   let model = null;
+  /* logosNow() of the model's logos. */
+  let logos = null;
   let hl = null;
   let ctxRow = null;
   let selection = new Set();
@@ -351,6 +360,7 @@ function searchToRestore(saved, boot) {
 
   function apply(next) {
     model = next || { sections: [], counts: {}, sources: [], accounts: [], menu: [], colors: [], logos: {}, empty: true };
+    logos = logosNow(logos, model.logos);
     drawTop();
     drawAccounts(model.accounts || []);
     const hold = still();

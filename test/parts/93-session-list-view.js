@@ -72,6 +72,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         back({ search: 'paper', boot: '' }, ''), back({ search: 7, boot: 'b1' }, 'b1'), back(null, 'b1')],
         ['paper', '', '', '', '', ''],
         'a saved search comes back only on a page of the extension host that saved it, so a reload or a restart starts with no search');
+      const uri = 'data:image/svg+xml;base64,' + 'A'.repeat(4000);
+      const one = page.logosNow(null, { codex: { light: uri, dark: uri } });
+      const same = page.logosNow(one, { codex: { light: uri, dark: uri } });
+      const changed = page.logosNow(same, { codex: { light: uri + 'B', dark: uri } });
+      const gone = page.logosNow(changed, undefined);
+      eq([one.version, same === one, changed.version, gone.version], [1, true, 2, 3],
+        'the rows carry a version of the logos that goes up only when the logos change, in place of the data URIs');
     }
     view.say({ kind: 'ready' });
     await wait(0);
