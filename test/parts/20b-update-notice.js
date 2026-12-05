@@ -8,8 +8,8 @@
  *
  * The editor neither restarts this extension nor fires vscode.extensions.onDidChange in that window, for an update from
  * the Extensions view or from the command line. What changes is its list of installed extensions, extensions.json,
- * which it replaces rather than writes in place; the module watches that one file and offers a reload once for each
- * later version it lists. The host doing it in a stand-in editor, and in Restricted Mode, is in 20-activate.js.
+ * which it writes by replacing the file; the module watches that one file and offers a reload once for each later
+ * version it lists. 20-activate.js tests the host side, in a stand-in editor and in Restricted Mode.
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,7 +21,7 @@ module.exports = async ({ note, eq, tmp, root }) => {
   eq([un.older('1.16.2', '1.17.0'), un.older('1.9.0', '1.10.0'), un.older('1.17.0', '1.17.0'), un.older('1.17.1', '1.17.0'),
     un.older('1.17', '1.17.0'), un.older('1.17.0', '1.17'), un.older('1.17.0', '1.17.0-beta'), un.older('', '1.0.0')],
   [true, true, false, false, false, false, false, false],
-  'versions compare number by number (1.9.0 is behind 1.10.0), a missing last number counts as 0, and a version of another form is never behind or ahead');
+  '1.9.0 is behind 1.10.0, 1.17 and 1.17.0 are the same version, and a version such as 1.17.0-beta, or an empty one, is neither behind nor ahead');
 
   const toldBefore = new Set(['1.17.5']);
   const cases = [
@@ -29,7 +29,7 @@ module.exports = async ({ note, eq, tmp, root }) => {
     ['the same version installed again', [entry('1.17.0')], ''],
     ['an earlier version installed in its place', [entry('1.16.2')], ''],
     ['uninstalled, its entry gone', [entry('0.1.0', 'xnervwang.codex-plus')], ''],
-    ['a later version told already', [entry('1.17.5')], ''],
+    ['a later version it was told of before', [entry('1.17.5')], ''],
     ['two entries of it, and another extension of a higher version', [entry('1.17.1'), entry('1.18.0'), entry('9.0.0', 'other.thing')], '1.18.0'],
     ['its id in other letter cases', [{ identifier: { id: 'XnervWang.Agent-Plus' }, version: '1.17.2' }], '1.17.2'],
     ['a list that is not one', { version: '9.0.0' }, ''],
@@ -37,7 +37,7 @@ module.exports = async ({ note, eq, tmp, root }) => {
   eq(cases.map(([, list]) => un.toTell(list, ID, '1.17.0', toldBefore)), cases.map(([, , want]) => want),
     'a window running 1.17.0 is told of ' + cases.map(([what, , want]) => `${what}: ${want || 'nothing'}`).join('; '));
 
-  /* The list of the profile the window runs: a profile other than the default keeps its own beside its global storage. */
+  /* A profile other than the default keeps its own extensions.json beside its global storage. */
   {
     const dir = tmp('update-list');
     const user = path.join(dir, 'User'), exts = path.join(dir, 'exts'), mine = path.join(exts, `${ID}-1.17.0`);
@@ -49,7 +49,7 @@ module.exports = async ({ note, eq, tmp, root }) => {
     'the default profile reads the extensions.json beside the installs; another profile reads its own, or the default one when it has none (it shares the default profile\'s extensions)');
   }
 
-  /* The watch and its reads, with the file system and the clock stood in for. */
+  /* The watch and its reads, on a stand-in file system and clock. */
   const stand = () => {
     const s = { armed: [], closed: 0, reads: 0, offered: [], logs: [], timers: [], text: '[]', refuse: '' };
     s.watch = (file, opts, fn) => {
@@ -103,12 +103,12 @@ module.exports = async ({ note, eq, tmp, root }) => {
     eq([atStart, beforeSettle, burst, sameAgain, afterReplace, s.offered, [...new Set(s.armed.map((w) => w.file))], s.armed[0].opts.persistent,
       closedAtEnd, n.watching(), n.told()],
     [[1, 0], 0, 1, 1, [2, 1], ['1.17.1', '1.17.2', '1.18.0'], ['/x/exts/extensions.json'], false, 3, false, ['1.17.1', '1.17.2', '1.18.0']],
-    'the one file watched is extensions.json itself, read once at the start and once for a burst of changes after it settles; a later version is '
-      + 'offered once, a write that replaced the file sets the watch again on the new one, which hears the next change; an earlier version, '
-      + 'an uninstall, the same version again, a file read halfway through a write and a version told already offer nothing; nothing is heard once disposed');
+    'only extensions.json itself is watched, read once at the start and once per burst of changes, after the burst settles; a later version is offered '
+      + 'once; when a write replaces the file, the watch is set again on the new file and hears the next change; nothing is offered for an earlier '
+      + 'version, an uninstall, the same version again, a half-written file, a version offered before, or any change after dispose');
   }
 
-  /* A machine that refuses the watch, and a replaced file that is not back yet when the watch is set again. */
+  /* fs.watch throwing: EMFILE at the start, and ENOENT when the watch is set again before the new file is there. */
   {
     const refusedAtStart = stand();
     refusedAtStart.refuse = 'EMFILE';

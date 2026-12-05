@@ -206,8 +206,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   /*
    * A later version written into the list of installed extensions while this one runs (src/update-notice.js), and the
    * same version written again: the editor replaces the file, so it is replaced here too. Restricted Mode watches
-   * nothing until the workspace is trusted. And when the update button above installs a later Agent Plus, the window
-   * says so once: the watch says it, and the button does not say it again.
+   * nothing until the workspace is trusted. And when the update button above installs a later Agent Plus, only the
+   * watch announces it.
    */
   {
     const pkg = require(path.join(root, 'package.json'));
@@ -247,7 +247,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     if (refused) note(`the update notice was not checked in a stand-in editor: this machine refused the watch (${refused[1]})`);
     else {
       eq([later, same], [[[[said(bump(1)), 'Reload Window']], 1], [1, 1]],
-        `with ${bump(1)} written into the list while ${here} runs, the window says so once with Reload Window, which reloads it; with ${here} written again it says nothing`);
+        `with ${bump(1)} written into the list while ${here} runs, the window says so once and its Reload Window button runs workbench.action.reloadWindow; with ${here} written again it says nothing`);
       eq([untrusted, trusted], [0, [said(bump(2))]],
         'in Restricted Mode the list is not watched, and trusting the workspace reads it and says which later version is installed');
     }
@@ -272,7 +272,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const unwatched = await updated(root);
     if (!refused) {
       eq([watched, unwatched], [[said(bump(3))], [`Agent Plus ${bump(3)} is installed. Reload the window to use it.`]],
-        'installed by the update button, a later Agent Plus is said once, by the watch on the list; a window that does not watch the list has the button say it');
+        'when the update button installs a later Agent Plus, the watch on the list says so once and the button stays quiet; in a window that does not watch the list, the button says so');
     }
   }
 

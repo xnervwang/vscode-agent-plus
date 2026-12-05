@@ -12,8 +12,8 @@
  *   main         the helper and the stand-in source in source/, through which each step makes the conversations it
  *                needs: the first-install notices, the request limit, the Conversations view's dots, envelopes and
  *                rows, the Answer view, briefs, the Work plan view, notifications and their count, the token mode,
- *                the view settings and Show Status; last, a later version of Agent Plus installed while the window
- *                runs this one, which the window says once for each version, with a Reload Window button
+ *                the view settings and Show Status; last, the notice that a later version of Agent Plus is installed
+ *                while the window runs this one
  *   restricted   the same two in Restricted Mode
  *
  * The feature list check reads three helpers in each step: setting() and exec(), and viaUi(), which names the command
@@ -3638,9 +3638,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   /* A later version of this extension is installed while the window runs this one, first from the window, as the
      Extensions view and Install from VSIX do, then from the command line of the VS Code that runs it. The editor neither
-     restarts the extension nor tells it, so the window says itself that it runs the earlier version until it reloads
-     (src/update-notice.js). The package the run started with goes back in last, an earlier version, which says nothing,
-     and the notice's Reload Window button then starts the window again on it. */
+     restarts the extension nor tells it, so the extension shows a notice that the window runs the earlier version until
+     it is reloaded (src/update-notice.js). Last, the run's own package, now an earlier version, is installed back
+     without a notice, and the Reload Window button of the last notice reloads the window, which runs that package
+     again. */
   await step('update-notice', async () => {
     const ID = 'xnervwang.agent-plus';
     const running = () => call(`const e = vscode.extensions.getExtension('${ID}'); return e ? { version: e.packageJSON.version, active: e.isActive, pid: process.pid } : null;`);
@@ -3665,7 +3666,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const was = await running();
     check(!!was && was.active && listed().includes(was.version), 'the window runs the version of this extension that is installed', { running: was, listed: listed() });
     if (!was || !was.active) return;
-    if (!vsix || !fs.existsSync(vsix)) { check(false, 'the package the run installed is there to make later versions of', vsix); return; }
+    if (!vsix || !fs.existsSync(vsix)) { check(false, 'the run\'s .vsix is there to repack as later versions', vsix); return; }
     if (refused()) { note(`a later version installed while the window runs is not checked: this machine refused to watch extensions.json (${refused()})`); return; }
     const bump = (n) => was.version.split('.').map((x, i, a) => (i === a.length - 1 ? String(Number(x) + n) : x)).join('.');
     const later = [bump(1), bump(2)];
@@ -3705,7 +3706,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return { ok: r.status === 0, said: `${r.status} ${(r.stdout || '').trim()} ${(r.stderr || '').trim()}`.slice(0, 600) };
     };
     const said = (version) => `Agent Plus ${version} is installed. Reload the window once to start it; until then this window runs ${was.version}.`;
-    /* The notifications drawn in the window, toasts and the list, each without the time this extension puts before it. */
+    /* Notifications drawn in the window, as toasts or in the list, with this extension's leading timestamp stripped. */
     const shown = () => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].filter((n) => n.offsetParent).map((n) => {
       const m = n.querySelector('.notification-list-item-message');
       return { text: m ? m.innerText.replace(/\s+/g, ' ').trim().replace(/^\[[^\]]+\] /, '') : '', buttons: [...n.querySelectorAll('.monaco-button')].map((b) => b.innerText.trim()).filter(Boolean) };
@@ -3729,7 +3730,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const n1 = listed1 && await noticeOf(later[0]);
       const r1 = await running();
       verdict(!fromWindow && !!listed1 && !!n1 && n1.buttons.includes('Reload Window') && !!r1 && r1.version === was.version && r1.pid === was.pid,
-        `installed from the window, ${later[0]} is told with a Reload Window button, while the window goes on running ${was.version} in the same extension host`,
+        `installed from the window, ${later[0]} gets a notice with a Reload Window button, and the window keeps running ${was.version} in the same extension host`,
         { install: fromWindow, listed: listed(), notices: await shown(), running: r1 });
       await look('update-notice-window', { toasts: true, expect: `A notification at the bottom right that starts with a time in brackets and says "Agent Plus ${later[0]} is installed. Reload the window once to start it; until then this window runs ${was.version}.", with a Reload Window button. VS Code may show a notification of its own about the install above or below it.` },
         toastLoc(said(later[0])));
@@ -3741,12 +3742,12 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const r2 = await running();
       verdict(fromCli.ok && !!listed2 && !!n2 && n2.buttons.includes('Reload Window') && !!r2 && r2.pid === was.pid
         && (await shown()).filter((n) => n.text === said(later[0])).length <= 1,
-        `installed from the command line, ${later[1]} is told the same way, and ${later[0]} is not told again`,
+        `installed from the command line, ${later[1]} gets the same notice, and the notice for ${later[0]} is not shown a second time`,
         { install: fromCli.said, listed: listed(), notices: await shown(), running: r2 });
       await look('update-notice-cli', { toasts: true, expect: `A notification at the bottom right that starts with a time in brackets and says "Agent Plus ${later[1]} is installed. Reload the window once to start it; until then this window runs ${was.version}.", with a Reload Window button. The notification about ${later[0]} may still show above it; no other notification names a version of Agent Plus.` },
         toastLoc(said(later[1])));
 
-      /* 3: the run's own package back, an earlier version than the one installed: nothing more is said. */
+      /* 3: the run's own package back, an earlier version than the one installed. */
       const back = cli(vsix, true);
       const listed3 = back.ok && await until(() => { const l = listed(); return l.includes(was.version) && !l.includes(later[1]); }, 30000, 300);
       await sleep(3000);
@@ -3755,7 +3756,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const all3 = await shown();
       verdict(!!listed3 && all3.filter((n) => n.text === said(later[0])).length <= 1 && all3.filter((n) => n.text === said(later[1])).length === 1
         && !all3.some((n) => n.text.startsWith(`Agent Plus ${was.version} is installed.`)),
-        `with ${was.version} installed back over ${later[1]}, nothing more is said`, { install: back.said, listed: listed(), notices: all3 });
+        `with ${was.version} installed back over ${later[1]}, no new notice appears`, { install: back.said, listed: listed(), notices: all3 });
 
       /* 4: Reload Window on the notice of the last version told. */
       const before = Date.now();
