@@ -65,7 +65,9 @@ into the output folder. Review the pictures as described in `shared/test/vscode/
 The supervisor cells' pictures of a notice expect what each agent draws of it. OpenCode draws the whole notice. Codex
 Plus folds it to one dim line built from its text, which can be cut off at its end. Claude Code draws nothing for a
 message posted to a conversation's inbox, which is how Claude Code Plus sends a notice, so a Claude Code supervisor's
-picture shows only its reply to the notice. The text of each notice is checked through `lastNotice()`.
+picture shows only its reply to the notice. The text of each notice is checked through `lastNotice()`. The page is
+scrolled to its newest turn, so the supervisor's calls before a notice can be above the view, and the turn at its top
+edge can be cut by it; the calls themselves are checked through what the tools return.
 
 The runner exits with `1` if any check fails.
 

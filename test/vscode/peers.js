@@ -580,6 +580,9 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
     : sup.agent.id === 'claude-code'
       ? 'Claude Code draws nothing for a notice that Claude Code Plus posts to the conversation, so the notice itself is not in the page; the newest turn, below the earlier ones, is the supervisor\'s reply to it.'
       : `Its newest notice begins "Supervisor notice from Claude Code Plus, not a message from the user", names "${to.title}" and ${says}.`);
+  /* The rest of a notice picture. The page is scrolled to its newest turn, so the turn at the top edge of the view can be
+     cut by it, and earlier turns can be above the view. */
+  const restShown = (sup, calls = '') => `Above it are the supervisor's earlier turns${calls ? `; ${calls} came before it and can be above the view` : ''}. Nothing is cut off but ${sup.agent.id === 'codex' ? 'that line and ' : ''}the turn at the top edge of the view, and there is no error text.`;
   /* The state Agent Plus reports for `to`, as { state, activity }. */
   const stateOf = async (to) => {
     const all = await call(`${CORE} return core.allConversations().map((x) => ({ key: x.sourceId + ':' + x.sessionId, state: x.state, activity: x.activity || '' }));`).catch(() => []);
@@ -612,7 +615,7 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       const { told, notice } = await noticeWith(sup, to, [question]);
       ok(c, !!told, `${sup.title} gets a notice that names ${to.title} and quotes the question a row of its plan puts to the user`, notice);
       await show(sup);
-      await look(`${c.name}-asked`, `The editor shows the ${sup.agent.label} conversation "${sup.title}" in front. ${noticeShown(sup, to, `quotes "${question}" as a question for the user`)} Earlier in the page are the supervisor's earlier turns. Nothing in the page is cut off but that line, and there is no error text.`);
+      await look(`${c.name}-asked`, `The editor shows the ${sup.agent.label} conversation "${sup.title}" in front. ${noticeShown(sup, to, `quotes "${question}" as a question for the user`)} ${restShown(sup)}`);
     } finally {
       if (before === null) fs.rmSync(plan, { force: true }); else writeAtomic(plan, before);
     }
@@ -638,7 +641,7 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
       const { told, notice } = await noticeWith(sup, to, [words], PROMPT_NOTICE_MS, prior);
       ok(c, !!told, `${sup.title} gets a new notice that ${to.title} waits on the user's answer to a permission prompt`, { prior, newest: notice });
       await show(sup);
-      await look(`${c.name}-prompt`, `The editor shows the ${sup.agent.label} conversation "${sup.title}" in front. ${noticeShown(sup, to, T.id === 'claude-code' ? 'says that it waits on the user\'s answer to a permission prompt' : 'says that it waits for the user in its window and that only the user can answer it there')} Earlier in the page are the supervisor's earlier turns. Nothing in the page is cut off but that line, and there is no error text.`);
+      await look(`${c.name}-prompt`, `The editor shows the ${sup.agent.label} conversation "${sup.title}" in front. ${noticeShown(sup, to, T.id === 'claude-code' ? 'says that it waits on the user\'s answer to a permission prompt' : 'says that it waits for the user in its window and that only the user can answer it there')} ${restShown(sup)}`);
       const text = `${short} asks for you: carry on once the command is approved.`;
       const said = await tool(sup, 'relay', () => sup.agent.m.relay(page, sup.agent.handle, sup.key, to.key, text));
       ok(c, typeof said === 'string' && !/^(Sent|Queued)/.test(said), 'while the prompt is open, supervise_relay does not send the message or queue it', said);
@@ -744,7 +747,7 @@ async function cells({ agents, p, out, shotsDir, page, call, results }) {
         }, 90000, 1500);
         ok(c, !!told, `${sup.title} gets a notice from Claude Code Plus that names ${to.title} and quotes what the user typed there`, { prior, newest: notice });
         await show(sup);
-        await look(`${c.name}-told`, `The editor shows the ${S.label} conversation "${sup.title}" in front. ${noticeShown(sup, to, `says that it finished a turn the user started by typing in it directly, not through the supervisor, quoting "${typed}"`)} Earlier in the page are the supervisor's earlier turns, among them the calls that passed a message on to "${to.title}" and read it. Nothing in the page is cut off but that line, and there is no error text.`);
+        await look(`${c.name}-told`, `The editor shows the ${S.label} conversation "${sup.title}" in front. ${noticeShown(sup, to, `says that it finished a turn the user started by typing in it directly, not through the supervisor, quoting "${typed}"`)} ${restShown(sup, `the calls that passed a message on to "${to.title}" and read it`)}`);
       }
 
       /* A question for the user on the conversation's plan, and a permission prompt it waits on. The stand-in for Claude
