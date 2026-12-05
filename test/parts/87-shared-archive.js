@@ -152,7 +152,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
       `${agent}: without the archive a placeholder reads as a closed row with its title cut short`);
     }
 
-    /* How often a change reads and writes the archive. */
     {
       const probe = `
 import importlib.util, json, sys
