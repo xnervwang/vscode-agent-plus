@@ -210,6 +210,8 @@ LEADS = " You are its lead supervisor."
 # For a conversation the window opened without ticking it.
 NOT_TICKED = (" It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Untick another with "
               "--drop, then run --take for this one.")
+# The window names in "madeRoom" the conversation that left the supervisor's full list to make room for this one.
+MADE_ROOM = " To make room, %s, the conversation on your list idle longest, was unticked."
 DONE = {
     "--close": "Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.",
     "--open": "Opened: a new conversation was started and its first message sent.",
@@ -339,9 +341,19 @@ def taken_by(directory, rid):
     return next((n.rsplit("-", 1)[1] for n in names if n.startswith(rid + ".") and ".taken-" in n), "")
 
 
+def made_room(r):
+    """The words for the "madeRoom" of answer `r`, or ""."""
+    m = r.get("madeRoom") if isinstance(r.get("madeRoom"), dict) else {}
+    key = m.get("key") if isinstance(m.get("key"), str) else ""
+    if not key:
+        return ""
+    title = m.get("title") if isinstance(m.get("title"), str) else ""
+    return MADE_ROOM % ('"%s" (%s)' % (title, key) if title else key)
+
+
 def ticked_said(r):
     if r.get("ticked") is True:
-        return TICKED + LEADS
+        return TICKED + made_room(r) + LEADS
     if r.get("ticked") is False:
         return NOT_TICKED % str(r.get("tickedReason") or "the window did not say why").rstrip(".")
     return ""

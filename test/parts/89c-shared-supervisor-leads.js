@@ -394,6 +394,24 @@ module.exports = async ({ eq, note, tmp, root }) => {
       [0, 'Opened: a new conversation was started and its first message sent. It is now ticked for you in the Supervisor panel. You are its lead supervisor.', true],
       'after --open or --resume the script says this supervisor now leads the conversation');
 
+    const roomed = await relay(d, LEAD, ['--open', folder], { input: 'Port the reader.',
+      answer: () => ({ outcome: 'submitted', ticked: true, sessionId: S(7), madeRoom: { key: NOBODY, title: 'Old notes' } }) });
+    const roomedResume = py([
+      'import importlib.util',
+      `spec = importlib.util.spec_from_file_location("relay", ${JSON.stringify(path.join(hooks, 'steward-relay.py'))})`,
+      'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+      `r = lambda room: m.resume_said({"outcome": "submitted", "ticked": True, "madeRoom": room}, "Main", "")[0]`,
+      `print(json.dumps([r({"key": "${NOBODY}"}), r({"key": 7, "title": "Old notes"}), r("${NOBODY}")]))`,
+    ].join('\n'));
+    const tail = 'It is now ticked for you in the Supervisor panel.';
+    eq([roomed.out.split('\n')[0], roomedResume.map((l) => l.slice(l.indexOf(tail)))],
+      [`Opened: a new conversation was started and its first message sent. ${tail} To make room, "Old notes" (${NOBODY}), the `
+        + 'conversation on your list idle longest, was unticked. You are its lead supervisor.',
+      [`${tail} To make room, ${NOBODY}, the conversation on your list idle longest, was unticked. You are its lead supervisor.`,
+        `${tail} You are its lead supervisor.`, `${tail} You are its lead supervisor.`]],
+      'when the window unticked another conversation to make room, the answer names it, by its key alone when it has no title; '
+        + 'a madeRoom without a string key adds nothing');
+
     const full = await relay(d, LEAD, ['--open', folder], { input: 'Port the reader.',
       answer: () => ({ outcome: 'submitted', ticked: false, tickedReason: 'your list has 100 conversations.', sessionId: S(7) }) });
     const unsaid = await relay(d, LEAD, ['--open', folder], { input: 'Port the reader.',
