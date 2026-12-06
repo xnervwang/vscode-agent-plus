@@ -13,6 +13,8 @@
 const path = require('path');
 const { boot } = require('../boot');
 const fake = require('../fake-vscode');
+/* The status bar entry's Markdown tooltip as the lines a reader sees. */
+const plainOf = (t) => (t && typeof t.value === 'string' ? t.value.replace(/\*\*/g, '').replace(/ {2}\n|\n\n/g, '\n').replace(/\\([!-/:-@[-`{-~])/g, '$1') : t);
 
 const waiting = (id, title, waitingFor) => ({ sessionId: id, title, cwd: '/w', state: 'prompt', activity: 'waiting', running: true, waitingFor });
 const finishedConv = (id, title) => ({ sessionId: id, title, cwd: '/w', state: 'unread', activity: 'stopped', unseen: true, running: true });
@@ -305,7 +307,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       listAllConversations: async () => listed, shows: (id) => shownHere.has(id), onDidChangeConversations: changed.event });
     const said = () => control.state.said.filter((m) => /need|waiting|question|finished|approve/.test(m.message)).map((m) => m.message);
     for (let i = 0; i < 100 && !said().length; i++) await wait(50);
-    const tip = () => { const it = control.state.status.find((s) => s.id === 'agentPlus.conversations'); return it ? it.tooltip : ''; };
+    const tip = () => { const it = control.state.status.find((s) => s.id === 'agentPlus.conversations'); return it ? plainOf(it.tooltip) : ''; };
     let picked = null, heading = null;
     vscode.window.showQuickPick = async (items, o) => { picked = items.map((x) => [x.label, x.description]); heading = o && o.placeHolder; return undefined; };
     await vscode.commands.executeCommand('agentPlus.showAttention');
