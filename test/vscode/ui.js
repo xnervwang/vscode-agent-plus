@@ -2282,7 +2282,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       .map((r) => [r.querySelector('.sl-title').textContent, r.querySelector('.sl-away').dataset.away]).sort());
     check(sameList(away.map((x) => x.join(':')), [`${SLT.other}:window`, `${SLT.ocTerm}:terminal`].sort()),
       'a row open in another VS Code window ends in a windows icon and one open in a terminal ends in a terminal icon; no other row has one', away);
-    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Plus in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it, chips All with the count of every conversation, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon at the right end of its row, after its time; every row\'s time ends at the same place, a little in from the right edge, in a column of its own. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
+    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Plus in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it, chips All with the count of every conversation, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon right before its time at the right, and the times of all rows stand in one column at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-row[data-stripe="elsewhere"]')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
@@ -2300,14 +2300,17 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const icons = rows.map((r) => r.querySelector('.sl-unread svg')).filter(Boolean);
       if (icons.length < 3) return null;
       const box = (e) => e.getBoundingClientRect();
-      const lefts = icons.map((i) => box(i).left), ends = rows.map((r) => box(r.querySelector('.sl-time')).right);
-      return { titles: icons.map((i) => i.closest('.sl-row').querySelector('.sl-title').textContent), spread: Math.round((Math.max(...lefts) - Math.min(...lefts)) * 10) / 10,
-        afterTime: icons.every((i) => box(i).left >= box(i.closest('.sl-row').querySelector('.sl-time')).right - 0.5),
-        inRow: icons.every((i) => box(i).right <= box(i.closest('.sl-row')).right + 0.5), timeSpread: Math.round((Math.max(...ends) - Math.min(...ends)) * 10) / 10 };
+      const spread = (xs) => Math.round((Math.max(...xs) - Math.min(...xs)) * 10) / 10;
+      const aways = rows.map((r) => r.querySelector('.sl-away:not(.sl-hidden) svg')).filter(Boolean);
+      return { titles: icons.map((i) => i.closest('.sl-row').querySelector('.sl-title').textContent), spread: spread(icons.map((i) => box(i).left)),
+        beforeTime: icons.every((i) => { const gap = box(i.closest('.sl-row').querySelector('.sl-time')).left - box(i).right; return gap >= -0.5 && gap <= 8; }),
+        times: spread(rows.map((r) => box(r.querySelector('.sl-time')).right)), aways: aways.length, awaySpread: aways.length ? spread(aways.map((a) => box(a).left)) : null };
     }), 15000, 300);
-    check(!!mails && sameList(mails.titles.slice().sort(), [SLT.other, SLT.unread, SLT.weeks].sort()) && mails.spread <= 1 && mails.afterTime && mails.inRow && mails.timeSpread <= 1,
-      'the envelopes of rows with a reply not read stand in one column at the end of their rows, after the times, whatever the title, and the times of all rows in a column of their own', mails);
-    await look('sessions-envelopes', { expect: `The list in the side bar, framed as in the pictures before. ${SLT.other}, ${SLT.unread} and ${SLT.weeks} each end with a small envelope at the right end of the row, after the time, and the three envelopes stand exactly one above another in a single column, though the titles differ in length; ${SLT.weeks} has its feature-x badge and red · 2 processes after its title, and ${SLT.other} its two-windows icon just before the time. Every row's time, with an envelope after it or not, ends at the same place, in a column of its own.` },
+    check(!!mails && sameList(mails.titles.slice().sort(), [SLT.other, SLT.unread, SLT.weeks].sort()) && mails.spread <= 1 && mails.beforeTime && mails.times <= 1,
+      'the envelopes of rows with a reply not read stand in one column right before the times, whatever the title, and the times of all rows in a column of their own at the right', mails);
+    check(!!mails && mails.aways === 2 && mails.awaySpread <= 1,
+      'and the icons of the two rows open somewhere else stay in one column, one of them with an envelope after its icon and the other without', mails);
+    await look('sessions-envelopes', { expect: `The list in the side bar, framed as in the pictures before. ${SLT.other}, ${SLT.unread} and ${SLT.weeks} each have a small envelope right before the time at the right of the row, and the three envelopes stand exactly one above another in a single column, though the titles differ in length; ${SLT.weeks} has its feature-x badge and red · 2 processes after its title. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal, which has no envelope, stands right above that two-windows icon, in the same column. Every row's time ends at the same place at the right, in a column of its own.` },
       sidebarBox());
     await Promise.all([patch('sl-other', { unseen: false }), patch('sl-weeks', { unseen: false })]);
     check(!!await until(() => sl.evaluate(() => document.querySelectorAll('.sl-row .sl-unread svg').length === 1), 15000, 300), 'and once they are read again, only the first keeps its envelope');
@@ -2350,9 +2353,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const i = r && r.querySelector('.sl-unread svg'), time = r && r.querySelector('.sl-time');
       if (!i) return null;
       const b = i.getBoundingClientRect(), rb = r.getBoundingClientRect(), tb = time.getBoundingClientRect();
-      return { width: Math.round(b.width), inRow: b.right <= rb.right + 0.5, afterTime: b.left >= tb.right - 0.5 };
+      return { width: Math.round(b.width), inRow: b.left >= rb.left && tb.right <= rb.right + 0.5, beforeTime: b.right <= tb.left + 0.5 };
     }, SLT.unread);
-    check(!!narrowMail && narrowMail.width >= 14 && narrowMail.inRow && narrowMail.afterTime, 'and the envelope stays whole at the end of its row, after the time', narrowMail);
+    check(!!narrowMail && narrowMail.width >= 14 && narrowMail.inRow && narrowMail.beforeTime, 'and the envelope stays whole, right before the time', narrowMail);
     /* Quiet for three weeks has a worktree badge and a count of processes, more than fits beside its title here. */
     const narrowMarks = await slMarkStates();
     const narrowWeeks = narrowMarks.find((s) => s.title === SLT.weeks);
@@ -2369,7 +2372,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const rowFit = await sl.evaluate(() => { const r = document.querySelector('.sl-new-row').getBoundingClientRect(), t = document.querySelector('.sl-new-temp').getBoundingClientRect();
       return { row: Math.round(r.right), toggle: Math.round(t.right), width: Math.round(t.width) }; });
     check(rowFit.toggle <= rowFit.row + 1 && rowFit.width >= 26, 'and the temporary toggle beside it keeps its whole width inside the side bar', rowFit);
-    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right with the whole envelope of Review archive sweep after it, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the whole hourglass toggle in a square frame of its own. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
+    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right with the whole envelope of Review archive sweep right before it, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the whole hourglass toggle in a square frame of its own. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
     /* A fork's title as Claude Code writes it, far too long for the narrow list. */
     const forkTitle = `${SLT.quiet}, with a title far too long for a narrow side bar (fork)`;
     await patch('sl-quiet', { title: forkTitle });
@@ -2536,7 +2539,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     let tinted = await tints('dark');
     check(tinted.tinted && tinted.rows.length === 8 && tinted.rows.every((r) => r.drawn >= 3),
       'dark: each of the eight title colours, faded on a row open somewhere else, keeps at least 3:1 against the list', tinted.rows);
-    await look('sessions-stripes-dark', { expect: 'A close view of the UNGROUPED band and the rows under it, in a dark theme. The band is grey. The first row under it, Fix the sessions page filter, is the conversation in front: its background has a dark blue tint that stands out from the grey band, and it has a solid deep blue stripe at its start. Right under it, OpenCode in a terminal and then Open in another window have a hollow stripe outlined in that same deep blue and dimmed titles; the title of OpenCode in a terminal is purple and easy to read, a little fainter than full strength, and the grey title of Open in another window, and its time, are plainly fainter than the titles and times of the rows that are not dimmed, yet still easy to read. Further down, the logo of Waits for a permission has a red dot, not a blue one. The row titled An OpenCode conversation may have a solid grey stripe (closed here lately). No other row has a stripe.' },
+    await look('sessions-stripes-dark', { expect: 'A close view of the UNGROUPED band and the rows under it, in a dark theme. The band is grey. The first row under it, Fix the sessions page filter, is the conversation in front: its background has a dark blue tint that stands out from the grey band, and it has a solid deep blue stripe at its start. Right under it, OpenCode in a terminal and then Open in another window have a hollow stripe outlined in that same deep blue and dimmed titles; the title of OpenCode in a terminal is purple and easy to read, a little fainter than full strength, and the grey title of Open in another window is plainly fainter than the titles of the rows that are not dimmed, yet still easy to read; its time is as faint as the other rows\' times or a little fainter. Further down, the logo of Waits for a permission has a red dot, not a blue one. The row titled An OpenCode conversation may have a solid grey stripe (closed here lately). No other row has a stripe.' },
       await box());
     await slRowLoc(SLT.ocTerm).click();
     const told = await toastWith('Close it there first', 12000);
@@ -2552,7 +2555,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     tinted = await tints('light');
     check(tinted.tinted && tinted.rows.length === 8 && tinted.rows.every((r) => r.drawn !== null && r.drawn === r.full),
       'light: each of the eight title colours on a row open somewhere else has the contrast it has at full strength', tinted.rows);
-    await look('sessions-stripes-light', { expect: 'The same close view in a light theme: a light grey UNGROUPED band, then Fix the sessions page filter on a pale blue background, clearly apart from the band\'s grey, with a solid deep blue stripe; Waits for a permission has a red dot. OpenCode in a terminal and Open in another window have hollow stripes outlined in that blue; the grey title of Open in another window is faded, the purple title of OpenCode in a terminal is not, though its logo and time are.' },
+    await look('sessions-stripes-light', { expect: 'The same close view in a light theme: a light grey UNGROUPED band, then Fix the sessions page filter on a pale blue background, clearly apart from the band\'s grey, with a solid deep blue stripe; Waits for a permission has a red dot. OpenCode in a terminal and Open in another window have hollow stripes outlined in that blue; the grey title of Open in another window is faded, the purple title of OpenCode in a terminal is not, though its logo is.' },
       await box());
     await slTheme(THEMES.hcDark);
     d = await drawn();
@@ -3746,10 +3749,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('sessions-search-reload', async () => {
     needs('sessions-rows');
     await showSessions('agentPlus.sessions');
-    /* The folds of the sections, which a reload keeps: Account & usage collapsed after it was open, and Archived, which
-       starts collapsed, open. */
+    /* The folds of the sections, which a reload keeps: Account & usage collapsed after it was open, and Ungrouped, which
+       starts open, collapsed. */
     const ACCOUNT = { rows: [{ label: 'Signed in with', value: 'API key' }] };
-    const folds = () => sl.evaluate(() => Object.fromEntries(['account', 'archived'].map((k) => {
+    const folds = () => sl.evaluate(() => Object.fromEntries(['account', 'ungrouped'].map((k) => {
       const s = document.querySelector(`.sl-section[data-key="${k}"]`);
       return [k, s && !s.classList.contains('sl-hidden') ? (s.classList.contains('sl-open') ? 'open' : 'collapsed') : 'none'];
     })));
@@ -3757,9 +3760,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await until(async () => (await folds()).account !== 'none', 10000, 300);
     await slOpen('Account & usage');
     await slHead('Account & usage').click();
-    await slOpen('Archived');
-    const foldedBefore = await until(async () => { const f = await folds(); return f.account === 'collapsed' && f.archived === 'open' && f; }, 5000, 200);
-    check(!!foldedBefore, 'Account & usage is collapsed again after being opened, and Archived is open', foldedBefore || await folds());
+    await slOpen('Ungrouped');
+    await slHead('Ungrouped').click();
+    const foldedBefore = await until(async () => { const f = await folds(); return f.account === 'collapsed' && f.ungrouped === 'collapsed' && f; }, 5000, 200);
+    check(!!foldedBefore, 'Account & usage is collapsed again after being opened, and so is Ungrouped', foldedBefore || await folds());
     const searchNow = () => sl.evaluate(() => { const b = document.querySelector('.sl-search'), i = b && b.querySelector('input');
       return { open: !!b && !b.classList.contains('sl-hidden') && !!b.offsetParent, text: i ? i.value : null }; });
     await exec('agentPlus.searchSessions');
@@ -3779,17 +3783,17 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await w.hostUp(before);
     await src('return src.addOther(arg);', []);
     await showSessions('agentPlus.sessions');
+    /* The agent's part of Account & usage is gone with the reload, as its extension started again. */
+    await src('return src.configure(arg);', { account: ACCOUNT });
+    const foldedAfter = await until(async () => { const f = await folds(); return f.account !== 'none' && f.ungrouped !== 'none' && f; }, 10000, 300);
+    check(!!foldedAfter && foldedAfter.account === 'collapsed' && foldedAfter.ungrouped === 'collapsed',
+      'after a reload the sections are folded as before it: Account & usage stays collapsed, and Ungrouped stays collapsed though it starts open', foldedAfter || await folds());
+    await slAway();
+    await look('sessions-folds-reload', { expect: 'The list after a reload of the window. Under the chips, with no search box, the ACCOUNT & USAGE band is collapsed, its chevron pointing right with nothing under it, as it was before the reload, and the UNGROUPED band is collapsed too, with no rows under it. Any other section is a band of its own.' }, sidebarBox());
+    await slHead('Ungrouped').click();
     await slWait((r) => r.some((x) => x.shown && /archive/i.test(x.title)) && r.some((x) => x.shown && !/archive/i.test(x.title)));
     const after = await searchNow();
     check(!after.open && after.text === '', 'after a reload it starts with no search, the box closed and every conversation shown', after);
-    /* The agent's part of Account & usage is gone with the reload, as its extension started again. */
-    await src('return src.configure(arg);', { account: ACCOUNT });
-    const foldedAfter = await until(async () => { const f = await folds(); return f.account !== 'none' && f; }, 10000, 300);
-    check(!!foldedAfter && foldedAfter.account === 'collapsed' && foldedAfter.archived === 'open',
-      'and the sections are folded as before the reload: Account & usage stays collapsed and Archived stays open', foldedAfter || await folds());
-    await slAway();
-    await look('sessions-folds-reload', { expect: 'The list after a reload of the window: the ACCOUNT & USAGE band at the top is collapsed, its chevron pointing right with nothing under it, as it was before the reload; further down, the ARCHIVED section is open, its chevron pointing down, with its rows under it. No search box under the chips.' }, sidebarBox());
-    await slHead('Archived').click();
     await src('return src.configure(arg);', { account: null });
   });
 

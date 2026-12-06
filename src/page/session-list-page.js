@@ -9,9 +9,10 @@
  * written only when its value differs, so a one-row change rewrites one row.
  *
  * A row has the stripe at its start (open here, open somewhere else, closed here lately), the agent's logo with the
- * status dot at its top right, the title, its marks, the time, and last the envelope of a reply not read; the row's
- * buttons take the place of the time and the envelope while it is hovered. While any row has an envelope, every row
- * keeps the room for one, so that the envelopes line up, and so do the times.
+ * status dot at its top right, the title, its marks, and at its end the icon of where else it is open, the envelope of
+ * a reply not read and the time; the row's buttons take the place of those three while it is hovered. The time has a
+ * fixed width at the row's end, so the envelopes right before it line up; while a row open somewhere else has one,
+ * every such row keeps the room for it, so that their icons line up too.
  *
  * Collapsed sections, the filter, the agents hidden and the search are saved with setState, so they survive VS Code
  * dropping the page while the view is hidden. VS Code also keeps that state across a reload or a restart; the search
@@ -315,7 +316,7 @@ function dimShare(fg, bg, least) {
     /* button() sets a title on each, and the browser would draw that tooltip over showTip's box. */
     for (const b of [pin, unpin, rename, archive, restore]) b.removeAttribute('title');
     acts.append(pin, unpin, rename, archive, restore);
-    meta.append(away, pinned, time, mail, acts);
+    meta.append(away, mail, pinned, time, acts);
     r.append(stripe, logo, name, procs, meta);
     r._p = { stripe, img, dot, title, marks, procs, pinned, away, time, mail, pin, unpin, rename, archive, restore };
     r._sig = '';
@@ -360,7 +361,12 @@ function dimShare(fg, bg, least) {
       r._p.away.replaceChildren(icon(row.away === 'window' ? 'window' : 'terminal'));
       r._p.away.title = AWAY_WORDS[row.away] || '';
     }
-    setText(r._p.time, row.time || '');
+    /* A time with a word before it, as "closed 3m" in Recently closed, has that word in a part of its own, so that the
+       rest keeps the width of its longest form as a time alone does. */
+    if (r._p.time.textContent !== (row.time || '')) {
+      const t = /^(.*\s)(\S+)$/.exec(row.time || '');
+      r._p.time.replaceChildren(...(t ? [el('span', '', t[1]), el('span', 'sl-time-n', t[2])] : [el('span', 'sl-time-n', row.time || '')]));
+    }
     const ro = !!model.restricted;
     r._p.pin.classList.toggle('sl-hidden', ro || !row.pinnable);
     r._p.unpin.classList.toggle('sl-hidden', ro || !row.pinned);
@@ -469,7 +475,7 @@ function dimShare(fg, bg, least) {
     }
     for (const [k, se] of sectionEls) if (!keys.has(k)) { se.remove(); sectionEls.delete(k); }
     for (const se of [account, ...sectionEls.values()]) se.classList.toggle('sl-open', !ui.collapsed[se.dataset.key]);
-    root.classList.toggle('sl-any-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.unread)));
+    root.classList.toggle('sl-away-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.away && row.unread)));
     filter();
     front();
     selection = new Set([...selection].filter((k) => rowsOf(k).length));

@@ -256,21 +256,24 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-pinned svg.sl-icon path:nth-child(2) { fill: currentColor; }
 .sl-act[data-act="unpin"] { color: var(--vscode-charts-purple, #b180d7); }
 .sl-meta { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
-/* The time keeps the width of its longest form (11mo) and sits at the right, so the pin before it stays in one column
-   whatever the time says. */
-.sl-time { opacity: .7; font-size: .9em; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 2.8em; text-align: right; }
+/* The time keeps the width of its longest form (11mo) and sits at the right, so the pin and the envelope before it stay
+   in one column whatever the time says. In Recently closed the word before it, the same on every row, adds the same
+   width to each. */
+.sl-time { opacity: .7; font-size: .9em; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.sl-time-n { display: inline-block; min-width: 2.8em; }
 /* The icon at the end of a row for where else it is open: another VS Code window or a terminal. */
 .sl-away { display: inline-flex; color: var(--vscode-foreground); }
 .sl-away svg.sl-icon { width: 14px; height: 14px; }
-/* The room for the envelope, after the time. It is kept on every row while any row of the list has an envelope, so that
-   the envelopes stay in one column, whatever the time says and whether the row is pinned, and the times in another. */
+/* The envelope of a reply not read, right before the time (and the pin), where it stays in one column. Only a row with
+   an envelope gives up room for it, except that while a row open somewhere else has one, every such row keeps that
+   room, so that the icons for where else they are open stay in one column too. */
 .sl-mail { display: none; flex: none; width: 15px; }
-.sl-any-unread .sl-mail { display: inline-flex; }
+.sl-mail:not(:empty), .sl-away-unread .sl-row:not([data-away=""]) .sl-mail { display: inline-flex; }
 /* The hover buttons replace the time, the mark and the envelope only while the pointer or the arrow keys are on the
    row, so the title can use that space the rest of the time. */
 .sl-actions { display: none; gap: 1px; }
 .sl-row:hover .sl-time, .sl-row.sl-hl .sl-time, .sl-row:hover .sl-away, .sl-row.sl-hl .sl-away,
-.sl-row:hover .sl-mail, .sl-row.sl-hl .sl-mail { display: none; }
+.sl-row:hover .sl-meta .sl-mail, .sl-row.sl-hl .sl-meta .sl-mail { display: none; }
 .sl-row:hover .sl-actions, .sl-row.sl-hl .sl-actions { display: flex; }
 .sl-row:hover .sl-pinned, .sl-row.sl-hl .sl-pinned { visibility: hidden; }
 .sl-act {
