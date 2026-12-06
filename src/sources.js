@@ -30,9 +30,10 @@ const ACCEPTS = [1];
    notices name a wait of kind heldMessage, and a source can drop its agent's own notice of one. With 'messages' the core
    takes the requests that conversations write to message each other and reads a source's `messaging` and
    `madeRequest` (src/messages.js). With 'supervise' an allConversations() entry carries `supervises: true` when its
-   source lists 'supervise', and 'confirmRequest' adds confirmRequest() (src/confirm-request.js). */
+   source lists 'supervise', and 'confirmRequest' adds confirmRequest() (src/confirm-request.js). With 'stewardCount'
+   the count on a supervisor's own plan bar is the length of its list, from a source's managesOf(). */
 const FEATURES = ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage',
-  'messages', 'supervise', 'confirmRequest'];
+  'messages', 'supervise', 'confirmRequest', 'stewardCount'];
 /* A source never reports `needs`; the host derives it from the questions in the plan. */
 const STATES = ['prompt', 'working', 'unread', 'idle'];
 /* What a conversation is doing; whether it has an unread reply is separate. A source that gives no activity has one
@@ -229,8 +230,16 @@ function stewardsOf(source, sourceId, sessionId, max = MAX_STEWARDS) {
   return [lead].concat(out.filter((s) => s.sourceId !== lead.sourceId || s.sessionId !== lead.sessionId)).slice(0, max);
 }
 
+/* How many conversations the source says are on the list of the supervisor (sourceId, sessionId), or null when it
+   does not say. */
+function managesOf(source, sourceId, sessionId) {
+  if (!supports(source, 'stewardCount')) return null;
+  const n = call(source, 'managesOf', [sourceId, sessionId], null);
+  return Number.isInteger(n) && n >= 0 ? Math.min(n, MAX_CONVERSATIONS) : null;
+}
+
 /* Whether the core asks the source about stewards and listens to its onDidChangeStewards. */
-const keepsStewards = (source) => supports(source, 'stewards') || supports(source, 'stewardList');
+const keepsStewards = (source) => supports(source, 'stewards') || supports(source, 'stewardList') || supports(source, 'stewardCount');
 
 /* The reader's IANA time zone as the source knows it, or ''. */
 function timeZoneOf(source) {
@@ -468,5 +477,5 @@ async function prefill(source, sessionId, text, waitMs) {
 module.exports = {
   PROTOCOL, ACCEPTS, FEATURES, STATES, ACTIVITIES, MAX_ID, MAX_CONVERSATIONS, MAX_STEWARDS, MAX_STEWARD_TITLE, REFUSED,
   emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf,
-  planFileOf, planDirOf, noticeOf, stewardOf, stewardsOf, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
+  planFileOf, planDirOf, noticeOf, stewardOf, stewardsOf, managesOf, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
 };

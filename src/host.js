@@ -268,9 +268,20 @@ function start(context, log, opts = {}) {
       sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, open: shownAnywhere(s.sourceId, s.sessionId), lead: s.lead,
     })));
   };
+  /* The first count a source with 'stewardCount' gives for the supervisor, in registration order, or null. */
+  const managesOf = (a, b) => {
+    const q = stewardQuery(a, b);
+    if (!q) return null;
+    for (const entry of registry.list()) {
+      const n = sources.managesOf(entry.source, q.sourceId, q.sessionId);
+      if (n !== null) return n;
+    }
+    return null;
+  };
   const anyStewards = () => registry.list().some((entry) => sources.keepsStewards(entry.source));
   /* For the views: the plan summaries and the session list's hovers show who supervises a conversation. */
   host.stewardsOf = stewardsOf;
+  host.managesOf = managesOf;
   host.onStewards = (fn) => stewardChanges.event(fn);
 
   /* VS Code's webview request limit (src/request-limit.js), when the caller provides one. */

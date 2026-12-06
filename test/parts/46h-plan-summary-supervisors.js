@@ -69,4 +69,32 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(b.api.planSummary('claude-code', OBS), null, 'a conversation without a plan has no summary and no supervisors');
   sub.dispose();
   b.close();
+
+  /* A source with 'stewardCount' gives the length of a supervisor's list, closed and unlisted conversations included. */
+  const c = boot(root, tmp, { viewOptions, config: { 'agentPlus.notifications.enabled': false } });
+  c.vscode.workspace.workspaceFolders = [{ uri: c.vscode.Uri.file(ws) }];
+  let count = 7;
+  const told2 = [], heard2 = new Set();
+  c.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['stewardList', 'stewardCount'],
+    planPath: (id) => path.join(dir, id + '.json'), planDir: () => dir,
+    listConversations: async () => [C, SUP].map((id) => ({ sessionId: id, title: id, cwd: ws, state: 'idle', running: true, steward: id === SUP })),
+    stewardsOf: (sourceId, sessionId) => (sessionId === C ? [lead] : []),
+    managesOf: (sourceId, sessionId) => (sessionId === SUP ? count : null),
+    onDidChangeStewards: (fn) => { heard2.add(fn); return { dispose: () => heard2.delete(fn) }; } });
+  await wait(120);
+  const sub2 = c.api.onDidChangePlanSummary((e) => told2.push(e.sessionId));
+  const before = c.api.planSummary('claude-code', SUP).supervisors;
+  count = 0;
+  for (const fn of [...heard2]) fn();
+  await until(() => told2.includes(SUP));
+  const emptied = c.api.planSummary('claude-code', SUP).supervisors;
+  count = '3';
+  c.control.state.handlers['agentPlus.refreshWorkPlan']();
+  await until(() => c.api.planSummary('claude-code', SUP).supervisors);
+  eq([c.api.features.includes('stewardCount'), before, emptied, c.api.planSummary('claude-code', SUP).supervisors],
+    [true, { lead: null, observers: [], manages: 7 }, undefined, { lead: null, observers: [], manages: 1 }],
+    'a supervisor\'s count is what the source gives, before any list pass; 0 leaves no label and fires the change; '
+      + 'an answer that is not a whole number falls back to the conversations counted in the list pass');
+  sub2.dispose();
+  c.close();
 };

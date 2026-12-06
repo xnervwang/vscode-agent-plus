@@ -795,7 +795,11 @@ function create(host, opts = {}) {
   const stewardsFor = (sourceId, sessionId) => {
     try { return typeof host.stewardsOf === 'function' ? host.stewardsOf(sourceId, sessionId) : []; } catch (e) { say('supervisors: ' + ((e && e.message) || e)); return []; }
   };
-  /* `managed` holds, for each supervisor, how many conversations of the last list pass name it. */
+  const listedFor = (sourceId, sessionId) => {
+    try { return typeof host.managesOf === 'function' ? host.managesOf(sourceId, sessionId) : null; } catch (e) { say('supervisors: ' + ((e && e.message) || e)); return null; }
+  };
+  /* `managed` holds, for each supervisor, how many conversations of the last list pass name it: the count for a
+     supervisor whose list no source gives. */
   let managed = new Map(), countedPairs = [];
   const countManaged = () => {
     const next = supervisorLabel.countManaged(countedPairs, stewardsFor, summaryKey);
@@ -806,7 +810,9 @@ function create(host, opts = {}) {
   const summaryNow = (sourceId, sessionId) => {
     if (!registry.get(sourceId)) return null;
     const s = planSummary.summarize(planOf(sourceId, sessionId).plan);
-    const sup = s && supervisorLabel.summaryPart(stewardsFor(sourceId, sessionId), managed.get(summaryKey(sourceId, sessionId)));
+    const listed = s ? listedFor(sourceId, sessionId) : null;
+    const sup = s && supervisorLabel.summaryPart(stewardsFor(sourceId, sessionId),
+      listed !== null ? listed : managed.get(summaryKey(sourceId, sessionId)));
     return sup ? Object.assign({}, s, { supervisors: sup }) : s;
   };
   const freeze = (v) => {
