@@ -340,6 +340,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       row('In one process').processes, /processes at once/.test(row('In one process').hover)],
     ['feature-x', 0, 2, true, 0, false],
     'a row carries the name of the worktree its conversation is in, and how many processes have it open when more than one; its hover says so too');
+    /* A narrow list leaves a badge out whole, so what it says stays in the hover. */
+    eq([row('In a worktree').hover.split('\n').includes('Worktree: feature-x'), /Worktree/.test(row('In two processes').hover)], [true, false],
+      'the hover names the worktree of a conversation in one, and only of such a conversation');
+    list.dispose();
+  }
+  {
+    const t = setup();
+    t.entries.push({ id: 'codex', source: source('codex', [conv('b', { title: 'With badges', badges: [{ text: 'goal', tooltip: 'Has a goal: ship it' }, { text: 'draft' }] })]) });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const lines = list.model().sections.flatMap((s) => s.rows).find((r) => r.title === 'With badges').hover.split('\n');
+    eq([lines.includes('Has a goal: ship it'), lines.includes('goal'), lines.includes('draft')], [true, false, true],
+      'a badge\'s hover line is its tooltip, or its text when it has none');
     list.dispose();
   }
 
