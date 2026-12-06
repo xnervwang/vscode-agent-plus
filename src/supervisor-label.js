@@ -21,7 +21,6 @@ function summaryPart(list, manages) {
   return { lead: lead ? pick(lead) : null, observers, manages: n };
 }
 
-/* How many of the conversations in `pairs` name each supervisor. */
 function countManaged(pairs, stewardsOf, keyOf) {
   const out = new Map();
   for (const [sourceId, sessionId] of pairs) {
@@ -38,7 +37,6 @@ const WORDS = {
   'zh-cn': { head: '主管：', lead: '领头', noLead: '无领头', watch: '观察：', notOpen: '未打开', and: '、', then: '；', comma: '，', mark: (w) => `（${w}）` },
 };
 
-/* The line of a row's hover that names the conversation's supervisors. */
 function hoverLine(list, lang) {
   const w = WORDS[lang] || WORDS.en;
   const all = Array.isArray(list) ? list.filter((s) => s && s.sessionId) : [];

@@ -256,11 +256,11 @@ module.exports = async ({ eq, root, wait }) => {
     s.update(withSup({ lead: null, observers: [], manages: 1 }));
     eq(words(), 'Manages 1 conversation', 'one conversation in the singular');
     s.language('zh-cn');
-    eq(words(), '\u7ba1\u7740 1 \u4e2a\u5bf9\u8bdd', 'language() draws it in Chinese at once');
+    eq(words(), '\u7ba1\u7740 1 \u4e2a\u5bf9\u8bdd', 'language() switches it to Chinese right away');
     s.update(withSup({ lead: Object.assign({}, lead, { open: false }), observers: [watcher], manages: 0 }));
     eq([words(), dim(), s.model().lists.sup.rows.map((r) => r.text)],
       ['\u4e3b\u7ba1\uff1aPlus supervisor', '\u672a\u6253\u5f00', ['Plus supervisor\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'Night watch\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09']],
-      'the label, its mark and its hover in Chinese');
+      'the label, "not open" and the hover list in Chinese');
     s.update(withSup({ lead: null, observers: [watcher], manages: 0 }));
     eq(words(), '\u65e0\u4e3b\u7ba1\u9886\u5934', 'and no lead in Chinese');
     s.fit(300);

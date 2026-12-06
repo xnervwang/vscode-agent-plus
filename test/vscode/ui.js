@@ -1406,7 +1406,6 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await src('return src.setStewards(arg);', { 'codex:bar': [LEAD, WATCH] });
       await openConv('bar');
       await frontIs('Plan bar colours');
-      /* On a narrow bar, or when the label has no room, the title appears without the word before it. */
       const named = (l, word) => l.text === 'Plus supervisor' || (!l.compact && l.text === word + 'Plus supervisor');
       let got = await drawIn('en', (l) => /Plus supervisor$/.test(l.text));
       check(!!got && named(got.l, 'Supervisor: ') && got.l.dim === 'not open' && got.l.role === 'button' && (got.l.compact || got.l.next === 'apb-chev'),
@@ -1440,7 +1439,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         }
         return null;
       }, 10000, 200);
-      check(!!bare, 'and without supervisors the bar has no label', bare);
+      check(!!bare, 'without supervisors the bar has no label', bare);
     } finally {
       await src('return src.setStewards(arg);', {});
       await src('return src.close(arg);', 'bar');

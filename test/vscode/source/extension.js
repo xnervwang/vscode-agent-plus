@@ -293,8 +293,7 @@ function activate(context) {
       return true;
     },
     conversations: () => [...list.values()].map((c) => Object.assign({}, c)),
-    /* Draws the plan bar, its supervisor label in language `lang`, in the open tab of conversation `id`; false when it
-       has no tab or no plan summary. */
+    /* Draws the plan bar in the open tab of conversation `id`; false when it has no tab or no plan summary. */
     showPlanBar(id, lang) {
       const p = panels.get(id), c = list.get(id);
       const summary = core && typeof core.planSummary === 'function' ? core.planSummary('codex', id) : null;

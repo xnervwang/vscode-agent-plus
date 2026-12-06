@@ -58,7 +58,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await until(() => told.includes(SUP));
   eq(b.api.planSummary('claude-code', SUP).supervisors, { lead: null, observers: [], manages: 2 },
     'after a list pass, a supervisor\'s summary counts the conversations that name it, and the change event fires for it');
-  eq(b.api.planSummary('claude-code', E).supervisors.observers, [], 'one with only a lead has no observers');
+  eq(b.api.planSummary('claude-code', E).supervisors.observers, [], 'one with only a lead has an empty observers list');
 
   told.length = 0;
   named = { [C]: [], [E]: [lead] };
