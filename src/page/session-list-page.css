@@ -13,6 +13,9 @@ body { --sl-here: #2563eb; }
 body.vscode-light { --sl-here: #1d4ed8; }
 body.vscode-high-contrast { --sl-here: #3070f0; }
 body.vscode-high-contrast-light { --sl-here: #1e40af; }
+/* VS Code's style for a webview gives html a scrollbar-color, and an element with one gets Chromium's own scroll bar,
+   arrows and all, rather than the thin bar of that style's ::-webkit-scrollbar rules, which looks like VS Code's views. */
+html { scrollbar-color: auto; }
 body { background: var(--vscode-sideBar-background); color: var(--vscode-foreground); overflow: hidden; }
 .sl-root {
   display: flex; flex-direction: column; height: 100%; overflow-x: hidden; overflow-y: auto; box-sizing: border-box;

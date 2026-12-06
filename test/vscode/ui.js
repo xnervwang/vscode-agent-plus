@@ -912,6 +912,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const head = await f.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
       title: Math.round(document.getElementById('btitle').getBoundingClientRect().width) }));
     check(head.scroll <= head.width && head.title * 3 >= head.width, 'its title keeps at least a third of the view, the button beside it or under it, and nothing scrolls sideways', head);
+    const bars = await f.evaluate(() => ['brief', 'main'].map((id) => getComputedStyle(document.getElementById(id)).scrollbarColor));
+    check(bars.every((x) => x === 'auto'), 'the brief and the question scroll with the thin bar of VS Code\'s views: the page takes back the scrollbar-color VS Code gives it, with which the bar would have arrows', bars);
     await look('brief-page', { expect: 'The Answer view, headed Brief, shows the brief of Keeps a brief: its title with a Go to the conversation button beside it, or under it at the right where the view is narrow (the title is not squeezed into a narrow column), a blue line Now: working · 1. Port the importer (doing for 5m), a Summary section written 2m ago with one sentence about porting the importer, and Where it stands written 2m ago with Doing, Latest and Next lines. Nothing says it may be out of date.' },
       pane('agentPlus.answer'));
     /* A question put while the turn runs makes the conversation need the user, and the turn goes on. */
@@ -3135,6 +3137,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await look('sessions-chips-light', { expect: `The top of the list in a light theme: ${CHIPS_LOOK}` }, sl.locator('.sl-top'));
     await slTheme(THEMES.dark);
     check(!!needsYou, 'Needs you keeps the three waiting on the user', (needsYou || await slRows()).filter((x) => x.shown).map((x) => [x.title, x.section, x.dot]));
+    const listBar = await sl.evaluate(() => [getComputedStyle(document.getElementById('root')).scrollbarColor, getComputedStyle(document.body).scrollbarColor]);
+    check(listBar.every((x) => x === 'auto'), 'the list scrolls with the thin bar of VS Code\'s views: the page takes back the scrollbar-color VS Code gives it, with which the bar would have arrows', listBar);
     await sl.locator('.sl-chip[data-chip="all"]').click();
     await exec('agentPlus.filterSessions');
     const agents = await slMenu();

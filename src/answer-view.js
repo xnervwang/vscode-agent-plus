@@ -345,6 +345,9 @@ class AnswerView {
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <style>
   html, body { height: 100%; margin: 0; }
+  /* VS Code's style for a webview gives html a scrollbar-color, and an element with one gets Chromium's own scroll bar,
+     arrows and all, rather than the thin bar of that style's ::-webkit-scrollbar rules, which looks like VS Code's views. */
+  html { scrollbar-color: auto; }
   body { box-sizing: border-box; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px;
     font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
   /* VS Code keeps views side by side in a panel at a minimum width; in a panel narrower than they need, it lays them
