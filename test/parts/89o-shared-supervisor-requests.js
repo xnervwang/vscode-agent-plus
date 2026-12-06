@@ -261,10 +261,15 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
     fs.writeFileSync(path.join(data, 'windows', `${process.pid}.json`), JSON.stringify({ pid: process.pid, at: Date.now(), name: 'Main', folders: [], sessions: [LEAD, OBS, M] }));
     const relay = async (as, args, input = '') => {
       const dir = path.join(data, 'relay');
-      const kid = cp.spawn(python, ['-B', path.join(hooksOf.claude, 'steward-relay.py'), ...args, data], { env: { ...env, CLAUDE_CODE_SESSION_ID: as } });
+      // A file, as a shell gives a here-document: the script takes no message from a socket.
+      const f = path.join(tmp('requests-input'), 'input.txt');
+      fs.writeFileSync(f, input);
+      const fd = fs.openSync(f, 'r');
+      const kid = cp.spawn(python, ['-B', path.join(hooksOf.claude, 'steward-relay.py'), ...args, data],
+        { env: { ...env, CLAUDE_CODE_SESSION_ID: as }, stdio: [fd, 'pipe', 'pipe'] });
+      fs.closeSync(fd);
       let out = '';
       kid.stdout.on('data', (d) => { out += d; });
-      kid.stdin.end(input);
       const asked = [];
       const timer = setInterval(() => {
         let names = [];
