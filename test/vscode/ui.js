@@ -2290,11 +2290,15 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await look('sessions-elsewhere', { expect: 'The list in the side bar, framed as in the picture before. The rows Open in another window and OpenCode in a terminal stand out as open somewhere else at a glance: an outlined stripe at the start of the row, greyed title and logo, and an icon just before the time at the right (two windows on Open in another window, a terminal on OpenCode in a terminal), while the other rows are not greyed and have no such icon. Judge whether that mark is noticeable without being told to look for it.' },
       sidebarBox());
 
-    /* Two more rows with a reply not read, of other title lengths, one open in another window with its icon before the
-       time and one with a badge and a count of processes after its title. */
-    await sl.evaluate(() => { document.getElementById('root').scrollTop = 0; });
-    await Promise.all([patch('sl-other', { unseen: true }), patch('sl-weeks', { unseen: true })]);
+    /* Two more rows with a reply not read, of other title lengths, one of them open in another window with its icon
+       before the time. Only the list scrolls, once the pointer is on its top edge (putting it there scrolls the top
+       back into view), its Ungrouped header near the top, so that the three rows are in view and none is under the
+       pointer. */
+    await Promise.all([patch('sl-other', { unseen: true }), patch('sl-bg', { unseen: true })]);
     await slAway();
+    await sl.evaluate(() => { const root = document.getElementById('root'), h = document.querySelector('.sl-section[data-key="ungrouped"]');
+      if (h) root.scrollTop += h.getBoundingClientRect().top - root.getBoundingClientRect().top - 40; });
+    await sleep(300);
     const mails = await until(() => sl.evaluate(() => {
       const rows = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].filter((r) => r.offsetParent);
       const icons = rows.map((r) => r.querySelector('.sl-unread svg')).filter(Boolean);
@@ -2306,13 +2310,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         beforeTime: icons.every((i) => { const gap = box(i.closest('.sl-row').querySelector('.sl-time')).left - box(i).right; return gap >= -0.5 && gap <= 8; }),
         times: spread(rows.map((r) => box(r.querySelector('.sl-time')).right)), aways: aways.length, awaySpread: aways.length ? spread(aways.map((a) => box(a).left)) : null };
     }), 15000, 300);
-    check(!!mails && sameList(mails.titles.slice().sort(), [SLT.other, SLT.unread, SLT.weeks].sort()) && mails.spread <= 1 && mails.beforeTime && mails.times <= 1,
+    check(!!mails && sameList(mails.titles.slice().sort(), [SLT.other, SLT.unread, SLT.bg].sort()) && mails.spread <= 1 && mails.beforeTime && mails.times <= 1,
       'the envelopes of rows with a reply not read stand in one column right before the times, whatever the title, and the times of all rows in a column of their own at the right', mails);
     check(!!mails && mails.aways === 2 && mails.awaySpread <= 1,
       'and the icons of the two rows open somewhere else stay in one column, one of them with an envelope after its icon and the other without', mails);
-    await look('sessions-envelopes', { expect: `The list in the side bar, framed as in the pictures before. ${SLT.other}, ${SLT.unread} and ${SLT.weeks} each have a small envelope right before the time at the right of the row, and the three envelopes stand exactly one above another in a single column, though the titles differ in length; ${SLT.weeks} has its feature-x badge and red · 2 processes after its title. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal, which has no envelope, stands right above that two-windows icon, in the same column. Every row's time ends at the same place at the right, in a column of its own.` },
+    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the chips out of view or partly so. No row is highlighted. ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small envelope right before the time at the right of the row, and the three envelopes stand exactly one above another in a single column, though the titles differ in length. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal, which has no envelope, stands right above that two-windows icon, in the same column. Every row's time ends at the same place at the right, in a column of its own.` },
       sidebarBox());
-    await Promise.all([patch('sl-other', { unseen: false }), patch('sl-weeks', { unseen: false })]);
+    await Promise.all([patch('sl-other', { unseen: false }), patch('sl-bg', { unseen: false })]);
+    await sl.evaluate(() => { document.getElementById('root').scrollTop = 0; });
     check(!!await until(() => sl.evaluate(() => document.querySelectorAll('.sl-row .sl-unread svg').length === 1), 15000, 300), 'and once they are read again, only the first keeps its envelope');
 
     const crowned = (on) => Promise.all([patch('sl-run', { steward: on }), src('return src.setOther(arg[0], arg[1]);', ['claude-code', slClaude(slAt, on)]),
