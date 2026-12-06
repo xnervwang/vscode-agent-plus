@@ -70,6 +70,10 @@ const MAX_COUNTED = 2000;
 const EMPTY_LIST = { list: [], problem: '' };
 const NO_CONVERSATIONS = { running: [], stopped: [] };
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
+/* `s` as one line of Markdown that reads as the text itself: runs of white space made one space, and every ASCII
+   punctuation mark escaped, as CommonMark lets any of them be, so that no title starts a list, a heading, a link, an
+   emphasis or HTML. */
+const mdText = (s) => String(s).replace(/\s+/g, ' ').replace(/[!-/:-@[-`{-~]/g, '\\$&');
 
 /*
  * `host` is what src/host.js passes: vscode, context, say, registry, trusted(). `opts.home` replaces the shared folder,
@@ -290,7 +294,7 @@ function create(host, opts = {}) {
   /* This runs on every refresh of the notifications, once a second. VS Code passes each assignment to a status bar
      item's text, tooltip and command, its show(), and a tree view's title on to the renderer even when nothing changed,
      so each goes out only when it differs from the last one given. A badge VS Code compares itself. */
-  const given = { title: undefined, command: undefined, text: undefined, tooltip: undefined, shown: null };
+  const given = { title: undefined, command: undefined, text: undefined, tooltip: undefined, label: undefined, shown: null };
   const give = (key, value, set) => { if (given[key] === value) return; given[key] = value; set(value); };
   const paintConversations = () => {
     const t = conversationsText.textFor(conversationsTree.lang);
@@ -302,7 +306,8 @@ function create(host, opts = {}) {
     conversationsView.badge = count ? { value: count, tooltip: t.status(count) } : undefined;
     if (!active || (!listedView && !count)) { give('shown', false, () => statusEntry.hide()); return; }
     give('command', listedView ? 'agentPlus.showConversations' : 'agentPlus.showAttention', (v) => { statusEntry.command = v; });
-    give('text', '$(comment-discussion) ' + (count ? t.status(count) : t.statusIdle(running.length)), (v) => { statusEntry.text = v; });
+    const said = count ? t.status(count) : t.statusIdle(running.length);
+    give('text', '$(comment-discussion) ' + said, (v) => { statusEntry.text = v; });
     const group = (head, list, line) => (list.length
       ? [head, ...list.slice(0, 10).map(line), ...(list.length > 10 ? [t.statusMore(list.length - 10)] : [])] : []);
     const why = (it) => { const b = waitReason.brief(it.waitingFor); return b ? ` (${b})` : ''; };
@@ -313,11 +318,15 @@ function create(host, opts = {}) {
     const where = (it) => (it.elsewhere ? ` · ${t.inProject(it.project)}` : '');
     const plain = all.filter((it) => !it.dialog && it.questions > 0);
     const waiting = all.filter((it) => it.dialog || !(it.questions > 0));
-    give('tooltip', count
-      ? [t.statusWho(count),
-        ...group(t.statusAsking, plain, (it) => `${it.title} · ${t.questions(it.questions)}${where(it)}`),
-        ...group(t.statusWaits, waiting, (it) => `${it.title}${why(it)}${asked(it)}${where(it)}`)].join('\n')
-      : t.statusTip, (v) => { statusEntry.tooltip = v; });
+    const groups = count ? [group(t.statusAsking, plain, (it) => `${it.title} · ${t.questions(it.questions)}${where(it)}`),
+      group(t.statusWaits, waiting, (it) => `${it.title}${why(it)}${asked(it)}${where(it)}`)].filter((g) => g.length) : [];
+    /* The hover is Markdown so that each group's heading is bold; every line in it is text, with each ASCII punctuation
+       mark escaped, so that a title never reads as Markdown. A screen reader gets the same lines as plain text, as it
+       would from a plain tooltip, rather than the Markdown source VS Code would read out. */
+    give('tooltip', count ? [mdText(t.statusWho(count)), ...groups.map(([head, ...lines]) => [`**${mdText(head)}**`, ...lines.map(mdText)].join('  \n'))].join('\n\n')
+      : mdText(t.statusTip), (v) => { statusEntry.tooltip = new vscode.MarkdownString(v); });
+    give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip}`,
+      (v) => { statusEntry.accessibilityInformation = { label: v }; });
     /* The entry keeps the status bar's own colours; its text says when conversations need the user. A warning
        background shouts, and the amber of the plan bar's "to decide" is hard to read on a light or a blue status bar. */
     give('shown', true, () => statusEntry.show());
@@ -1472,4 +1481,4 @@ function create(host, opts = {}) {
   };
 }
 
-module.exports = { create, REFRESH_MS, LIST_WAIT_MS, SLOW_MS, ZONE_KEY, MAX_SUMMARIES };
+module.exports = { create, mdText, REFRESH_MS, LIST_WAIT_MS, SLOW_MS, ZONE_KEY, MAX_SUMMARIES };

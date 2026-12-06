@@ -14,6 +14,8 @@
 const fs = require('fs');
 const path = require('path');
 const { boot } = require('../boot');
+/* The status bar entry's Markdown tooltip as the lines a reader sees. */
+const plainOf = (t) => (t && typeof t.value === 'string' ? t.value.replace(/\*\*/g, '').replace(/ {2}\n|\n\n/g, '\n').replace(/\\([!-/:-@[-`{-~])/g, '$1') : t);
 
 module.exports = async ({ eq, tmp, root, wait }) => {
   const ws = tmp('ws'), plans = tmp('plans');
@@ -40,7 +42,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     changed.fire();
     for (let t = 0; t < 5000 && entry().text !== '$(comment-discussion) ' + text; t += 50) await wait(50);
     const e = entry();
-    return [e.shown, e.text, e.tooltip, e.backgroundColor ? 'background ' + e.backgroundColor.id : e.color ? e.color.id : null];
+    return [e.shown, e.text, plainOf(e.tooltip), e.backgroundColor ? 'background ' + e.backgroundColor.id : e.color ? e.color.id : null];
   };
 
   plan('a', 0);
@@ -70,6 +72,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([text, tip.split('\n').length, tip.split('\n')[11], tip.split('\n').pop()],
     ['$(comment-discussion) 12 conversations need you', 13, 'Task 10 · 1 question', 'and 2 more'],
     'the tooltip lists ten of them, then says how many more there are');
+
+  plan('s', 1);
+  const odd = '# 1. *Fix* [the](https://x.io) <b>tag</b> `code` $(zap)  _x_ \\ |';
+  await look([conv('s', odd)], '1 conversation needs you');
+  const md = entry().tooltip;
+  eq([md instanceof vscode.MarkdownString, md.value, entry().accessibilityInformation],
+    [true, '1 conversation needs you\\:\n\n**Waiting for your answer to a question in their plan\\:**  \n'
+      + '\\# 1\\. \\*Fix\\* \\[the\\]\\(https\\:\\/\\/x\\.io\\) \\<b\\>tag\\<\\/b\\> \\`code\\` \\$\\(zap\\) \\_x\\_ \\\\ \\| · 1 question',
+    { label: `1 conversation needs you, 1 conversation needs you:\nWaiting for your answer to a question in their plan:\n${odd} · 1 question` }],
+    'the tooltip is Markdown, each group\'s heading in bold and every mark of a title escaped so it reads as itself; a screen reader gets the plain lines');
 
   vscode.env.language = 'zh-cn';
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], '1 个对话等你'),
@@ -104,7 +116,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const it = () => q.control.state.status.find((i) => i.id === 'agentPlus.conversations');
     const settle = async (want) => { for (let t = 0; t < 5000 && !(it().shown && it().text.includes(want)); t += 50) await wait(50); return it(); };
     const both = await settle('4 conversations need you');
-    eq([both.text, both.tooltip, both.command, both.backgroundColor, both.color && both.color.id],
+    eq([both.text, plainOf(both.tooltip), both.command, both.backgroundColor, both.color && both.color.id],
       ['$(comment-discussion) 4 conversations need you',
         '4 conversations need you:\nWaiting for your answer to a question in their plan:\nBeta · 1 question\nEpsilon · 1 question'
         + '\nWaiting for you to approve something or answer:\nAlpha (approve Bash) · 1 question\nGamma',
@@ -118,7 +130,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     q.control.state.config['agentPlus.conversationsView'] = false;
     q.control.changeConfig(['agentPlus.conversationsView']);
     const off = await settle('4 conversations need you');
-    eq([off.text, off.tooltip, off.command],
+    eq([off.text, plainOf(off.tooltip), off.command],
       ['$(comment-discussion) 4 conversations need you', '4 conversations need you:\nWaiting for your answer to a question in their plan:\nBeta · 1 question\nEpsilon · 1 question'
         + '\nWaiting for you to approve something or answer:\nAlpha (approve Bash) · 1 question\nGamma', 'agentPlus.showAttention'],
       'with the Conversations view turned off, it counts the same four from what the windows report, and opens their list');
@@ -175,7 +187,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       listConversations: async () => listed, onDidChangeConversations: moved.event });
     const item = () => r.control.state.status.find((i) => i.id === 'agentPlus.conversations');
     for (let t = 0; t < 5000 && item().text !== '$(comment-discussion) 1 conversation needs you'; t += 20) await wait(20);
-    const sets = { text: 0, tooltip: 0, command: 0, show: 0, hide: 0, title: 0 };
+    const sets = { text: 0, tooltip: 0, label: 0, command: 0, show: 0, hide: 0, title: 0 };
     const counted = (obj, map) => {
       for (const [prop, key] of Object.entries(map)) {
         let v = obj[prop];
@@ -183,7 +195,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       }
     };
     const e = item(), show = e.show, hide = e.hide;
-    counted(e, { text: 'text', tooltip: 'tooltip', command: 'command' });
+    counted(e, { text: 'text', tooltip: 'tooltip', accessibilityInformation: 'label', command: 'command' });
     e.show = () => { sets.show++; show(); };
     e.hide = () => { sets.hide++; hide(); };
     counted(r.control.state.views['agentPlus.conversations'], { title: 'title' });
@@ -194,10 +206,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     moved.fire();
     for (let t = 0; t < 5000 && e.text !== '$(comment-discussion) 2 conversations need you'; t += 20) await wait(20);
     await wait(200);
-    eq([idle, sets.text, sets.tooltip, sets.command, sets.show, sets.title, e.shown],
-      [{ text: 0, tooltip: 0, command: 0, show: 0, hide: 0, title: 0 }, 1, 1, 0, 0, 0, true],
-      'refreshes that change nothing set nothing on the entry or the view\'s title; a second conversation needing the user sets its text and '
-        + 'tooltip once, and the entry stays shown');
+    eq([idle, sets.text, sets.tooltip, sets.label, sets.command, sets.show, sets.title, e.shown],
+      [{ text: 0, tooltip: 0, label: 0, command: 0, show: 0, hide: 0, title: 0 }, 1, 1, 1, 0, 0, 0, true],
+      'refreshes that change nothing set nothing on the entry or the view\'s title; a second conversation needing the user sets its text, '
+        + 'tooltip and screen reader label once, and the entry stays shown');
     r.close();
   }
 };
