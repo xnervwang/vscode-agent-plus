@@ -192,7 +192,7 @@ function matches(row, query) {
   if (String(row.title || '').toLowerCase().includes(q) || String(row.branch || '').toLowerCase().includes(q)) return true;
   return matchesIds(q) && String(row.sessionId || '').toLowerCase().includes(q);
 }
-/* Whether matches() looks for `query` in conversation ids too: four or more characters with no space. */
+/* Whether matches() also looks for `query` in conversation ids. */
 function matchesIds(query) {
   const q = String(query || '').trim();
   return q.length >= 4 && !/\s/.test(q);

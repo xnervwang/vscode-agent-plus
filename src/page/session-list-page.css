@@ -215,10 +215,10 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-title-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-title-end { flex: none; white-space: pre; }
 /* Open somewhere else: the title, the time and the logo are dimmed as if disabled; the dot is not. The title and the
-   time are drawn in the theme's text colour mixed with the list's background, keeping --sl-dim of the text colour, and
-   the logo is faded to the same share for its kind of theme. A dimmed title looks fainter on a light background than on
-   a dark one, and a high contrast theme keeps text readable first, hence a share for each kind of theme; where this
-   theme's colours would leave the text under 4.5:1 against the list, the page raises the text's share (fitDim() in
+   time are the theme's text colour mixed with the list's background, keeping --sl-dim of the text colour; the logo's
+   opacity is the share each kind of theme starts with. A light theme keeps more than a dark one, as dimmed text looks
+   fainter on a light background, and a high contrast theme more still, as it keeps text readable first. Where this
+   theme's colours would leave the text under 4.5:1 against the list, the page raises --sl-dim (fitDim() in
    session-list-page.js). */
 body { --sl-dim: 45%; }
 body.vscode-light { --sl-dim: 60%; }
@@ -228,9 +228,9 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-row.sl-elsewhere .sl-logo-img { opacity: .45; }
 .vscode-light .sl-row.sl-elsewhere .sl-logo-img { opacity: .6; }
 .vscode-high-contrast .sl-row.sl-elsewhere .sl-logo-img, .vscode-high-contrast-light .sl-row.sl-elsewhere .sl-logo-img { opacity: .7; }
-/* A title colour, set on the title itself, takes the place of the dimmed text colour. It stands out from the list less
-   than the theme's text does, and dimmed as much as the text it drops below a readable 3:1. In a dark theme it is
-   faded a little: at .75 each of Dark Modern's eight title colours keeps 3:1, red, the faintest, about 3.3. On a light
+/* A title colour is an inline style, so it replaces the dimmed text colour. It stands out from the list less than the
+   theme's text does, and dimmed as much as the text it drops below a readable 3:1. In a dark theme it is faded a
+   little: at .75 each of Dark Modern's eight title colours keeps 3:1, red, the faintest, about 3.3. On a light
    background, where Light Modern's colours have less contrast to begin with, and in a high contrast theme, it keeps its
    strength. The logo, the time and the hollow stripe still mark the row. */
 .sl-row.sl-elsewhere .sl-title.sl-tinted { opacity: .75; }
@@ -264,9 +264,9 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 /* The icon at the end of a row for where else it is open: another VS Code window or a terminal. */
 .sl-away { display: inline-flex; color: var(--vscode-foreground); }
 .sl-away svg.sl-icon { width: 14px; height: 14px; }
-/* The envelope of a reply not read, right before the time (and the pin), where it stays in one column. Only a row with
+/* The envelope of an unread reply, right before the time (and the pin), where it stays in one column. Only a row with
    an envelope gives up room for it, except that while a row open somewhere else has one, every such row keeps that
-   room, so that the icons for where else they are open stay in one column too. */
+   room, so that their window and terminal icons stay in one column too. */
 .sl-mail { display: none; flex: none; width: 15px; }
 .sl-mail:not(:empty), .sl-away-unread .sl-row:not([data-away=""]) .sl-mail { display: inline-flex; }
 /* The hover buttons replace the time, the mark and the envelope only while the pointer or the arrow keys are on the

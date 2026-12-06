@@ -103,7 +103,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       };
       eq([dimmed('cccccc', '181818', 45), dimmed('3b3b3b', 'f8f8f8', 60), dimmed('ffffff', '000000', 70), dimmed('292929', 'ffffff', 70), dimmed('8a8a8a', '202020', 45)],
         [[59, 4.62], [72, 4.66], [70, 10.02], [70, 5.49], [99, 4.66]],
-      'a dimmed title keeps 4.5:1: Dark Modern and Light Modern dim it less than their shares of 45% and 60%, the high contrast themes keep their 70%, and text with little contrast to begin with is hardly dimmed');
+      'a dimmed title keeps 4.5:1 against the list, keeping more of the text colour only where the share for the kind of theme falls short');
       eq([Math.round(page.contrastOf([255, 255, 255], [0, 0, 0]) * 100) / 100, page.contrastOf([24, 24, 24], [24, 24, 24])], [21, 1], 'contrastOf() gives 21 for white on black and 1 for a colour on itself');
     }
     view.say({ kind: 'ready' });
@@ -223,7 +223,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([first, typed, qp.hidden], [['answered', 'asks', 'old'].sort((a, b) => (a === 'old') - (b === 'old')), [['answered', 'Codex', 'answered']], true],
       'Find Conversation shows the conversations newest first, narrows them to titles or ids holding what is typed, and closes when one is picked');
     eq([detailAtFirst, detailShort, detailLong], [false, false, true],
-      'and VS Code matches, and so highlights, what is typed on the id line only once it is long enough to be looked for in ids');
+      'and matchOnDetail stays off until the text is long enough to be looked for in ids');
     const nowhere = await s.commands.newTemporaryConversation();
     const told = control.state.said.find((x) => /can start temporary conversations/.test(x.message));
     eq([nowhere, !!told && told.stamp !== ''], ['nowhere', true],

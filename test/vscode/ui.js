@@ -2282,7 +2282,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       .map((r) => [r.querySelector('.sl-title').textContent, r.querySelector('.sl-away').dataset.away]).sort());
     check(sameList(away.map((x) => x.join(':')), [`${SLT.other}:window`, `${SLT.ocTerm}:terminal`].sort()),
       'a row open in another VS Code window ends in a windows icon and one open in a terminal ends in a terminal icon; no other row has one', away);
-    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Plus in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it, chips All with the count of every conversation, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon right before its time at the right, and the times of all rows stand in one column at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
+    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Plus in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it, chips All with the count of every conversation, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-row[data-stripe="elsewhere"]')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
@@ -2290,10 +2290,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await look('sessions-elsewhere', { expect: 'The list in the side bar, framed as in the picture before. The rows Open in another window and OpenCode in a terminal stand out as open somewhere else at a glance: an outlined stripe at the start of the row, greyed title and logo, and an icon just before the time at the right (two windows on Open in another window, a terminal on OpenCode in a terminal), while the other rows are not greyed and have no such icon. Judge whether that mark is noticeable without being told to look for it.' },
       sidebarBox());
 
-    /* Two more rows with a reply not read, of other title lengths, one of them open in another window with its icon
-       before the time. Only the list scrolls, once the pointer is on its top edge (putting it there scrolls the top
-       back into view), its Ungrouped header near the top, so that the three rows are in view and none is under the
-       pointer. */
+    /* Two more unread rows, with titles of other lengths, one of them open in another window. The pointer goes to the
+       page's top edge first (hovering there scrolls the top back into view), and then the list is scrolled to put its
+       Ungrouped header near the top, so that the three rows are in view and none is under the pointer. */
     await Promise.all([patch('sl-other', { unseen: true }), patch('sl-bg', { unseen: true })]);
     await slAway();
     await sl.evaluate(() => { const root = document.getElementById('root'), h = document.querySelector('.sl-section[data-key="ungrouped"]');
@@ -2314,7 +2313,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'the envelopes of rows with a reply not read stand in one column right before the times, whatever the title, and the times of all rows in a column of their own at the right', mails);
     check(!!mails && mails.aways === 2 && mails.awaySpread <= 1,
       'and the icons of the two rows open somewhere else stay in one column, one of them with an envelope after its icon and the other without', mails);
-    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the chips out of view or partly so. No row is highlighted. ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small envelope right before the time at the right of the row, and the three envelopes stand exactly one above another in a single column, though the titles differ in length. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal, which has no envelope, stands right above that two-windows icon, in the same column. Every row's time ends at the same place at the right, in a column of its own.` },
+    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the chips out of view or partly so. No row is highlighted. ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small envelope right before the time at the right of the row, and the three envelopes are in one column, though the titles differ in length. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal, which has no envelope, stands right above that two-windows icon, in the same column. Every row's time ends at the same place at the right.` },
       sidebarBox());
     await Promise.all([patch('sl-other', { unseen: false }), patch('sl-bg', { unseen: false })]);
     await sl.evaluate(() => { document.getElementById('root').scrollTop = 0; });
@@ -2474,9 +2473,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const t = d.cur && d.head ? { distance: Math.round(Math.hypot(...d.cur.map((v, i) => v - d.head[i]))), bluer: (d.cur[2] - d.cur[0]) - (d.head[2] - d.head[0]) } : null;
       check(!!t && t.distance >= 20 && t.bluer >= 15, `${which}: the row in front is tinted blue, apart from the grey band of its section`, { row: d.cur, band: d.head, t });
     };
-    /* The contrast against the list of the title and the time of Open in another window, a row open somewhere else with
-       no title colour, and of the title of Nothing going on, a row that is not dimmed: each its colour at its opacity
-       over the list's background. */
+    /* Contrast against the list of the title and the time of Open in another window, a row open somewhere else with no
+       title colour, and of the title of Nothing going on, which is not dimmed. Each is drawn as its colour at its
+       opacity over the list's background. */
     const dimmed = (d) => {
       const body = rgbaOf(d.css.body);
       const drawnOn = (color, opacity) => {
@@ -2544,7 +2543,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     let tinted = await tints('dark');
     check(tinted.tinted && tinted.rows.length === 8 && tinted.rows.every((r) => r.drawn >= 3),
       'dark: each of the eight title colours, faded on a row open somewhere else, keeps at least 3:1 against the list', tinted.rows);
-    await look('sessions-stripes-dark', { expect: 'A close view of the UNGROUPED band and the rows under it, in a dark theme. The band is grey. The first row under it, Fix the sessions page filter, is the conversation in front: its background has a dark blue tint that stands out from the grey band, and it has a solid deep blue stripe at its start. Right under it, OpenCode in a terminal and then Open in another window have a hollow stripe outlined in that same deep blue and dimmed titles; the title of OpenCode in a terminal is purple and easy to read, a little fainter than full strength, and the grey title of Open in another window is plainly fainter than the titles of the rows that are not dimmed, yet still easy to read; its time is as faint as the other rows\' times or a little fainter. Further down, the logo of Waits for a permission has a red dot, not a blue one. The row titled An OpenCode conversation may have a solid grey stripe (closed here lately). No other row has a stripe.' },
+    await look('sessions-stripes-dark', { expect: 'A close view of the UNGROUPED band and the rows under it, in a dark theme. The band is grey. The first row under it, Fix the sessions page filter, is the conversation in front: its background has a dark blue tint that stands out from the grey band, and it has a solid deep blue stripe at its start. Right under it, OpenCode in a terminal and then Open in another window have a hollow stripe outlined in that same deep blue and dimmed titles; the title of OpenCode in a terminal is purple and easy to read, a little fainter than full strength, and the grey title of Open in another window is plainly fainter than the titles of the rows below it, yet easy to read, and its time as faint as theirs or a little fainter. Further down, the logo of Waits for a permission has a red dot, not a blue one. The row titled An OpenCode conversation may have a solid grey stripe (closed here lately). No other row has a stripe.' },
       await box());
     await slRowLoc(SLT.ocTerm).click();
     const told = await toastWith('Close it there first', 12000);
@@ -2567,7 +2566,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     judge('hcDark', d, { tint: false });
     dim = dimmed(d);
     check(readable(dim) && Number(d.css.termLogo) === 0.7 && Number(d.css.termOpacity) === 1,
-      'hcDark: in a high contrast theme the title and the time of a row open somewhere else are dimmed, keeping at least 4.5:1, its logo is faded less, and a title with a title colour is not faded at all', Object.assign({ dim }, d.css));
+      'hcDark: in a high contrast theme the title and the time of a row open somewhere else are dimmed, keeping at least 4.5:1, its logo is faded less, and a coloured title is not faded at all', Object.assign({ dim }, d.css));
     await tints('hcDark');
     await look('sessions-stripes-hc-dark', { expect: 'The same close view in the dark high contrast theme, on black: the stripe of Fix the sessions page filter is a solid blue that is easy to see, the hollow stripes of OpenCode in a terminal and Open in another window are outlined in the same blue, the title of Open in another window is fainter than the other titles and the purple title of OpenCode in a terminal is not faded, both easy to read against the black; the UNGROUPED band has the theme\'s lines above and below it, and the row in front has a dark blue tint.' },
       await box());
@@ -3103,8 +3102,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await sleep(300);
     const edges = await slLabelEdges();
     check(inLine(edges) && edges.some((e) => e.icon && e.key === slGroup) && edges.some((e) => !e.icon && e.key === 'ungrouped') && edges.some((e) => !e.icon && e.key === 'archived'),
-      'the label of each section header starts at the same place, after the folder icon of a group and in the same room left empty on Ungrouped and Archived, which have none', edges);
-    await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the chips and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it, and ARCHIVED after that if it is in view; each section header is a band with a line above and below. UNGROUPED and ARCHIVED have no icon, only a blank space as wide as the folder icon after their arrow, so the first letters of PLUGINS, UNGROUPED and ARCHIVED stand one above another. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
+      'the label of each section header starts at the same place, after a group\'s folder icon and after a blank of the same width on Ungrouped and Archived', edges);
+    await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the chips and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it, and ARCHIVED after that if it is in view; each section header is a band with a line above and below. UNGROUPED and ARCHIVED have no icon, only a blank space as wide as the folder icon after their arrow, so PLUGINS, UNGROUPED and ARCHIVED begin in the same column. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
     await slHead('Plugins').click({ button: 'right' });
     await slItem('Delete Group').click();
     check(!!await slWait((r) => slFind(r, SLT.cc, 'ungrouped') && slFind(r, SLT.perm, 'ungrouped')), 'Delete Group puts its conversations back in Ungrouped');
@@ -3369,8 +3368,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return rows.length && rows.every((x) => x.lit) ? rows : null;
     }), 5000, 200) || await page.evaluate(() => [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')].map((r) => r.innerHTML.slice(0, 600)));
     check(Array.isArray(lit) && lit.length >= 1 && lit.every((x) => x && /sl-ask/.test(x.detail || '') && x.lit === 'sl-ask'),
-      'and in the id under each conversation it finds that way, the part typed is highlighted', lit);
-    await look('sessions-find-id', { expect: 'The Find Conversation box at the top of the window holding sl-ask. Under it, Asked which branch to release and Asked a question, still working, in either order, each with Codex beside its title and its id on the line under it, sl-ask and sl-askrun. In each id the letters sl-ask are highlighted in the colour VS Code gives what matches, so it is plain why each conversation was found.' },
+      'and the typed part is highlighted in the id under each conversation found', lit);
+    await look('sessions-find-id', { expect: 'The Find Conversation box at the top of the window holding sl-ask. Under it, Asked which branch to release and Asked a question, still working, in either order, each with Codex beside its title and its id on the line under it, sl-ask and sl-askrun. In each id the letters sl-ask are highlighted in VS Code\'s colour for matches.' },
       page.locator('.quick-input-widget'));
     await pick(SLT.ask);
     check(!!await frontIs(SLT.ask), 'and picking one opens it');
@@ -3391,7 +3390,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const edges = await slLabelEdges();
     check(inLine(edges) && edges.some((e) => e.icon && e.key === 'account') && edges.some((e) => !e.icon && e.key === 'ungrouped'),
       'the label ACCOUNT & USAGE, after its icon, starts at the same place as UNGROUPED, which has no icon', edges);
-    await look('sessions-account-folded', { expect: 'An ACCOUNT & USAGE band at the top of the list, collapsed: its chevron points right, and the next section follows right under the band. The first letters of ACCOUNT & USAGE, after its person icon, and of every other section\'s label below, UNGROUPED too, which has no icon, stand one above another.' }, sidebarBox());
+    await look('sessions-account-folded', { expect: 'An ACCOUNT & USAGE band at the top of the list, collapsed: its chevron points right, and the next section follows right under the band. ACCOUNT & USAGE, after its person icon, starts in line with the labels of the sections below it, including UNGROUPED, which has no icon.' }, sidebarBox());
     await slOpen('Account & usage');
     const shown = await until(() => sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return a && !a.classList.contains('sl-hidden') && a.classList.contains('sl-open') && /Signed in with/.test(a.innerText) && a.innerText; }), 10000, 300);
     check(!!shown && /Signed in with\s+API key/.test(shown) && /5-hour limit\s+32%\s+resets 2h 1\dm/.test(shown) && /This conversation\s+Asked which branch to release/i.test(shown),
@@ -3794,7 +3793,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await src('return src.configure(arg);', { account: ACCOUNT });
     const foldedAfter = await until(async () => { const f = await folds(); return f.account !== 'none' && f.ungrouped !== 'none' && f; }, 15000, 300);
     check(!!foldedAfter && foldedAfter.account === 'collapsed' && foldedAfter.ungrouped === 'collapsed',
-      'after a reload the sections are folded as before it: Account & usage stays collapsed, and Ungrouped stays collapsed though it starts open', foldedAfter || await folds());
+      'after a reload Account & usage and Ungrouped are still collapsed, though Ungrouped starts open', foldedAfter || await folds());
     await slAway();
     await look('sessions-folds-reload', { expect: 'The list after a reload of the window. Under the chips, with no search box, the ACCOUNT & USAGE band is collapsed, its chevron pointing right with nothing under it, as it was before the reload, and the UNGROUPED band is collapsed too, with no rows under it. Any other section is a band of its own.' }, sidebarBox());
     await slHead('Ungrouped').click();

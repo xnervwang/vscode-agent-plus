@@ -101,10 +101,10 @@ function startSessionList(host, opts = {}) {
       const r = await list.groupAct('newGroup');
       if (r && r.renameGroup) view.tell({ type: 'startRenameGroup', groupId: r.renameGroup });
     },
-    /* Find Conversation: the list's conversations of every agent, by title, branch, or four or more characters of the id
-       (src/session-rules.js matches); picking one opens it. The box shows each conversation's id on its detail line,
-       where VS Code highlights what was typed only while matchOnDetail is on; it is on for text that may match an id,
-       so that a part of the id typed shows where it matched, and not for shorter text, which matches titles only. */
+    /* Find Conversation: the list's conversations of every agent, by title, branch, or four or more characters of the
+       id (src/session-rules.js matches); picking one opens it. The box shows each conversation's id on its detail line,
+       where VS Code highlights what was typed only while matchOnDetail is on. It is on for text that may match an id
+       and off for other text, which matches only titles and branches. */
     findConversation: () => {
       const qp = vscode.window.createQuickPick();
       qp.placeholder = 'Search titles, or four or more characters of a conversation id';

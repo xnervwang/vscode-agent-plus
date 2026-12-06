@@ -9,10 +9,11 @@
  * written only when its value differs, so a one-row change rewrites one row.
  *
  * A row has the stripe at its start (open here, open somewhere else, closed here lately), the agent's logo with the
- * status dot at its top right, the title, its marks, and at its end the icon of where else it is open, the envelope of
- * a reply not read and the time; the row's buttons take the place of those three while it is hovered. The time has a
- * fixed width at the row's end, so the envelopes right before it line up; while a row open somewhere else has one,
- * every such row keeps the room for it, so that their icons line up too.
+ * status dot at its top right, the title, its marks, and at its end a window or terminal icon when it is open somewhere
+ * else, the envelope of an unread reply, and the time; the row's buttons take the place of those three while it is
+ * hovered. The time has a fixed width at the row's end, so the envelopes right before it line up. While a row open
+ * somewhere else has an envelope, all such rows leave room for one, so that their window and terminal icons line up
+ * too.
  *
  * Collapsed sections, the filter, the agents hidden and the search are saved with setState, so they survive VS Code
  * dropping the page while the view is hidden. VS Code also keeps that state across a reload or a restart; the search
@@ -70,10 +71,11 @@ function luminance(c) {
 }
 function contrastOf(a, b) { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 
-/* A dimmed title is drawn in the theme's text colour `fg` mixed with the list's background `bg`. This gives the share of
-   `fg` in that mix, a whole percentage: `least`, as far as the kind of theme dims it, or the smallest share above that
-   which keeps 4.5:1 against `bg`, the contrast WCAG asks of text. Text that has less than that to begin with is not
-   dimmed. The aim is a little above 4.5, so that rounding the mix to whole values does not take it below. */
+/* A dimmed title is drawn in the theme's text colour `fg` mixed with the list's background `bg`. This gives the share
+   of `fg` in that mix as a whole percentage: `least`, the style sheet's share for the kind of theme, if that keeps
+   4.5:1 against `bg` (the contrast WCAG asks of text), else the smallest share above it that does. Text with less than
+   4.5:1 to begin with is not dimmed. The aim is a little above 4.5, so that rounding the mix to whole values does not
+   take it below. */
 const DIM_RATIO = 4.6;
 function dimShare(fg, bg, least) {
   for (let p = Math.max(0, Math.ceil(least)); p < 100; p++) {
@@ -254,8 +256,8 @@ function dimShare(fg, bg, least) {
   root.append(top, body, nullText, noneText, hoverBox);
 
   /* ── sections ── */
-  /* Ungrouped and Archived have no icon; their headers keep its room, so that every section's label starts in one
-     column. */
+  /* Ungrouped and Archived have no icon; a blank as wide as one takes its place, so that every section's label starts
+     in one column. */
   const SECTION_ICON = { account: 'account', closed: 'history', group: 'folder' };
   function makeSection(key, kind) {
     const s = el('div', 'sl-section');
@@ -361,8 +363,8 @@ function dimShare(fg, bg, least) {
       r._p.away.replaceChildren(icon(row.away === 'window' ? 'window' : 'terminal'));
       r._p.away.title = AWAY_WORDS[row.away] || '';
     }
-    /* A time with a word before it, as "closed 3m" in Recently closed, has that word in a part of its own, so that the
-       rest keeps the width of its longest form as a time alone does. */
+    /* A time with a word before it, as "closed 3m" in Recently closed, puts the word in a span of its own, so that the
+       time after it keeps the fixed width a time alone has. */
     if (r._p.time.textContent !== (row.time || '')) {
       const t = /^(.*\s)(\S+)$/.exec(row.time || '');
       r._p.time.replaceChildren(...(t ? [el('span', '', t[1]), el('span', 'sl-time-n', t[2])] : [el('span', 'sl-time-n', row.time || '')]));
