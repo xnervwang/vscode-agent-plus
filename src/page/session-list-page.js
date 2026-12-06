@@ -33,6 +33,34 @@ function logosNow(had, logos) {
   return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
 }
 
+/* Where the end that an agent adds to a fork's title starts in `title`: " (fork)" from Claude Code, " (fork #2)" from
+   OpenCode; the title's length when it has none. The row keeps that end in view when it cuts the title short, so that a
+   fork does not read like the conversation it came from. */
+function forkEnd(title) {
+  const m = / \(fork(?: #\d+)?\)$/.exec(title);
+  return m && m.index > 0 ? m.index : title.length;
+}
+
+/* The rows each chip keeps, by the flags the host gives a row (src/session-rules.js passes). */
+const CHIP_KEEPS = { all: () => true, open: (r) => !!r.here, running: (r) => !!r.runs, needs: (r) => !!r.needs, pinned: (r) => !!r.pinned };
+/* Each chip's number says how many conversations the list would show with that chip chosen. While the list hides an
+   agent or holds a search, that is counted here over `rows`, the rows of every section but Recently closed (which only
+   lists again rows of other sections), keeping those for which `shown(row)` is true, each conversation once. Otherwise
+   it is `counts`, the host's, which the session list's badge in the activity bar shows too. */
+function chipCounts(rows, shown, narrowed, counts) {
+  const out = {};
+  for (const k of Object.keys(CHIP_KEEPS)) out[k] = narrowed ? 0 : Number((counts || {})[k]) || 0;
+  if (!narrowed) return out;
+  const seen = new Set();
+  for (const r of rows) {
+    if (!r || seen.has(r.key)) continue;
+    seen.add(r.key);
+    if (!shown(r)) continue;
+    for (const k of Object.keys(CHIP_KEEPS)) if (CHIP_KEEPS[k](r)) out[k]++;
+  }
+  return out;
+}
+
 (function () {
   'use strict';
   const host = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : { postMessage() {}, getState() { return null; }, setState() {} };
@@ -302,15 +330,30 @@ function logosNow(had, logos) {
     /* An open hover box for this row is updated with it. */
     if (r === hoverRow && !hoverBox.classList.contains('sl-hidden')) hoverBox.textContent = row.hover || row.title;
   }
-  /* The title, with the search match highlighted. */
+  /* The title, with the search match highlighted; a fork's title in two parts, the end its agent added kept whole.
+     `_drawn` says what the title element holds; editText() clears it. */
   function markTitle(r) {
     const title = r._row.title;
     const q = term();
     const at = q ? title.toLowerCase().indexOf(q.toLowerCase()) : -1;
     const t = r._p.title;
-    if (at < 0) { if (t.childElementCount || t.textContent !== title) t.textContent = title; return; }
+    const cut = forkEnd(title);
+    const sig = JSON.stringify([title, at, q.length]);
+    if (t._drawn === sig && t.textContent === title) return;
+    const piece = (from, to) => {
+      const a = Math.max(from, at), b = Math.min(to, at + q.length);
+      if (at < 0 || a >= b) return [title.slice(from, to)];
+      return [title.slice(from, a), el('mark', 'sl-mark', title.slice(a, b)), title.slice(b, to)].filter((x) => x !== '');
+    };
     t.textContent = '';
-    t.append(title.slice(0, at), el('mark', 'sl-mark', title.slice(at, at + q.length)), title.slice(at + q.length));
+    t.classList.toggle('sl-split', cut < title.length);
+    if (cut < title.length) {
+      const main = el('span', 'sl-title-main'), end = el('span', 'sl-title-end');
+      main.append(...piece(0, cut));
+      end.append(...piece(cut, title.length));
+      t.append(main, end);
+    } else t.append(...piece(0, title.length));
+    t._drawn = sig;
   }
   /* A sub-agent's rows move with the nearest top-level row above them. */
   function heldOrder(list, rows) {
@@ -514,21 +557,22 @@ function logosNow(had, logos) {
     if (row.title.toLowerCase().includes(s) || (row.branch && row.branch.toLowerCase().includes(s))) return true;
     return s.length >= 4 && !/\s/.test(s) && row.id.toLowerCase().includes(s);
   }
-  function passes(row) {
+  /* Whether a row's agent is shown and it matches the search, whatever chip is chosen. */
+  function inView(row) {
     if (ui.hidden[row.s]) return false;
-    if (ui.filter === 'open' && !row.here) return false;
-    if (ui.filter === 'running' && !row.runs) return false;
-    if (ui.filter === 'needs' && !row.needs) return false;
-    if (ui.filter === 'pinned' && !row.pinned) return false;
     const q = term();
     return !q || matches(row, q);
   }
-  const filtering = () => !!(term() || ui.filter !== 'all' || Object.keys(ui.hidden).some((k) => ui.hidden[k]));
+  const passes = (row) => inView(row) && (CHIP_KEEPS[ui.filter] || CHIP_KEEPS.all)(row);
+  const narrowing = () => !!(term() || Object.keys(ui.hidden).some((k) => ui.hidden[k]));
+  const filtering = () => narrowing() || ui.filter !== 'all';
   function filter() {
     if (!model) return;
     const on = filtering();
     let shown = 0;
+    const listed = [];
     for (const se of sectionEls.values()) {
+      if (se.dataset.key !== 'closed') for (const r of se._p.rows.values()) listed.push(r._row);
       let n = 0;
       for (const r of se._p.rows.values()) {
         const ok = passes(r._row);
@@ -544,10 +588,11 @@ function logosNow(had, logos) {
       se.classList.toggle('sl-hidden', empty);
       se.classList.toggle('sl-empty-group', kind === 'group' && n === 0);
     }
+    const counted = chipCounts(listed, inView, narrowing(), model.counts);
     for (const [k, b] of chipEls) {
       b.classList.toggle('sl-on', ui.filter === k);
       b.setAttribute('aria-pressed', ui.filter === k ? 'true' : 'false');
-      setText(b.lastChild, String((model.counts || {})[k] || 0));
+      setText(b.lastChild, String(counted[k] || 0));
     }
     searchBox.classList.toggle('sl-hidden', !ui.searchOpen);
     clearBtn.classList.toggle('sl-hidden', !ui.search);
@@ -912,6 +957,8 @@ function logosNow(had, logos) {
   /* ── renaming in place ── */
   function editText(span, was, done) {
     span.textContent = was;
+    span._drawn = '';
+    span.classList.remove('sl-split');
     span.contentEditable = 'true';
     span.classList.add('sl-editing');
     span.focus();

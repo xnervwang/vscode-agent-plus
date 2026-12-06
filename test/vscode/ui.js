@@ -912,6 +912,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const head = await f.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
       title: Math.round(document.getElementById('btitle').getBoundingClientRect().width) }));
     check(head.scroll <= head.width && head.title * 3 >= head.width, 'its title keeps at least a third of the view, the button beside it or under it, and nothing scrolls sideways', head);
+    const bars = await f.evaluate(() => ['brief', 'main'].map((id) => getComputedStyle(document.getElementById(id)).scrollbarColor));
+    check(bars.every((x) => x === 'auto'), 'the brief and the question scroll with the thin bar of VS Code\'s views: the page takes back the scrollbar-color VS Code gives it, with which the bar would have arrows', bars);
     await look('brief-page', { expect: 'The Answer view, headed Brief, shows the brief of Keeps a brief: its title with a Go to the conversation button beside it, or under it at the right where the view is narrow (the title is not squeezed into a narrow column), a blue line Now: working · 1. Port the importer (doing for 5m), a Summary section written 2m ago with one sentence about porting the importer, and Where it stands written 2m ago with Doing, Latest and Next lines. Nothing says it may be out of date.' },
       pane('agentPlus.answer'));
     /* A question put while the turn runs makes the conversation need the user, and the turn goes on. */
@@ -1010,7 +1012,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(tip.startsWith('1 conversation needs you:') && tip.includes('Asked about the release branch · 1 question') && !tip.includes('Asked days ago')
       && tip.split('Asked about the release branch').length === 2,
     'hovering it lists that conversation once, with how many questions it has, and not Asked days ago', tip);
-    await look('status-hover', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 1 conversation needs you, reading 1 conversation needs you:, then the group\'s heading Waiting for your answer to a question in their plan:, then Asked about the release branch · 1 question on a line of its own. That conversation is named only once, and Asked days ago is not in it.' },
+    const bold = await page.evaluate(() => { const h = [...document.querySelectorAll('.monaco-hover, .workbench-hover')].find((e) => e.offsetParent && e.innerText.trim());
+      return h ? [...h.querySelectorAll('strong, b')].map((x) => x.innerText.trim()) : null; });
+    check(sameList(bold || [], ['Waiting for your answer to a question in their plan:']), 'the group\'s heading is in bold, the other lines are not', bold);
+    await look('status-hover', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 1 conversation needs you, reading 1 conversation needs you:, then the group\'s heading Waiting for your answer to a question in their plan: in bold, then Asked about the release branch · 1 question on a line of its own. That conversation is named only once, and Asked days ago is not in it.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
     await exec('workbench.action.closePanel');
@@ -1247,7 +1252,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   const barColours = (f) => f.evaluate(() => {
     const bar = document.querySelector('[data-agent-plus-plan-bar]'), cs = (e) => (e ? getComputedStyle(e) : null);
     const bubbles = {};
-    for (const b of bar.querySelectorAll('.apb-b')) bubbles[b.dataset.state] = { icon: cs(b.querySelector('.apb-icon')).color, fill: cs(b).backgroundColor };
+    for (const b of bar.querySelectorAll('.apb-b')) bubbles[b.dataset.state] = { icon: cs(b.querySelector('.apb-icon')).color, fill: cs(b).backgroundColor, edge: cs(b).borderTopColor, edgeWidth: cs(b).borderTopWidth };
     const q = bar.querySelector('.apb-q'), list = document.querySelector('[data-agent-plus-plan-bar-list]');
     const listed = {};
     for (const li of list ? list.querySelectorAll('.apb-li') : []) listed[li.textContent.replace(/^\d+ /, '')] = cs(li.querySelector('.apb-icon')).color;
@@ -1270,6 +1275,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   const greyish = (c) => !!c && Math.max(...c) - Math.min(...c) <= 16;
   const lum = (c) => c.map((x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
+  const hue = (c) => { const [r, g, b] = c.map((v) => v / 255), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); if (!d) return 0;
+    const h = hi === r ? ((g - b) / d) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
 
   await step('plan-bar-colours', async () => {
     writeBarPlan();
@@ -1307,8 +1314,18 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           `${name}: the waiting bubble is a neutral grey, while doing and discussing keep their colours`, { waiting: icon('waiting'), doing: icon('doing'), discussing: icon('discussing') });
         check(pairs.every((p) => p[2] >= 60), `${name}: no two bubbles' icons are close in colour`, pairs);
         const fill = c.ask ? over(c.ask.fill, c.under) : null, words = c.ask ? over(c.ask.text, [c.ask.fill]) : null;
-        check(!!fill && apart(fill, icon('discussing')) <= 2 && ratio(words, fill) >= 4.5,
-          `${name}: "to decide" has the discussing bubble's amber as its fill, with words easy to read on it`, { fill, discussing: icon('discussing'), words, contrast: fill && words ? ratio(words, fill) : null });
+        const light = name === THEMES.light || name === THEMES.hcLight, amber = icon('discussing');
+        check(!!fill && (apart(fill, amber) <= 2 || (light && Math.abs(hue(fill) - hue(amber)) <= 3 && lum(amber) < lum(fill))) && ratio(words, fill) >= 4.5,
+          `${name}: "to decide" has the discussing bubble's amber as its fill (the bubble's icon a darker shade of it in a light theme), with words easy to read on it`,
+          { fill, discussing: amber, words, contrast: fill && words ? ratio(words, fill) : null });
+        /* An icon is drawn over its own bubble's tint, which lies over the bar. */
+        const own = states.map((s) => { const b = c.bubbles[s], tint = b ? over(b.fill, c.under) : null;
+          return [s, tint ? ratio(over(b.icon, [`rgb(${tint.join(', ')})`]), tint) : 0]; });
+        check(own.every((x) => x[1] >= 3), `${name}: each bubble's icon stands out from the bubble's own tint at 3:1 or more`, own);
+        const hc = name === THEMES.hcDark || name === THEMES.hcLight, base = over(c.under[0], c.under.slice(1));
+        const edges = states.map((s) => c.bubbles[s] && [s, c.bubbles[s].edgeWidth, ratio(over(c.bubbles[s].edge, c.under), base)]);
+        check(edges.every((x) => !!x && (hc ? x[1] === '1px' && x[2] >= 3 : x[1] === '0px')),
+          hc ? `${name}: each bubble is outlined in the theme's contrast border, so the faint tint of waiting does not leave it lost on the bar` : `${name}: the bubbles have no outline`, edges);
         const waitRow = over(c.listed['Wait for the CI run'], c.under), parkRow = over(c.listed['Port to Windows'], c.under), askRow = over(c.listed['Pick the grey'], c.under);
         check(greyish(waitRow) && greyish(parkRow) && apart(waitRow, parkRow) >= 10,
           `${name}: in the bar's hover list the waiting row's clock and the parked row's pause are both grey, the parked one fainter`, { waitRow, parkRow, apart: apart(waitRow, parkRow) });
@@ -1325,7 +1342,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const start = narrow === true ? 'a list icon, without the word Plan since this bar is narrow' : narrow === false ? 'a list icon and the word Plan' : 'a list icon (and the word Plan where the bar is wide enough)';
         const ask = narrow === true ? 'a solid amber pill with a question mark and 1, without to decide since the bar is narrow'
           : narrow === false ? 'a solid amber pill with a question mark and 1 to decide' : 'a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar)';
-        return { pointer: true, expect: `The plan bar in the ${name} theme, one line: ${start}, then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), ${clockOf(name)} (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right ${ask}, its words easy to read. The four bubbles are easy to tell apart by colour, ${light ? '' : 'the grey clock reads as quiet next to the others, '}and only the discussing bubble and the question pill share the amber. Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is ${light ? 'as dark as the row titles' : 'grey'}, the pause of Port to Windows a fainter grey${name === THEMES.hcDark || name === THEMES.hcLight ? ' (in a high contrast theme only a little fainter)' : ''}, and Pick the grey has an amber question mark.` };
+        return { pointer: true, expect: `The plan bar in the ${name} theme, one line: ${start}, then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), ${clockOf(name)} (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right ${ask}, its words easy to read. The four bubbles are easy to tell apart by colour, ${light ? '' : 'the grey clock reads as quiet next to the others, '}and only the discussing bubble and the question pill share the amber${light || name === THEMES.hcLight ? ' (the bubble\'s icons a little darker than the pill)' : ''}.${name === THEMES.hcDark || name === THEMES.hcLight ? ' Each of the four bubbles is outlined in the theme\'s contrast border colour, so even the faint waiting one is plainly a pill.' : ''} Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is ${light ? 'as dark as the row titles' : 'grey'}, the pause of Port to Windows a fainter grey${name === THEMES.hcDark || name === THEMES.hcLight ? ' (in a high contrast theme only a little fainter)' : ''}, and Pick the grey has an amber question mark.` };
       };
       let box = await barIn(THEMES.dark);
       await look('plan-bar-dark', barLook(THEMES.dark), box);
@@ -2204,7 +2221,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(awayTip.startsWith('5 conversations need you:') && awayTip.includes('Which rounding rule for refunds · 1 question · in billing-service')
       && awayTip.includes('Approve the schema migration (approve Bash) · in scripts') && awayTip.split('\n').filter((l) => / · in /.test(l)).length === 2,
     'the hover ends each line for another project\'s conversation with that project\'s name, and adds no project to this project\'s lines', awayTip);
-    await look('attention-other-project', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 5 conversations need you. Its first line is 5 conversations need you:, and the two headings follow. Which rounding rule for refunds · 1 question · in billing-service is under Waiting for your answer to a question in their plan:, and Approve the schema migration (approve Bash) · in scripts under Waiting for you to approve something or answer:. The other lines name no project.' },
+    await look('attention-other-project', { pointer: true, toasts: true, expect: 'A hover box above the status bar entry 5 conversations need you. Its first line is 5 conversations need you:, and the two headings follow, each in bold, the lines under them not. Which rounding rule for refunds · 1 question · in billing-service is under Waiting for your answer to a question in their plan:, and Approve the schema migration (approve Bash) · in scripts under Waiting for you to approve something or answer:. The other lines name no project.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
     fs.unlinkSync(awayFile);
@@ -2269,6 +2286,28 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return { row: Math.round(r.right), toggle: Math.round(t.right), width: Math.round(t.width) }; });
     check(rowFit.toggle <= rowFit.row + 1 && rowFit.width >= 26, 'and the temporary toggle beside it keeps its whole width inside the side bar', rowFit);
     await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the whole hourglass toggle in a square frame of its own. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
+    /* A fork's title as Claude Code writes it, far too long for the narrow list. */
+    const forkTitle = `${SLT.quiet}, with a title far too long for a narrow side bar (fork)`;
+    await patch('sl-quiet', { title: forkTitle });
+    const fork = await until(() => sl.evaluate((t) => {
+      const r = [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+      if (!r) return null;
+      const title = r.querySelector('.sl-title'), main = title.querySelector('.sl-title-main'), end = title.querySelector('.sl-title-end');
+      if (!main || !end) return { split: false };
+      const box = title.getBoundingClientRect(), e = end.getBoundingClientRect();
+      return { split: true, cut: main.scrollWidth > main.clientWidth + 1, end: end.textContent, whole: e.left >= box.left && e.right <= box.right + 1,
+        fits: r.scrollWidth <= r.clientWidth + 1 };
+    }, forkTitle), 15000, 300);
+    check(!!fork && fork.split && fork.cut && fork.end === ' (fork)' && fork.whole && fork.fits,
+      'cut short in the narrow list, a fork\'s title keeps the (fork) its agent added in view after the ellipsis, so it does not read like the conversation it came from', fork);
+    await sl.evaluate((t) => { const r = [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+      if (r) r.scrollIntoView({ block: 'center' }); }, forkTitle);
+    await sleep(300);
+    await look('sessions-fork-narrow', { expect: `The list in the same narrow side bar. The row that read ${SLT.quiet} now has a much longer title: it shows the start of it, an ellipsis, and then (fork) whole, before the time at the right. Nothing overlaps.` },
+      sidebarBox());
+    await patch('sl-quiet', { title: SLT.quiet });
+    check(!!await slWait((r) => r.some((x) => x.title === SLT.quiet)), 'and its title is put back');
+    await sl.evaluate(() => { document.getElementById('root').scrollTop = 0; });
     await sideBarWidth(420);
   });
 
@@ -3141,14 +3180,22 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('sessions-search', async () => {
     needs('sessions-rows');
     await showSessions('agentPlus.sessions');
+    /* Archived starts collapsed; in a whole run sessions-actions has opened it by now, and renamed the unread
+       conversation, so the picture names that row as it reads. */
+    const archivedWasOpen = await slHead('Archived').evaluate((e) => e.parentElement.classList.contains('sl-open'));
+    await slOpen('Archived');
     await exec('agentPlus.searchSessions');
     await until(() => sl.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT'), 5000, 200);
     await page.keyboard.type('archive');
-    const found = await slWait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed'); return s.length >= 1 && s.every((x) => /archive/i.test(x.title)); });
+    const found = await slWait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed'); return s.length >= 2 && s.every((x) => /archive/i.test(x.title)); });
     check(!!found, 'Search keeps only the conversations whose title matches', found && found.filter((x) => x.shown).map((x) => x.title));
-    await look('sessions-search', { expect: 'A search box under the chips holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: Review the archive sweep in Ungrouped, and Archived long ago in ARCHIVED.' }, sidebarBox());
+    const searchChips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
+    check(searchChips.all === 2, 'and while the search is on, the chip All counts the two conversations left', searchChips);
+    const kept = (found || []).find((x) => x.shown && x.section === 'ungrouped');
+    await look('sessions-search', { expect: `A search box under the chips holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: ${kept ? kept.title : SLT.unread} in Ungrouped, and Archived long ago in ARCHIVED, which is open. The chip All reads 2, and the other chips count only among those two.` }, sidebarBox());
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
+    if (!archivedWasOpen) await slHead('Archived').click();
     const closed = await until(() => sl.evaluate(() => { const b = document.querySelector('.sl-search'); return !!b && b.classList.contains('sl-hidden') && !b.offsetParent; }), 5000, 200);
     check(!!closed, 'the first Escape empties the search box, and the second closes it');
     await sl.locator('.sl-chip[data-chip="needs"]').click();
@@ -3171,17 +3218,30 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await look('sessions-chips-light', { expect: `The top of the list in a light theme: ${CHIPS_LOOK}` }, sl.locator('.sl-top'));
     await slTheme(THEMES.dark);
     check(!!needsYou, 'Needs you keeps the three waiting on the user', (needsYou || await slRows()).filter((x) => x.shown).map((x) => [x.title, x.section, x.dot]));
+    const listBar = await sl.evaluate(() => [getComputedStyle(document.getElementById('root')).scrollbarColor, getComputedStyle(document.body).scrollbarColor]);
+    check(listBar.every((x) => x === 'auto'), 'the list scrolls with the thin bar of VS Code\'s views: the page takes back the scrollbar-color VS Code gives it, with which the bar would have arrows', listBar);
     await sl.locator('.sl-chip[data-chip="all"]').click();
+    const chipsNow = () => sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
+    const allChips = await chipsNow();
     await exec('agentPlus.filterSessions');
     const agents = await slMenu();
     check(!!agents && ['Codex', 'Claude Code', 'OpenCode'].every((x) => agents.includes(x)), 'Choose the Agents Shown lists the three agents', agents);
     await slItem('OpenCode').click();
     const noOc = await slWait((r) => !r.some((x) => x.shown && (x.title === SLT.oc || x.title === SLT.ocTerm)) && r.some((x) => x.shown && x.title === SLT.cc));
     check(!!noOc, 'and unticking one hides its conversations');
+    /* Of the OpenCode conversations only oc-term runs, and none needs the user. */
+    const fewer = await chipsNow();
+    const left = await sl.evaluate(() => new Set([...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row:not(.sl-hidden)')].map((r) => r.dataset.key)).size);
+    const badgeNow = await needCounts();
+    check(fewer.all === left && fewer.all < allChips.all && fewer.running === allChips.running - 1 && fewer.needs === allChips.needs && badgeNow.bar === allChips.needs,
+      'the chips then count only the conversations left in the list, one fewer running, while the list\'s badge in the activity bar still counts all that need the user',
+      { allChips, fewer, left, bar: badgeNow.bar });
     await look('sessions-filter', { pointer: true, expect: 'A small menu at the top right of the list with Codex and Claude Code ticked and OpenCode unticked, each with its logo; no OpenCode row is in view.' }, sidebarBox());
     await slItem('OpenCode').click();
     await slClose();
     check(!!await slWait((r) => r.some((x) => x.shown && x.title === SLT.oc)), 'ticking it again shows them again');
+    const backChips = await chipsNow();
+    check(JSON.stringify(backChips) === JSON.stringify(allChips), 'and the chips count them again', { allChips, backChips });
     await viaUi('agentPlus.findConversation', () => start('agentPlus.findConversation'));
     await until(() => page.evaluate(() => !!(document.activeElement && document.activeElement.closest('.quick-input-widget'))), 10000, 100);
     await page.keyboard.type('sl-ask');
@@ -3406,6 +3466,16 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const hcDarkOff = await hcRound(THEMES.hcDark);
     await look('sessions-temp-toggle-hc-off', { expect: 'In the high contrast dark theme, the top of the list with the hourglass toggle not pressed: an outlined hourglass in a square with a thin border and no fill.' },
       sl.locator('.sl-top'));
+    /* The theme's focus colour is its active border colour, the toggle's edge while on. */
+    await inTab.focus();
+    for (let i = 0; i < 3 && !await sl.evaluate(() => document.activeElement === document.querySelector('.sl-new-temp')); i++) await page.keyboard.press('Tab');
+    const ring = await sl.evaluate(() => { const t = document.querySelector('.sl-new-temp'), cs = getComputedStyle(t);
+      return { focused: t.matches(':focus-visible'), edge: cs.borderTopColor, ring: cs.outlineColor, offset: cs.outlineOffset, width: cs.outlineWidth }; });
+    check(ring.focused && ring.edge === hcDarkOff.edge && ring.width === '1px' && parseFloat(ring.offset) >= 2,
+      'focused from the keyboard while off, the toggle keeps its own edge, the focus ring drawn apart from it outside, so it does not read as on', { ring, off: hcDarkOff });
+    await look('sessions-temp-toggle-hc-focus', { expect: 'In the high contrast dark theme, the hourglass toggle not pressed but focused from the keyboard: the outlined hourglass in its square, whose thin border keeps the colour of the picture before, and a separate orange focus ring a couple of pixels outside that border.' },
+      sl.locator('.sl-top'));
+    await sl.evaluate(() => document.activeElement && document.activeElement.blur());
     await hcOn('dark', hcDarkOff);
     await look('sessions-temp-toggle-hc', { expect: 'In the high contrast dark theme, the same with the toggle pressed: a solid hourglass, and the square edged in the theme\'s bright active border colour.' },
       sl.locator('.sl-top'));

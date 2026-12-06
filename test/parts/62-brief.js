@@ -141,6 +141,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const pg = runPage(a.v.html());
     eq(/button\.secondary \{[^}]*border-color: var\(--vscode-button-secondaryBorder, var\(--vscode-button-border/.test(a.v.html()), true,
       'a secondary button such as "Go to the conversation" has the theme\'s button border, since Dark Modern gives it no background');
+    eq(/\bhtml \{ scrollbar-color: auto; \}/.test(a.v.html()), true,
+      'the page takes back the scrollbar-color VS Code gives html, so the brief and the question scroll with the thin bar of VS Code\'s views rather than one with arrows');
     pg.post(a.last());
     const { els } = pg;
     const sections = els.bsections.children.map((c) => c.textContent);

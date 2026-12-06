@@ -16,6 +16,8 @@
 const fs = require('fs');
 const path = require('path');
 const { boot } = require('../boot');
+/* The status bar entry's Markdown tooltip as the lines a reader sees. */
+const plainOf = (t) => (t && typeof t.value === 'string' ? t.value.replace(/\*\*/g, '').replace(/ {2}\n|\n\n/g, '\n').replace(/\\([!-/:-@[-`{-~])/g, '$1') : t);
 
 module.exports = async ({ eq, tmp, root, wait }) => {
   {
@@ -108,7 +110,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(['dialog', 'stopped', 'busy', 'old', 'quiet', 'front'].map(dot), ['red', 'red', 'redRing', '', '', 'red'],
     'those four are the red dots and the red ring: a dialog, a question once stopped, a question while working, and the one in front waiting; '
       + 'a question from before the user\'s last message and a quiet one have none');
-  const tip = entry().tooltip.split('\n');
+  const tip = plainOf(entry().tooltip).split('\n');
   eq([tip[0], tip.includes('Stopped with a question · 1 question'), tip.includes('Asks while working · 1 question'), tip.includes('Dialog (approve Bash)'),
     tip.some((l) => l.startsWith('In front, waiting')), tip.some((l) => l.startsWith('A sub-agent'))], ['4 conversations need you:', true, true, true, true, false],
   'the hover names each of the four once, the questions apart from the dialogs, and not the sub-agent the list hides');
@@ -170,7 +172,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(await want([4, 4, 2, 2]), [4, 4, 2, 2],
     'another project\'s conversations count in the status bar and the Conversations tab\'s badge only: the one its list counts and the wait no list claims');
   eq(await during3, [], 'the status bar and the tab\'s badge agree at every moment, and the session list keeps its count');
-  const tip2 = entry().tooltip.split('\n');
+  const tip2 = plainOf(entry().tooltip).split('\n');
   eq([tip2[0], tip2.includes('Far, stopped with a question · 1 question · in billing'), tip2.includes('No list has it (approve Edit) · in scripts'),
     tip2.some((l) => l.startsWith('Hidden over there')), tip2.some((l) => l.startsWith('Asked before the last message')),
     tip2.some((l) => l.startsWith('In front, waiting') && !l.includes(' · in '))],

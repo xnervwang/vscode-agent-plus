@@ -52,6 +52,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([!!nonce && html.includes(`<script nonce="${nonce}" src="webview:/ext/src/page/session-list-page.js">`), html.includes('href="webview:/ext/src/page/session-list-page.css"'),
       view.webview.options.enableScripts, view.webview.options.localResourceRoots.map((u) => u.path)], [true, true, true, ['/ext/src/page']],
     'the page loads its script, with a nonce, and its style from this extension\'s page folder, and nothing else');
+    const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
+    eq(/^html \{ scrollbar-color: auto; \}$/m.test(css), true,
+      'the page takes back the scrollbar-color VS Code gives html, so the list scrolls with the thin bar of VS Code\'s views rather than one with arrows');
+    eq(/^\.vscode-high-contrast \.sl-new-temp:focus-visible, \.vscode-high-contrast-light \.sl-new-temp:focus-visible \{ outline-offset: 2px; \}$/m.test(css), true,
+      'in a high contrast theme the temporary toggle\'s focus ring goes outside its border, which is the same colour when the toggle is on');
     {
       const again = viewOf(vscode);
       new V.SessionListView(vscode, { list, extensionUri: vscode.Uri.file('/ext') }).resolveWebviewView(again);
@@ -79,6 +84,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const gone = page.logosNow(changed, undefined);
       eq([one.version, same === one, changed.version, gone.version], [1, true, 2, 3],
         'rows carry a logos version number, raised only when the logos change, in place of the data URIs');
+      const titles = ['Renamed by the window test (fork)', 'ALPHA reply instruction (fork #12)', 'A fork of (fork) the plan', '(fork)', 'Plain title', 'Not a fork (forked)'];
+      eq(titles.map((t) => t.slice(page.forkEnd(t))), [' (fork)', ' (fork #12)', '', '', '', ''],
+        'the end an agent adds to a fork\'s title, " (fork)" or " (fork #n)", is the part a row keeps whole when it cuts the title; other titles have none');
+      const host = { all: 4, open: 1, running: 2, needs: 2, pinned: 1 };
+      const listed = [{ key: 'a', s: 'codex', here: true, runs: true, needs: true }, { key: 'b', s: 'opencode-plus', runs: true, needs: true, pinned: true },
+        { key: 'c', s: 'codex' }, { key: 'd', s: 'opencode-plus' }, { key: 'a', s: 'codex', here: true, runs: true, needs: true }];
+      const asIs = (x) => JSON.parse(JSON.stringify(x));
+      eq([asIs(page.chipCounts(listed, () => true, false, host)), asIs(page.chipCounts(listed, (r) => r.s !== 'opencode-plus', true, host)),
+        asIs(page.chipCounts(listed, (r) => r.key === 'b', true, host)), asIs(page.chipCounts([], () => true, false, undefined))],
+      [host, { all: 2, open: 1, running: 1, needs: 1, pinned: 0 }, { all: 1, open: 0, running: 1, needs: 1, pinned: 1 }, { all: 0, open: 0, running: 0, needs: 0, pinned: 0 }],
+      'the chips show the host\'s counts, the badge\'s, until an agent is hidden or a search is on; then each counts the rows left that it would keep, each conversation once');
     }
     view.say({ kind: 'ready' });
     await wait(0);

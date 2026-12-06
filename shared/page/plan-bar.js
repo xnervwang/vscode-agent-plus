@@ -45,9 +45,14 @@ var agentPlusPlanBar = (function () {
     todo: 'var(--vscode-charts-purple, #b180d7)',
     parked: 'var(--vscode-disabledForeground, rgba(204, 204, 204, .5))'
   };
-  var TINT = { dark: 24, light: 45 };
+  var TINT = { dark: 22, light: 45 };
   /* Tinted at half the others' strength, so the grey of waiting draws the eye less than the colours beside it. */
   var QUIET = { waiting: true };
+  /* In a light theme, the percentage of black mixed into the icon of these states, in the bubbles and the hover list:
+     there the blue of doing and the amber of discussing are pale enough that the icon would read at under 3:1 against
+     its bubble's tint, the amber at under 3:1 even on white. The question mark of a row waiting for the user's answer
+     has the amber of discussing, so it is darkened as much. */
+  var DEEP = { doing: 25, discussing: 30 };
   /* "to decide" is filled with the amber that discussing and the work plan view's question mark use
      (src/workplan-view.js), with dark words on it; the light high contrast theme makes that amber a deep brown, where
      the words are white. Not the status bar's warning colour, which some themes make red. */
@@ -114,6 +119,11 @@ var agentPlusPlanBar = (function () {
     + 'border:1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128,128,128,.35)));border-radius:6px;'
     + '--apb-tint:' + TINT.dark + '%;--apb-quiet:' + TINT.dark / 2 + '%}'
     + 'body.vscode-light [' + MARK + '],body.vscode-high-contrast-light [' + MARK + ']{--apb-tint:' + TINT.light + '%;--apb-quiet:' + TINT.light / 2 + '%}'
+    + 'body.vscode-light [' + MARK + '],body.vscode-light [' + MARK + '-list],body.vscode-high-contrast-light [' + MARK + '],'
+    + 'body.vscode-high-contrast-light [' + MARK + '-list]{--apb-deep-doing:' + DEEP.doing + '%;--apb-deep-discussing:' + DEEP.discussing + '%}'
+    /* A bubble's tint is faint on the black or white of a high contrast theme, the quiet one of waiting the faintest; the
+       theme's contrast border marks out each bubble there. */
+    + 'body.vscode-high-contrast [' + MARK + '] .apb-b,body.vscode-high-contrast-light [' + MARK + '] .apb-b{border:1px solid var(--vscode-contrastBorder, transparent)}'
     + '[' + MARK + ']:hover{border-color:var(--vscode-focusBorder, #007fd4)}'
     + '[' + MARK + ']:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:-1px}'
     + '[' + MARK + '] svg{display:block;flex:none}'
@@ -291,6 +301,12 @@ var agentPlusPlanBar = (function () {
     e.innerHTML = ICON[name] || ICON.todo;
     return e;
   };
+  /* The colour of a state's icon in a bubble or the hover list ('question' for a row waiting for the user's answer):
+     its state's colour, darker in a light theme for the states of DEEP. */
+  var ink = function (state) {
+    var deep = state === 'question' ? 'discussing' : state, c = state === 'question' ? ASK : COLOR[state];
+    return DEEP[deep] ? 'color-mix(in srgb, ' + c + ', black var(--apb-deep-' + deep + ', 0%))' : c;
+  };
 
   /*
    * A bar for document `doc`. `opts.onOpen()` runs on a click on the bar or Enter on it, `opts.onAnswer()` on a click
@@ -331,7 +347,7 @@ var agentPlusPlanBar = (function () {
       for (var i = 0; i < l.rows.length; i++) {
         var r = l.rows[i], li = part(doc, 'div', 'apb-li');
         li.style.paddingLeft = ((r.depth - 1) * 12) + 'px';
-        li.appendChild(icon(doc, r.state, r.state === 'question' ? ASK : COLOR[r.state]));
+        li.appendChild(icon(doc, r.state, ink(r.state)));
         li.appendChild(part(doc, 'span', 'apb-text', r.text));
         box.appendChild(li);
       }
@@ -374,7 +390,7 @@ var agentPlusPlanBar = (function () {
         b.setAttribute('data-state', m.bubbles[i].state);
         b.setAttribute('data-key', m.bubbles[i].state);
         b.style.background = 'color-mix(in srgb, ' + COLOR[m.bubbles[i].state] + (QUIET[m.bubbles[i].state] ? ' var(--apb-quiet)' : ' var(--apb-tint)') + ', transparent)';
-        b.appendChild(icon(doc, m.bubbles[i].state, COLOR[m.bubbles[i].state]));
+        b.appendChild(icon(doc, m.bubbles[i].state, ink(m.bubbles[i].state)));
         b.appendChild(part(doc, 'span', '', String(m.bubbles[i].n)));
         el.appendChild(b);
       }
@@ -514,6 +530,6 @@ var agentPlusPlanBar = (function () {
   }
 
   return { COMPACT_BELOW: COMPACT_BELOW, HYSTERESIS: HYSTERESIS, MAX_LIST: MAX_LIST, BUBBLES: BUBBLES, WORD: WORD, COLOR: COLOR, TINT: TINT, QUIET: QUIET,
-    ASK: ASK, ASK_TEXT: ASK_TEXT, HOVER_MS: HOVER_MS, MARK: MARK, SAY: SAY, model: model, create: create };
+    DEEP: DEEP, ASK: ASK, ASK_TEXT: ASK_TEXT, HOVER_MS: HOVER_MS, MARK: MARK, SAY: SAY, model: model, create: create };
 })();
 if (typeof module === 'object' && module) module['exports'] = agentPlusPlanBar;
