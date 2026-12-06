@@ -6,10 +6,11 @@
 /*
  * Tells a window that a later version of this extension has been installed while it runs an earlier one.
  *
- * VS Code does not restart an extension that is running when another version of it is installed, and says nothing about
- * it: the window goes on running the earlier build until someone reloads it. vscode.extensions.onDidChange does not fire
- * in that window either, whether the update comes from the Extensions view (or Install from VSIX) or from the command
- * line's --install-extension, and getExtension goes on describing the build that runs. What does change is the editor's
+ * VS Code does not restart an extension that is running when another version of it is installed, and puts up no
+ * notification about it, only a count on the activity bar's Extensions icon, which also counts the extensions that have
+ * an update: the window goes on running the earlier build until someone reloads it. vscode.extensions.onDidChange does
+ * not fire in that window either, whether the update comes from the Extensions view (or Install from VSIX) or from the
+ * command line's --install-extension, and getExtension goes on describing the build that runs. What does change is the editor's
  * list of installed extensions, extensions.json: its entry for this extension names the version installed now.
  *
  * So that one file is watched, and read again whenever it changes. The editor writes it by replacing it, and a watch on
