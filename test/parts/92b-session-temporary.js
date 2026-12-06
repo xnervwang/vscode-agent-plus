@@ -224,6 +224,16 @@ module.exports = async ({ eq, tmp, root }) => {
     codex.sessions.push(conv('later2', { title: 'New indeed', createdAt: now0, lastUserAt: now0 }));
     await list.refresh({ relist: true });
     eq(list.isTemporary('codex', 'later2'), true, 'and it stays temporary once listed');
+    codex.sessions.push(conv('warm', { title: 'Prepared early', createdAt: now0 - 4 * 60e3, lastUserAt: now0 }));
+    await list.refresh({ relist: true });
+    eq([list.addTemporary('codex', 'warm', { by: 'source' }).ok, list.isTemporary('codex', 'warm')], [true, true],
+      'one the agent started minutes before its first message, which the user just sent, is new');
+    eq(list.addTemporary('codex', 'warm2', { by: 'source' }).ok, true, 'and so is one the list has not shown yet');
+    codex.sessions.push(conv('warm2', { title: 'Prepared early, listed late', createdAt: now0 - 4 * 60e3, lastUserAt: now0 }));
+    codex.sessions.push(conv('used', { title: 'Written to long ago', lastUserAt: now0 - 10 * 60e3 }));
+    await list.refresh({ relist: true });
+    eq([list.isTemporary('codex', 'warm2'), list.addTemporary('codex', 'used', { by: 'source' }).ok], [true, false],
+      'and it stays temporary once listed; one the user last wrote to more than two minutes ago is refused');
     list.dispose();
   }
 

@@ -607,11 +607,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
   }
   const setTemp = (pairs, value) => { store.setTemp(pairs, value); store.flush(); tellTemp(); };
-  /* Whether a listed conversation is too old for addTemporary() at `at`: started, or last written to by the user,
-     more than TEMP_NEW_MS before `at`. A source may leave lastUserAt out, so a row with neither time does not count
+  /* Whether a listed conversation is too old for addTemporary() at `at`: the user last wrote to it more than
+     TEMP_NEW_MS before `at`, or, for a source that leaves lastUserAt out, it started that long before. The start time
+     alone does not decide when lastUserAt is there: an agent can start a conversation minutes before its first
+     message, as Codex does with a thread it prepares while the user types. A row with neither time does not count
      as new. */
-  const tooOldToAdd = (r, at) => (!(r.createdAt > 0) && !(r.lastUserAt > 0))
-    || (r.createdAt > 0 && r.createdAt < at - TEMP_NEW_MS) || (r.lastUserAt > 0 && r.lastUserAt < at - TEMP_NEW_MS);
+  const tooOldToAdd = (r, at) => (r.lastUserAt > 0 ? r.lastUserAt < at - TEMP_NEW_MS
+    : !(r.createdAt > 0) || r.createdAt < at - TEMP_NEW_MS);
   /* For a conversation the source started as temporary itself, and only a new one: the list refuses one it shows as
      too old, and takes one it has not shown yet, checking it once it is listed (checkTemps). */
   function addTemporary(sourceId, sessionId, { by = 'source' } = {}) {
