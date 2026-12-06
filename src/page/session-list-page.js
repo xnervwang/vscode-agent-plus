@@ -43,7 +43,7 @@ function forkEnd(title) {
 
 /* The test each chip applies to the flags the host gives a row, the same as passes() in src/session-rules.js. */
 const CHIP_KEEPS = { all: () => true, open: (r) => !!r.here, running: (r) => !!r.runs, needs: (r) => !!r.needs, pinned: (r) => !!r.pinned };
-/* Each chip's number says how many conversations the list would show with that chip chosen. While the list hides an
+/* Each chip's number is how many conversations the list would show if that chip were chosen. While the list hides an
    agent or a search is on, the numbers are counted here: over `rows`, the rows of every section but Recently closed
    (which only repeats rows of other sections), each conversation once, and only where `shown(row)` is true. Otherwise
    they are the host's `counts`, the same numbers as the session list's badge in the activity bar. */
