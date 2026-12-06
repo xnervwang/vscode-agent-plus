@@ -137,6 +137,10 @@ module.exports = async ({ eq, root, wait }) => {
       /body\.vscode-high-contrast \.apb-q/.test(css)],
     [true, true, true, true, true, false],
     'one line of one height; bubbles tinted more in light themes; "to decide" a solid fill with dark text, white text only in the light high contrast theme');
+    eq([bar.DEEP, /body\.vscode-light \[' \+ MARK \+ '\],body\.vscode-light \[' \+ MARK \+ '-list\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\],'\s*\+ 'body\.vscode-high-contrast-light \[' \+ MARK \+ '-list\]\{--apb-deep-doing:' \+ DEEP\.doing \+ '%;--apb-deep-discussing:' \+ DEEP\.discussing \+ '%\}'/.test(css),
+      /'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-b,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-b\{border:1px solid var\(--vscode-contrastBorder, transparent\)\}'/.test(css)],
+    [{ doing: 25, discussing: 30 }, true, true],
+    'in light themes the bar and its hover list darken the icons of doing and discussing; in high contrast themes each bubble has the contrast border');
   }
 
   const doc = stand();
@@ -158,6 +162,10 @@ module.exports = async ({ eq, root, wait }) => {
   eq([bubbles()[1].getAttribute('data-state'), bubbles()[1].style.background, Object.keys(bar.QUIET)],
     ['waiting', 'color-mix(in srgb, ' + bar.COLOR.waiting + ' var(--apb-quiet), transparent)', ['waiting']],
     'the waiting bubble alone is tinted at half the strength');
+  const deep = (c, k) => 'color-mix(in srgb, ' + c + ', black var(--apb-deep-' + k + ', 0%))';
+  eq(bubbles().map((x) => x.childNodes[0].style.color),
+    [deep(bar.COLOR.doing, 'doing'), bar.COLOR.waiting, deep(bar.COLOR.discussing, 'discussing'), bar.COLOR.todo],
+    'each bubble\'s icon has its state\'s colour, that of doing and discussing taking the share of black a light theme sets');
   b.fit(narrow);
   eq([b.el.getAttribute('data-compact'), !!b.el.find('apb-name'), bubbles().length, b.el.find('apb-q').textContent, !!b.el.find('apb-chev')],
     ['1', false, 4, '3', false], 'narrowed below the threshold it drops Plan and the arrow, keeps the bubbles, and "to decide" shows just the number');
@@ -200,6 +208,8 @@ module.exports = async ({ eq, root, wait }) => {
   eq(texts(), ['2 waiting', '5 Report', '6 Fonts'], 'moved onto a bubble while a list shows, the list switches at once to that state\'s rows');
   b.el.find('apb-q').childNodes[1].fire('mouseover');
   eq(texts(), ['3 questions for you', '4 Skip negative amounts?', '7 This month or last?', '8 Names'], 'and moved onto "to decide", to the questions');
+  eq(doc.body.childNodes[1].childNodes[1].childNodes[0].style.color, deep(bar.ASK, 'discussing'),
+    'whose question marks have the amber of the discussing bubble\'s icon, darkened as much in a light theme');
   b.el.fire('mouseleave');
   eq(doc.body.childNodes.length, 1, 'and it goes when the pointer leaves');
   b.el.fire('mouseover');
