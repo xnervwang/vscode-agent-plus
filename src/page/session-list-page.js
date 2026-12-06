@@ -33,6 +33,14 @@ function logosNow(had, logos) {
   return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
 }
 
+/* Where the end that an agent adds to a fork's title starts in `title`: " (fork)" from Claude Code, " (fork #2)" from
+   OpenCode; the title's length when it has none. The row keeps that end in view when it cuts the title short, so that a
+   fork does not read like the conversation it came from. */
+function forkEnd(title) {
+  const m = / \(fork(?: #\d+)?\)$/.exec(title);
+  return m && m.index > 0 ? m.index : title.length;
+}
+
 /* The rows each chip keeps, by the flags the host gives a row (src/session-rules.js passes). */
 const CHIP_KEEPS = { all: () => true, open: (r) => !!r.here, running: (r) => !!r.runs, needs: (r) => !!r.needs, pinned: (r) => !!r.pinned };
 /* Each chip's number says how many conversations the list would show with that chip chosen. While the list hides an
@@ -322,15 +330,30 @@ function chipCounts(rows, shown, narrowed, counts) {
     /* An open hover box for this row is updated with it. */
     if (r === hoverRow && !hoverBox.classList.contains('sl-hidden')) hoverBox.textContent = row.hover || row.title;
   }
-  /* The title, with the search match highlighted. */
+  /* The title, with the search match highlighted; a fork's title in two parts, the end its agent added kept whole.
+     `_drawn` says what the title element holds; editText() clears it. */
   function markTitle(r) {
     const title = r._row.title;
     const q = term();
     const at = q ? title.toLowerCase().indexOf(q.toLowerCase()) : -1;
     const t = r._p.title;
-    if (at < 0) { if (t.childElementCount || t.textContent !== title) t.textContent = title; return; }
+    const cut = forkEnd(title);
+    const sig = JSON.stringify([title, at, q.length]);
+    if (t._drawn === sig && t.textContent === title) return;
+    const piece = (from, to) => {
+      const a = Math.max(from, at), b = Math.min(to, at + q.length);
+      if (at < 0 || a >= b) return [title.slice(from, to)];
+      return [title.slice(from, a), el('mark', 'sl-mark', title.slice(a, b)), title.slice(b, to)].filter((x) => x !== '');
+    };
     t.textContent = '';
-    t.append(title.slice(0, at), el('mark', 'sl-mark', title.slice(at, at + q.length)), title.slice(at + q.length));
+    t.classList.toggle('sl-split', cut < title.length);
+    if (cut < title.length) {
+      const main = el('span', 'sl-title-main'), end = el('span', 'sl-title-end');
+      main.append(...piece(0, cut));
+      end.append(...piece(cut, title.length));
+      t.append(main, end);
+    } else t.append(...piece(0, title.length));
+    t._drawn = sig;
   }
   /* A sub-agent's rows move with the nearest top-level row above them. */
   function heldOrder(list, rows) {
@@ -934,6 +957,8 @@ function chipCounts(rows, shown, narrowed, counts) {
   /* ── renaming in place ── */
   function editText(span, was, done) {
     span.textContent = was;
+    span._drawn = '';
+    span.classList.remove('sl-split');
     span.contentEditable = 'true';
     span.classList.add('sl-editing');
     span.focus();

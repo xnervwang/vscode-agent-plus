@@ -2235,6 +2235,24 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return { row: Math.round(r.right), toggle: Math.round(t.right), width: Math.round(t.width) }; });
     check(rowFit.toggle <= rowFit.row + 1 && rowFit.width >= 26, 'and the temporary toggle beside it keeps its whole width inside the side bar', rowFit);
     await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the whole hourglass toggle in a square frame of its own. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
+    /* A fork's title as Claude Code writes it, far too long for the narrow list. */
+    const forkTitle = `${SLT.quiet}, with a title far too long for a narrow side bar (fork)`;
+    await patch('sl-quiet', { title: forkTitle });
+    const fork = await until(() => sl.evaluate((t) => {
+      const r = [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+      if (!r) return null;
+      const title = r.querySelector('.sl-title'), main = title.querySelector('.sl-title-main'), end = title.querySelector('.sl-title-end');
+      if (!main || !end) return { split: false };
+      const box = title.getBoundingClientRect(), e = end.getBoundingClientRect();
+      return { split: true, cut: main.scrollWidth > main.clientWidth + 1, end: end.textContent, whole: e.left >= box.left && e.right <= box.right + 1,
+        fits: r.scrollWidth <= r.clientWidth + 1 };
+    }, forkTitle), 15000, 300);
+    check(!!fork && fork.split && fork.cut && fork.end === ' (fork)' && fork.whole && fork.fits,
+      'cut short in the narrow list, a fork\'s title keeps the (fork) its agent added in view after the ellipsis, so it does not read like the conversation it came from', fork);
+    await look('sessions-fork-narrow', { expect: `The list in the same narrow side bar. The row that read ${SLT.quiet} now has a much longer title: it shows the start of it, an ellipsis, and then (fork) whole, before the time at the right. Nothing overlaps.` },
+      sidebarBox());
+    await patch('sl-quiet', { title: SLT.quiet });
+    check(!!await slWait((r) => r.some((x) => x.title === SLT.quiet)), 'and its title is put back');
     await sideBarWidth(420);
   });
 

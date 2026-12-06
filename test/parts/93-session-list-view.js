@@ -84,6 +84,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const gone = page.logosNow(changed, undefined);
       eq([one.version, same === one, changed.version, gone.version], [1, true, 2, 3],
         'rows carry a logos version number, raised only when the logos change, in place of the data URIs');
+      const titles = ['Renamed by the window test (fork)', 'ALPHA reply instruction (fork #12)', 'A fork of (fork) the plan', '(fork)', 'Plain title', 'Not a fork (forked)'];
+      eq(titles.map((t) => t.slice(page.forkEnd(t))), [' (fork)', ' (fork #12)', '', '', '', ''],
+        'the end an agent adds to a fork\'s title, " (fork)" or " (fork #n)", is the part a row keeps whole when it cuts the title; other titles have none');
       const host = { all: 4, open: 1, running: 2, needs: 2, pinned: 1 };
       const listed = [{ key: 'a', s: 'codex', here: true, runs: true, needs: true }, { key: 'b', s: 'opencode-plus', runs: true, needs: true, pinned: true },
         { key: 'c', s: 'codex' }, { key: 'd', s: 'opencode-plus' }, { key: 'a', s: 'codex', here: true, runs: true, needs: true }];
