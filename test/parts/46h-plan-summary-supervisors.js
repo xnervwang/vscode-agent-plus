@@ -87,8 +87,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   sub.dispose();
   b.close();
 
-  /* A source with 'stewardManaged' gives a supervisor's list, closed and unlisted conversations included. This
-     process's window entry in the plan folder (src/session-windows.js) shows "far". */
+  /* This process's window entry in the plan folder (src/session-windows.js) shows "far". */
   fs.mkdirSync(path.join(dir, 'windows'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'windows', `${process.pid}.json`), JSON.stringify({ at: Date.now(), name: 'w', sessions: ['far'] }));
   const c = boot(root, tmp, { viewOptions, config: { 'agentPlus.notifications.enabled': false } });
