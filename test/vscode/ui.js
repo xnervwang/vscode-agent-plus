@@ -913,7 +913,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       title: Math.round(document.getElementById('btitle').getBoundingClientRect().width) }));
     check(head.scroll <= head.width && head.title * 3 >= head.width, 'its title keeps at least a third of the view, the button beside it or under it, and nothing scrolls sideways', head);
     const bars = await f.evaluate(() => ['brief', 'main'].map((id) => getComputedStyle(document.getElementById(id)).scrollbarColor));
-    check(bars.every((x) => x === 'auto'), 'the brief and the question have the thin scroll bar of VS Code\'s views, without arrows: their scrollbar-color is auto', bars);
+    check(bars.every((x) => x === 'auto'), 'the brief and the question have the thin scroll bar of VS Code\'s views, without arrows', bars);
     await look('brief-page', { expect: 'The Answer view, headed Brief, shows the brief of Keeps a brief: its title with a Go to the conversation button beside it, or under it at the right where the view is narrow (the title is not squeezed into a narrow column), a blue line Now: working · 1. Port the importer (doing for 5m), a Summary section written 2m ago with one sentence about porting the importer, and Where it stands written 2m ago with Doing, Latest and Next lines. Nothing says it may be out of date.' },
       pane('agentPlus.answer'));
     /* A question put while the turn runs makes the conversation need the user, and the turn goes on. */
@@ -1342,7 +1342,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const start = narrow === true ? 'a list icon, without the word Plan since this bar is narrow' : narrow === false ? 'a list icon and the word Plan' : 'a list icon (and the word Plan where the bar is wide enough)';
         const ask = narrow === true ? 'a solid amber pill with a question mark and 1, without to decide since the bar is narrow'
           : narrow === false ? 'a solid amber pill with a question mark and 1 to decide' : 'a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar)';
-        return { pointer: true, expect: `The plan bar in the ${name} theme, one line: ${start}, then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), ${clockOf(name)} (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right ${ask}, its words easy to read. The four bubbles are easy to tell apart by colour, ${light ? '' : 'the grey clock reads as quiet next to the others, '}and only the discussing bubble and the question pill share the amber${light || name === THEMES.hcLight ? ' (the bubble\'s icons a little darker than the pill)' : ''}.${name === THEMES.hcDark || name === THEMES.hcLight ? ' Each of the four bubbles is outlined in the theme\'s contrast border colour, so even the faint waiting one is plainly a pill.' : ''} Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is ${light ? 'as dark as the row titles' : 'grey'}, the pause of Port to Windows a fainter grey${name === THEMES.hcDark || name === THEMES.hcLight ? ' (in a high contrast theme only a little fainter)' : ''}, and Pick the grey has an amber question mark.` };
+        return { pointer: true, expect: `The plan bar in the ${name} theme, one line: ${start}, then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), ${clockOf(name)} (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right ${ask}, its words easy to read. The four bubbles are easy to tell apart by colour, ${light ? '' : 'the grey clock reads as quiet next to the others, '}and only the discussing bubble and the question pill share the amber${light || name === THEMES.hcLight ? ' (the bubble\'s icons a little darker than the pill)' : ''}.${name === THEMES.hcDark || name === THEMES.hcLight ? ' Each of the four bubbles is outlined in the theme\'s contrast border colour.' : ''} Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is ${light ? 'as dark as the row titles' : 'grey'}, the pause of Port to Windows a fainter grey${name === THEMES.hcDark || name === THEMES.hcLight ? ' (in a high contrast theme only a little fainter)' : ''}, and Pick the grey has an amber question mark.` };
       };
       let box = await barIn(THEMES.dark);
       await look('plan-bar-dark', barLook(THEMES.dark), box);
@@ -1421,7 +1421,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await f.locator('[data-agent-plus-plan-bar] .apb-sup').hover();
       await until(() => f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
     };
-    /* The box of the bar and, with `list`, of its hover list as well. */
+    /* The bar's box, or with `list` the box around the bar and its hover list. */
     const barBox = async (f, list) => {
       const boxOf = async (sel) => ((await f.locator(sel).count().catch(() => 0)) ? f.locator(sel).first().boundingBox().catch(() => null) : null);
       const bar = await boxOf('[data-agent-plus-plan-bar]'), hover = list ? await boxOf('[data-agent-plus-plan-bar-list]') : null;
@@ -1456,7 +1456,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       got = await drawIn('en', (l) => l.dim === 'not open');
       if (got) {
         await hoverLabel(got.f);
-        await look('plan-bar-supervisor-wide', { pointer: true, expect: 'The plan bar in the dark theme, wider: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a compass and Supervisor: Plus supervisor, underlined under the pointer (only Plus supervisor where the bar has no room for Supervisor:), followed by not open in grey, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Plus supervisor (lead, not open) and Night watch (observing, not open), each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor-wide', { pointer: true, expect: 'The plan bar in the dark theme, wider: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a compass and Supervisor: Plus supervisor, underlined while the pointer is on it (only Plus supervisor where the bar has no room for Supervisor:), followed by not open in grey, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Plus supervisor (lead, not open) and Night watch (observing, not open), each with a compass.' }, await barBox(got.f, true));
         await unhover();
       }
       got = await drawIn('zh-cn', (l) => l.dim === '\u672a\u6253\u5f00');
@@ -1493,7 +1493,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const rows = await listOf(got.f);
         check(JSON.stringify(rows) === JSON.stringify(['Conversations this supervisor manages', 'Export the ledger (lead)', 'Port to Windows (lead, not open)', 'Write the docs (observing, not open)']),
           'its hover lists the conversations it leads, then the one it observes, with "not open" on those no window shows', rows);
-        await look('plan-bar-supervisor-manages', { pointer: true, expect: 'The wide plan bar of a supervisor\'s own conversation in the dark theme: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a compass and Leads 2 · Observes 1, underlined under the pointer (Lead 2 · Obs 1, or L2 · O1, where the bar has no room for the whole label), with nothing in grey after it, and the arrow last. Above or below the bar, its hover list: Conversations this supervisor manages, then Export the ledger (lead), Port to Windows (lead, not open) and Write the docs (observing, not open), each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor-manages', { pointer: true, expect: 'The wide plan bar of a supervisor\'s own conversation in the dark theme: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a compass and Leads 2 · Observes 1, underlined while the pointer is on it (Lead 2 · Obs 1, or L2 · O1, where the bar has no room for the whole label), with nothing in grey after it, and the arrow last. Above or below the bar, its hover list: Conversations this supervisor manages, then Export the ledger (lead), Port to Windows (lead, not open) and Write the docs (observing, not open), each with a compass.' }, await barBox(got.f, true));
         const before = (await src('return src.state.managedClicks;')).length;
         await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').click();
         const clicked = await until(async () => { const c = await src('return src.state.managedClicks;'); return c.length > before && c[c.length - 1]; }, 5000, 200);
@@ -1508,7 +1508,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const rows = await listOf(got.f);
         check(JSON.stringify(rows) === JSON.stringify(['\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd', 'Export the ledger\uff08\u9886\u5934\uff09', 'Port to Windows\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'Write the docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09']),
           'and its hover list in Chinese', rows);
-        await look('plan-bar-supervisor-manages-zh', { pointer: true, expect: 'The same wide bar in Chinese: at its right end a compass and \u9886\u5934 2 · \u89c2\u5bdf 1, underlined under the pointer (\u9886 2 · \u89c2 1, or \u98862 · \u89c21, where the bar has no room for the whole label), and the arrow last. Above or below the bar, its hover list: \u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd, then Export the ledger\uff08\u9886\u5934\uff09, Port to Windows\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09 and Write the docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor-manages-zh', { pointer: true, expect: 'The same wide bar in Chinese: at its right end a compass and \u9886\u5934 2 · \u89c2\u5bdf 1, underlined while the pointer is on it (\u9886 2 · \u89c2 1, or \u98862 · \u89c21, where the bar has no room for the whole label), and the arrow last. Above or below the bar, its hover list: \u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd, then Export the ledger\uff08\u9886\u5934\uff09, Port to Windows\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09 and Write the docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
         await unhover();
       }
       got = await drawIn('en', (l) => /^Lead/.test(l.text));
@@ -2618,7 +2618,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const sups = await until(async () => { const t = await slHover(); return /Session ID: sl-quiet/.test(t || '') && t; }, 5000, 200);
       check(!!sups && sups.split('\n').includes('Supervisors: Plus supervisor (lead, not open); observing: Night watch (not open)'),
         'a supervised row\'s hover box names its supervisors on one line, lead first, each marked "not open" when no window shows it', sups || await slHover());
-      if (sups) await look('sessions-hover-supervisors', { pointer: true, expect: 'A hover box next to the row Nothing going on (under it, or above it when there is no room below), saying its agent and section, the session ID sl-quiet, when it started and when it was last active, and on a line of its own Supervisors: Plus supervisor (lead, not open); observing: Night watch (not open).' }, sidebarBox());
+      if (sups) await look('sessions-hover-supervisors', { pointer: true, expect: 'A hover box next to the row Nothing going on, under it or above it, with the row\'s details, the session ID sl-quiet among them, and on a line of its own Supervisors: Plus supervisor (lead, not open); observing: Night watch (not open).' }, sidebarBox());
     } finally {
       await src('return src.setStewards(arg);', {});
       await page.mouse.move(5, 5);
@@ -3181,7 +3181,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     needs('sessions-rows');
     await showSessions('agentPlus.sessions');
     /* Archived starts collapsed; in a whole run sessions-actions has opened it by now, and renamed the unread
-       conversation, so the picture names that row as it reads. */
+       conversation, so the expected picture gives that row's title as it is by then. */
     const archivedWasOpen = await slHead('Archived').evaluate((e) => e.parentElement.classList.contains('sl-open'));
     await slOpen('Archived');
     await exec('agentPlus.searchSessions');
@@ -3192,7 +3192,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const searchChips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
     check(searchChips.all === 2, 'while the search is on, the chip All counts the two conversations left', searchChips);
     const kept = (found || []).find((x) => x.shown && x.section === 'ungrouped');
-    await look('sessions-search', { expect: `A search box under the chips holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: ${kept ? kept.title : SLT.unread} in Ungrouped, and Archived long ago in ARCHIVED, which is open. The chip All reads 2, and the other chips count only among those two.` }, sidebarBox());
+    await look('sessions-search', { expect: `A search box under the chips holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: ${kept ? kept.title : SLT.unread} in Ungrouped, and Archived long ago in ARCHIVED, which is open. The chip All reads 2, and the other chips count only those two conversations.` }, sidebarBox());
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     if (!archivedWasOpen) await slHead('Archived').click();
@@ -3219,7 +3219,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await slTheme(THEMES.dark);
     check(!!needsYou, 'Needs you keeps the three waiting on the user', (needsYou || await slRows()).filter((x) => x.shown).map((x) => [x.title, x.section, x.dot]));
     const listBar = await sl.evaluate(() => [getComputedStyle(document.getElementById('root')).scrollbarColor, getComputedStyle(document.body).scrollbarColor]);
-    check(listBar.every((x) => x === 'auto'), 'the list has the thin scroll bar of VS Code\'s views, without arrows: its scrollbar-color is auto', listBar);
+    check(listBar.every((x) => x === 'auto'), 'the list has the thin scroll bar of VS Code\'s views, without arrows', listBar);
     await sl.locator('.sl-chip[data-chip="all"]').click();
     const chipsNow = () => sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
     const allChips = await chipsNow();
@@ -3466,13 +3466,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const hcDarkOff = await hcRound(THEMES.hcDark);
     await look('sessions-temp-toggle-hc-off', { expect: 'In the high contrast dark theme, the top of the list with the hourglass toggle not pressed: an outlined hourglass in a square with a thin border and no fill.' },
       sl.locator('.sl-top'));
-    /* The theme's focus colour is its active border colour, the toggle's edge while on. */
+    /* In this theme the focus colour is the active border colour, which is also the toggle's edge while on. */
     await inTab.focus();
     for (let i = 0; i < 3 && !await sl.evaluate(() => document.activeElement === document.querySelector('.sl-new-temp')); i++) await page.keyboard.press('Tab');
     const ring = await sl.evaluate(() => { const t = document.querySelector('.sl-new-temp'), cs = getComputedStyle(t);
       return { focused: t.matches(':focus-visible'), edge: cs.borderTopColor, ring: cs.outlineColor, offset: cs.outlineOffset, width: cs.outlineWidth }; });
     check(ring.focused && ring.edge === hcDarkOff.edge && ring.width === '1px' && parseFloat(ring.offset) >= 2,
-      'focused from the keyboard while off, the toggle keeps its own edge and the focus ring sits outside it, so it does not look on', { ring, off: hcDarkOff });
+      'focused from the keyboard while off, the toggle keeps its own edge and the focus ring sits outside it', { ring, off: hcDarkOff });
     await look('sessions-temp-toggle-hc-focus', { expect: 'In the high contrast dark theme, the hourglass toggle not pressed but focused from the keyboard: the outlined hourglass in its square, its thin border the same colour as in the picture before this one, and a separate orange focus ring a couple of pixels outside that border.' },
       sl.locator('.sl-top'));
     await sl.evaluate(() => document.activeElement && document.activeElement.blur());

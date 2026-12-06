@@ -254,12 +254,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     lists('later');
     const later = await ask('later');
     eq([left, opens('left'), later, opens('later')], [{ taken: false }, [], { taken: false }, []],
-      'it leaves another window\'s request for an answer to a window whose session list has the conversation and whose entry has no pageAt or a later one, and opens nothing');
+      'it leaves another window\'s request for an answer, and opens nothing, when a window that lists the conversation has an entry with no pageAt or a later one');
     fs.unlinkSync(listing);
     fs.unlinkSync(theirs);
     const kept = await ask('kept');
     eq([kept, opens('kept')], [{ taken: true, ready: true, reason: '' }, [['open', ['kept'], { where: 'tab' }]]],
-      'with no other window listing the conversation it takes the request and opens the conversation, since its page may only have been closed');
+      'with no other window listing the conversation it takes the request and opens the conversation');
     entry(process.ppid, silent - 60000);
     lists('older');
     const older = await ask('older');

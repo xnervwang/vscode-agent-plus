@@ -41,12 +41,12 @@ function forkEnd(title) {
   return m && m.index > 0 ? m.index : title.length;
 }
 
-/* The rows each chip keeps, by the flags the host gives a row (src/session-rules.js passes). */
+/* The test each chip applies to the flags the host gives a row, the same as passes() in src/session-rules.js. */
 const CHIP_KEEPS = { all: () => true, open: (r) => !!r.here, running: (r) => !!r.runs, needs: (r) => !!r.needs, pinned: (r) => !!r.pinned };
 /* Each chip's number says how many conversations the list would show with that chip chosen. While the list hides an
-   agent or holds a search, that is counted here over `rows`, the rows of every section but Recently closed (which only
-   repeats rows of other sections), keeping those for which `shown(row)` is true, each conversation once. Otherwise it
-   is the host's `counts`, the same numbers as the session list's badge in the activity bar. */
+   agent or a search is on, the numbers are counted here: over `rows`, the rows of every section but Recently closed
+   (which only repeats rows of other sections), each conversation once, and only where `shown(row)` is true. Otherwise
+   they are the host's `counts`, the same numbers as the session list's badge in the activity bar. */
 function chipCounts(rows, shown, narrowed, counts) {
   const out = {};
   for (const k of Object.keys(CHIP_KEEPS)) out[k] = narrowed ? 0 : Number((counts || {})[k]) || 0;
@@ -330,7 +330,7 @@ function chipCounts(rows, shown, narrowed, counts) {
     /* An open hover box for this row is updated with it. */
     if (r === hoverRow && !hoverBox.classList.contains('sl-hidden')) hoverBox.textContent = row.hover || row.title;
   }
-  /* The title, with the search match highlighted; a fork's title in two parts, so that the suffix its agent added stays whole.
+  /* The title, with the search match highlighted; a fork's title in two parts, split at forkEnd().
      `_drawn` says what the title element holds; editText() clears it. */
   function markTitle(r) {
     const title = r._row.title;

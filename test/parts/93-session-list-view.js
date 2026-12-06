@@ -54,7 +54,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'the page loads its script, with a nonce, and its style from this extension\'s page folder, and nothing else');
     const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
     eq(/^html \{ scrollbar-color: auto; \}$/m.test(css), true,
-      'the list\'s page sets scrollbar-color on html back to auto, for the thin scroll bar of VS Code\'s views');
+      'the list\'s page gets the thin scroll bar of VS Code\'s views');
     eq(/^\.vscode-high-contrast \.sl-new-temp:focus-visible, \.vscode-high-contrast-light \.sl-new-temp:focus-visible \{ outline-offset: 2px; \}$/m.test(css), true,
       'in a high contrast theme the temporary toggle\'s focus ring goes outside its border, which is the same colour when the toggle is on');
     {
@@ -86,7 +86,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         'rows carry a logos version number, raised only when the logos change, in place of the data URIs');
       const titles = ['Renamed by the window test (fork)', 'ALPHA reply instruction (fork #12)', 'A fork of (fork) the plan', '(fork)', 'Plain title', 'Not a fork (forked)'];
       eq(titles.map((t) => t.slice(page.forkEnd(t))), [' (fork)', ' (fork #12)', '', '', '', ''],
-        'the end an agent adds to a fork\'s title, " (fork)" or " (fork #n)", is the part a row keeps whole when it cuts the title; other titles have none');
+        'forkEnd() finds the " (fork)" or " (fork #n)" an agent adds at the end of a fork\'s title, and nothing in other titles');
       const host = { all: 4, open: 1, running: 2, needs: 2, pinned: 1 };
       const listed = [{ key: 'a', s: 'codex', here: true, runs: true, needs: true }, { key: 'b', s: 'opencode-plus', runs: true, needs: true, pinned: true },
         { key: 'c', s: 'codex' }, { key: 'd', s: 'opencode-plus' }, { key: 'a', s: 'codex', here: true, runs: true, needs: true }];

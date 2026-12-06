@@ -346,7 +346,7 @@ class AnswerView {
 <style>
   html, body { height: 100%; margin: 0; }
   /* VS Code's style for a webview gives html a scrollbar-color, and with one set Chromium draws its own scroll bar,
-     arrows and all, instead of the thin bar of that style's ::-webkit-scrollbar rules, the bar of VS Code's views. */
+     arrows and all, instead of the thin bar of that style's ::-webkit-scrollbar rules. */
   html { scrollbar-color: auto; }
   body { box-sizing: border-box; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px;
     font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }

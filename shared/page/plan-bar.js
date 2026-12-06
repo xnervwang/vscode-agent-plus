@@ -49,9 +49,9 @@ var agentPlusPlanBar = (function () {
   /* Tinted at half the others' strength, so the grey of waiting draws the eye less than the colours beside it. */
   var QUIET = { waiting: true };
   /* In a light theme, the percentage of black mixed into the icon of these states, in the bubbles and the hover list:
-     there the blue of doing and the amber of discussing are pale enough that the icon would read at under 3:1 against
-     its bubble's tint, the amber at under 3:1 even on white. The question mark of a row waiting for the user's answer
-     has the amber of discussing, so it is darkened as much. */
+     without it the doing and discussing icons read at under 3:1 against their bubble's tint, and the discussing one at
+     under 3:1 even on white. The question mark of a row waiting for the user's answer has the discussing colour, so it
+     is darkened as much. */
   var DEEP = { doing: 25, discussing: 30 };
   /* "to decide" is filled with the amber that discussing and the work plan view's question mark use
      (src/workplan-view.js), with dark words on it; the light high contrast theme makes that amber a deep brown, where
@@ -80,8 +80,7 @@ var agentPlusPlanBar = (function () {
       + '<path fill="currentColor" d="M10.9 5.1L8.9 8.9 5.1 10.9 7.1 7.1z"/>')
   };
 
-  /* `leads` and `observes` make a supervisor's own label: in full, in the short form a compact bar or a crowded label
-     uses, and in the shortest form a label takes when even that does not fit. `mine` heads its hover list and `more`
+  /* `leads`, `observes` and their shorter forms make a supervisor's own label; `mine` heads its hover list and `more`
      ends a list cut at MAX_LIST. */
   var SAY = {
     en: {
@@ -301,8 +300,8 @@ var agentPlusPlanBar = (function () {
     e.innerHTML = ICON[name] || ICON.todo;
     return e;
   };
-  /* The colour of a state's icon in a bubble or the hover list ('question' for a row waiting for the user's answer):
-     its state's colour, darker in a light theme for the states of DEEP. */
+  /* The colour of a state's icon in a bubble or the hover list ('question' for a row waiting for the user's answer),
+     darkened in a light theme as DEEP says. */
   var ink = function (state) {
     var deep = state === 'question' ? 'discussing' : state, c = state === 'question' ? ASK : COLOR[state];
     return DEEP[deep] ? 'color-mix(in srgb, ' + c + ', black var(--apb-deep-' + deep + ', 0%))' : c;

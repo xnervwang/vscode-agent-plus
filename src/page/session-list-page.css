@@ -14,7 +14,7 @@ body.vscode-light { --sl-here: #1d4ed8; }
 body.vscode-high-contrast { --sl-here: #3070f0; }
 body.vscode-high-contrast-light { --sl-here: #1e40af; }
 /* VS Code's style for a webview gives html a scrollbar-color, and with one set Chromium draws its own scroll bar,
-   arrows and all, instead of the thin bar of that style's ::-webkit-scrollbar rules, the bar of VS Code's views. */
+   arrows and all, instead of the thin bar of that style's ::-webkit-scrollbar rules. */
 html { scrollbar-color: auto; }
 body { background: var(--vscode-sideBar-background); color: var(--vscode-foreground); overflow: hidden; }
 .sl-root {
@@ -71,7 +71,7 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-new-temp:disabled { opacity: .45; cursor: default; }
 .sl-new-temp:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 /* In a high contrast theme the toggle, while on, has a border in the theme's active border colour, which is also its
-   focus colour. There the focus ring goes round the outside of the border, so that the toggle focused but off still
+   focus colour. There the focus ring goes round the outside of the border, so that a focused toggle that is off still
    shows its own edge. */
 .vscode-high-contrast .sl-new-temp:focus-visible, .vscode-high-contrast-light .sl-new-temp:focus-visible { outline-offset: 2px; }
 .sl-new-temp svg.sl-icon { width: 14px; height: 14px; }

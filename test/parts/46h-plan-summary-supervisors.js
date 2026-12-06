@@ -30,7 +30,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     (s, id) => s + '/' + id)],
   [['claude-code/' + SUP, { leads: [{ sourceId: 'a', sessionId: '1', title: 'One' }, { sourceId: 'a', sessionId: '2', title: 'Two' }], observes: [] }],
     ['claude-code/' + OBS, { leads: [], observes: [{ sourceId: 'a', sessionId: '1', title: 'One' }] }]],
-  'managedFromPass() gives each supervisor the conversations of the pass that name it, as leads or observes, with their titles trimmed');
+  'managedFromPass() gives each supervisor the conversations of the pass that name it, with their titles trimmed');
 
   const viewOptions = { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, debounceMs: 20, attentionMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 };
   const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await wait(20); };
@@ -118,7 +118,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [{ lead: null, observers: [], leading: [{ sourceId: 'codex', sessionId: 'far', title: 'Far away', open: true }],
       observing: [{ sourceId: 'codex', sessionId: 'gone', title: '', open: false }], manages: 2, self: { sourceId: 'claude-code', sessionId: SUP } }, true, 0, 0],
     'a supervisor\'s list is what the first source with \'stewardManaged\' gives, before any list pass, its titles trimmed and `open` '
-      + 'from the window entries; no other source is asked: not a later one, and not one with managedBy() but without the feature');
+      + 'from the window entries; no other source is asked');
 
   answer = { leads: [], observes: [{ sourceId: 'codex', sessionId: 'far', title: 'Far away' }] };
   for (const fn of [...heard2]) fn();
@@ -138,7 +138,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   c.control.state.handlers['agentPlus.refreshWorkPlan']();
   await until(() => sup() && sup().leading.length && sup().leading[0].sessionId === C);
   eq(sup().leading, [{ sourceId: 'codex', sessionId: C, title: 'Export', open: false }],
-    'with a source that throws and one that answers an array, the list comes from the last list pass');
+    'when one source throws and the other answers with an array, the list comes from the last list pass');
 
   const long = 'x'.repeat(300);
   answer = { leads: [null, 5, { sourceId: '', sessionId: 'x' }, { sourceId: 'codex', sessionId: ' pad' }, { sourceId: 'codex', sessionId: 'ok', title: long },

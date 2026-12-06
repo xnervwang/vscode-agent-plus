@@ -70,7 +70,7 @@ const MAX_COUNTED = 2000;
 const EMPTY_LIST = { list: [], problem: '' };
 const NO_CONVERSATIONS = { running: [], stopped: [] };
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
-/* `s` as one line of Markdown that reads as the text itself: runs of white space become one space, and every ASCII
+/* `s` as one line of Markdown that renders as the plain text: runs of white space become one space, and every ASCII
    punctuation mark gets a backslash, which CommonMark allows before any of them, so that no title starts a list, a
    heading, a link, an emphasis or HTML. */
 const mdText = (s) => String(s).replace(/\s+/g, ' ').replace(/[!-/:-@[-`{-~]/g, '\\$&');
@@ -321,7 +321,7 @@ function create(host, opts = {}) {
     const groups = count ? [group(t.statusAsking, plain, (it) => `${it.title} · ${t.questions(it.questions)}${where(it)}`),
       group(t.statusWaits, waiting, (it) => `${it.title}${why(it)}${asked(it)}${where(it)}`)].filter((g) => g.length) : [];
     /* The hover is Markdown so that each group's heading is bold, and every line goes through mdText(). A screen reader
-       gets the same lines as plain text, as from a plain tooltip, rather than the Markdown source VS Code would read
+       gets the same lines as plain text rather than the Markdown source VS Code would read
        out. */
     give('tooltip', count ? [mdText(t.statusWho(count)), ...groups.map(([head, ...lines]) => [`**${mdText(head)}**`, ...lines.map(mdText)].join('  \n'))].join('\n\n')
       : mdText(t.statusTip), (v) => { statusEntry.tooltip = new vscode.MarkdownString(v); });
@@ -819,7 +819,7 @@ function create(host, opts = {}) {
   const openFor = (sourceId, sessionId) => {
     try { return typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId) === true; } catch (_) { return false; }
   };
-  /* `managed` holds, for each supervisor, the conversations of the last list pass whose stewardsOf() names it, split
+  /* `managed` holds, for each supervisor, the conversations of the last list pass that name it in stewardsOf(), split
      by whether it leads them. It stands in for managedBy() for a supervisor that no source answers for. */
   let managed = new Map(), countedPairs = [];
   const passManaged = () => {

@@ -165,7 +165,7 @@ module.exports = async ({ eq, root, wait }) => {
   const deep = (c, k) => 'color-mix(in srgb, ' + c + ', black var(--apb-deep-' + k + ', 0%))';
   eq(bubbles().map((x) => x.childNodes[0].style.color),
     [deep(bar.COLOR.doing, 'doing'), bar.COLOR.waiting, deep(bar.COLOR.discussing, 'discussing'), bar.COLOR.todo],
-    'each bubble\'s icon has its state\'s colour, with black mixed into doing and discussing as far as a light theme sets');
+    'each bubble\'s icon has its state\'s colour, with black mixed into doing and discussing');
   b.fit(narrow);
   eq([b.el.getAttribute('data-compact'), !!b.el.find('apb-name'), bubbles().length, b.el.find('apb-q').textContent, !!b.el.find('apb-chev')],
     ['1', false, 4, '3', false], 'narrowed below the threshold it drops Plan and the arrow, keeps the bubbles, and "to decide" shows just the number');
@@ -209,7 +209,7 @@ module.exports = async ({ eq, root, wait }) => {
   b.el.find('apb-q').childNodes[1].fire('mouseover');
   eq(texts(), ['3 questions for you', '4 Skip negative amounts?', '7 This month or last?', '8 Names'], 'and moved onto "to decide", to the questions');
   eq(doc.body.childNodes[1].childNodes[1].childNodes[0].style.color, deep(bar.ASK, 'discussing'),
-    'the question marks in that list have the amber of the discussing icon, darkened as much in a light theme');
+    'the question marks in that list have the amber of the discussing icon');
   b.el.fire('mouseleave');
   eq(doc.body.childNodes.length, 1, 'and it goes when the pointer leaves');
   b.el.fire('mouseover');
@@ -321,7 +321,7 @@ module.exports = async ({ eq, root, wait }) => {
       Object.defineProperty(t, 'scrollWidth', { get: () => t.textContent.length * 8 });
       const at = (room, width) => { t.clientWidth = room; m.fit(width); return words(); };
       eq([at(100, 620), at(120, 640), at(200, 660)], ['L3 \u00b7 O2', 'Lead 3 \u00b7 Obs 2', 'Leads 3 \u00b7 Observes 2'],
-        'an overflowing label takes its short form, then its shortest, and gets the longer ones back as they fit');
+        'the label takes a shorter form only while the longer one overflows');
       m.fit(600);
     }
     m.update(mine(leads, []));
@@ -357,7 +357,7 @@ module.exports = async ({ eq, root, wait }) => {
       ['\u9886\u5934 3 \u00b7 \u89c2\u5bdf 2', '\u9886 3 \u00b7 \u89c2 2', '\u98863 \u00b7 \u89c22', '\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd',
         ['Export\uff08\u9886\u5934\uff09', 'Import\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'c\uff08\u9886\u5934\uff09', 'Docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09', 'Tests\uff08\u89c2\u5bdf\uff09'],
         '\u8fd8\u6709 7 \u6761'],
-      'in Chinese the label and its hover use the Chinese words, a cut list included');
+      'in Chinese the label and its hover use the Chinese words');
     m.fit(300);
     const zhCompact = words();
     m.language('en');
