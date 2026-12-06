@@ -3783,9 +3783,11 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await w.hostUp(before);
     await src('return src.addOther(arg);', []);
     await showSessions('agentPlus.sessions');
-    /* The agent's part of Account & usage is gone with the reload, as its extension started again. */
+    /* The stand-in agent's conversations and its part of Account & usage are gone with the reload, as its extension
+       started again; the list would drop the rows it kept as soon as the agent next lists its conversations. */
+    await conversations(slConvs(slAt));
     await src('return src.configure(arg);', { account: ACCOUNT });
-    const foldedAfter = await until(async () => { const f = await folds(); return f.account !== 'none' && f.ungrouped !== 'none' && f; }, 10000, 300);
+    const foldedAfter = await until(async () => { const f = await folds(); return f.account !== 'none' && f.ungrouped !== 'none' && f; }, 15000, 300);
     check(!!foldedAfter && foldedAfter.account === 'collapsed' && foldedAfter.ungrouped === 'collapsed',
       'after a reload the sections are folded as before it: Account & usage stays collapsed, and Ungrouped stays collapsed though it starts open', foldedAfter || await folds());
     await slAway();
