@@ -3344,6 +3344,16 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const hcDarkOff = await hcRound(THEMES.hcDark);
     await look('sessions-temp-toggle-hc-off', { expect: 'In the high contrast dark theme, the top of the list with the hourglass toggle not pressed: an outlined hourglass in a square with a thin border and no fill.' },
       sl.locator('.sl-top'));
+    /* The theme's focus colour is its active border colour, the toggle's edge while on. */
+    await inTab.focus();
+    for (let i = 0; i < 3 && !await sl.evaluate(() => document.activeElement === document.querySelector('.sl-new-temp')); i++) await page.keyboard.press('Tab');
+    const ring = await sl.evaluate(() => { const t = document.querySelector('.sl-new-temp'), cs = getComputedStyle(t);
+      return { focused: t.matches(':focus-visible'), edge: cs.borderTopColor, ring: cs.outlineColor, offset: cs.outlineOffset, width: cs.outlineWidth }; });
+    check(ring.focused && ring.edge === hcDarkOff.edge && ring.width === '1px' && parseFloat(ring.offset) >= 2,
+      'focused from the keyboard while off, the toggle keeps its own edge, the focus ring drawn apart from it outside, so it does not read as on', { ring, off: hcDarkOff });
+    await look('sessions-temp-toggle-hc-focus', { expect: 'In the high contrast dark theme, the hourglass toggle not pressed but focused from the keyboard: the outlined hourglass in its square, whose thin border keeps the colour of the picture before, and a separate orange focus ring a couple of pixels outside that border.' },
+      sl.locator('.sl-top'));
+    await sl.evaluate(() => document.activeElement && document.activeElement.blur());
     await hcOn('dark', hcDarkOff);
     await look('sessions-temp-toggle-hc', { expect: 'In the high contrast dark theme, the same with the toggle pressed: a solid hourglass, and the square edged in the theme\'s bright active border colour.' },
       sl.locator('.sl-top'));
