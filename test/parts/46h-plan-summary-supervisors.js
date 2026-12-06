@@ -25,12 +25,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [{ lead: { sourceId: 'claude-code', sessionId: SUP, title: 'The supervisor', open: false },
       observers: [{ sourceId: 'claude-code', sessionId: OBS, title: 'Night watch', open: false }], leading: [], observing: [], manages: 0, self },
     null, { lead: null, observers: [], leading: [far], observing: [], manages: 1, self }, null],
-    'summaryPart() drops the lead mark, counts what the conversation manages, and gives null when every list is empty');
+    'summaryPart() is null when every list is empty; otherwise it leaves out the lead mark and counts what the conversation manages');
   eq([...managedFromPass([['a', '1', ' One '], ['a', '2', 'Two'], ['a', '3', 'Three']], (s, id) => (id === '3' ? [] : id === '1' ? [lead, obs] : [lead]),
     (s, id) => s + '/' + id)],
   [['claude-code/' + SUP, { leads: [{ sourceId: 'a', sessionId: '1', title: 'One' }, { sourceId: 'a', sessionId: '2', title: 'Two' }], observes: [] }],
     ['claude-code/' + OBS, { leads: [], observes: [{ sourceId: 'a', sessionId: '1', title: 'One' }] }]],
-  'a list pass gives each supervisor the conversations that name it, split by whether it leads them, with their titles');
+  'managedFromPass() gives each supervisor the conversations of the pass that name it, with their titles trimmed');
 
   const viewOptions = { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, debounceMs: 20, attentionMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 };
   const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await wait(20); };
@@ -60,7 +60,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [{ lead: { sourceId: 'claude-code', sessionId: SUP, title: 'The supervisor', open: false },
       observers: [{ sourceId: 'claude-code', sessionId: OBS, title: 'Night watch', open: false }], leading: [], observing: [], manages: 0,
       self: { sourceId: 'claude-code', sessionId: C } }, true, true, true],
-    'a supervised conversation\'s summary names its lead and its observers and its own ids, frozen like the rest');
+    'a supervised conversation\'s summary names its lead, its observers and its own ids, frozen like the rest');
   b.api.planSummary('claude-code', SUP);
   b.control.state.handlers['agentPlus.refreshWorkPlan']();
   await until(() => told.includes(SUP));
@@ -68,7 +68,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([mine, Object.isFrozen(mine.leading), Object.isFrozen(mine.leading[0])],
     [{ lead: null, observers: [], leading: [{ sourceId: 'claude-code', sessionId: C, title: 'Export', open: false }, { sourceId: 'claude-code', sessionId: E, title: 'Import', open: false }],
       observing: [], manages: 2, self: { sourceId: 'claude-code', sessionId: SUP } }, true, true],
-    'with no source giving a supervisor\'s list, a list pass gives the conversations that name it as lead, with the titles of the pass, and the change event fires for it');
+    'with no source giving a supervisor\'s list, its list is the conversations of the last list pass that name it as lead, and the change event fires for it');
   eq(b.api.planSummary('claude-code', E).supervisors.observers, [], 'one with only a lead has an empty observers list');
 
   told.length = 0;
@@ -76,19 +76,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   for (const fn of [...heard]) fn();
   await until(() => told.includes(C) && told.includes(SUP));
   eq([b.api.planSummary('claude-code', C).supervisors.lead, b.api.planSummary('claude-code', SUP).supervisors.leading.map((c) => c.title)], [null, ['Import']],
-    'when the source reports a change, the lead goes from the conversation it no longer leads, the supervisor\'s list follows, and both fire');
+    'when the source reports a change, a conversation the lead stopped leading shows no lead, the supervisor\'s list drops it, and both fire');
   named = { [C]: [], [E]: [] };
   told.length = 0;
   for (const fn of [...heard]) fn();
   await until(() => told.includes(C) && told.includes(SUP));
   eq([b.api.planSummary('claude-code', C).supervisors, b.api.planSummary('claude-code', SUP).supervisors], [undefined, undefined],
-    'a conversation left without supervisors, and a supervisor left with nothing to manage, lose the field');
+    'once nobody supervises either conversation, neither summary has the field');
   eq(b.api.planSummary('claude-code', OBS), null, 'a conversation without a plan has no summary and no supervisors');
   sub.dispose();
   b.close();
 
-  /* A source with 'stewardManaged' gives a supervisor's list, closed and unlisted conversations included. This
-     process's window entry in the plan folder (src/session-windows.js) shows "far". */
+  /* This process's window entry in the plan folder (src/session-windows.js) shows "far". */
   fs.mkdirSync(path.join(dir, 'windows'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'windows', `${process.pid}.json`), JSON.stringify({ at: Date.now(), name: 'w', sessions: ['far'] }));
   const c = boot(root, tmp, { viewOptions, config: { 'agentPlus.notifications.enabled': false } });
@@ -117,28 +116,28 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([first, Object.isFrozen(first.observing[0]), asked.third, asked.codex],
     [{ lead: null, observers: [], leading: [{ sourceId: 'codex', sessionId: 'far', title: 'Far away', open: true }],
       observing: [{ sourceId: 'codex', sessionId: 'gone', title: '', open: false }], manages: 2, self: { sourceId: 'claude-code', sessionId: SUP } }, true, 0, 0],
-    'a supervisor\'s list is what the first source with \'stewardManaged\' gives, before any list pass, its titles trimmed and `open` '
-      + 'from the window entries; a later source is not asked, nor one that has managedBy() without listing the feature');
+    'before any list pass, a supervisor\'s list is what the first source with \'stewardManaged\' gives, with titles trimmed and `open` '
+      + 'taken from the window entries; no other source is asked');
 
   answer = { leads: [], observes: [{ sourceId: 'codex', sessionId: 'far', title: 'Far away' }] };
   for (const fn of [...heard2]) fn();
   await until(() => told2.includes(SUP));
   eq([sup().leading, sup().observing.map((x) => x.sessionId), sup().manages], [[], ['far'], 1],
-    'a source that lists only \'stewardManaged\' is listened to: when it reports a change the list follows and the event fires');
+    'the core listens to a source that lists only \'stewardManaged\': a change it reports updates the list and fires the event');
 
   answer = 'not an object';
   third = { leads: [{ sourceId: 'codex', sessionId: 'c3', title: 'From the third' }] };
   for (const fn of [...heard2]) fn();
   await until(() => sup() && sup().leading.length);
   eq([sup().leading.map((x) => x.title), sup().observing], [['From the third'], []],
-    'an answer that is not an object passes the question to the next source, and an answer without `observes` observes none');
+    'when the first source answers with something other than an object, the next one\'s answer is used, and one without `observes` gives an empty observing list');
 
   answer = () => { throw new Error('x'); };
   third = [{ leads: [] }];
   c.control.state.handlers['agentPlus.refreshWorkPlan']();
   await until(() => sup() && sup().leading.length && sup().leading[0].sessionId === C);
   eq(sup().leading, [{ sourceId: 'codex', sessionId: C, title: 'Export', open: false }],
-    'with a source that throws and one that answers an array, the list comes from the last list pass');
+    'when one source throws and the other answers with an array, the list comes from the last list pass');
 
   const long = 'x'.repeat(300);
   answer = { leads: [null, 5, { sourceId: '', sessionId: 'x' }, { sourceId: 'codex', sessionId: ' pad' }, { sourceId: 'codex', sessionId: 'ok', title: long },
@@ -146,14 +145,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   for (const fn of [...heard2]) fn();
   await until(() => sup() && sup().leading.length && sup().leading[0].sessionId === 'ok');
   eq([sup().leading.map((x) => [x.sessionId, x.title.length]), sup().observing], [[['ok', 200]], []],
-    'entries without two usable ids are skipped, a conversation is listed once, a title is cut to 200 characters, and an `observes` that is not an array is empty');
+    'a source\'s answer is cleaned: entries without two usable ids and repeats are dropped, titles cut to 200 characters, and an `observes` that is not an array is empty');
 
   const many = (p, n) => Array.from({ length: n }, (_, i) => ({ sourceId: 'codex', sessionId: p + i, title: p + i }));
   answer = { leads: many('l', 150), observes: [{ sourceId: 'codex', sessionId: 'l0', title: 'twice' }].concat(many('o', 120)) };
   for (const fn of [...heard2]) fn();
   await until(() => sup() && sup().leading.length === 100);
   eq([sup().leading.length, sup().observing.length, sup().observing[0].sessionId, sup().manages], [100, 99, 'o0', 199],
-    'each array is read up to 100 entries, and a conversation among the leads is not observed as well');
+    'each array is read up to 100 entries, and a conversation in both arrays counts only as a lead');
 
   told2.length = 0;
   answer = { leads: [], observes: [] };

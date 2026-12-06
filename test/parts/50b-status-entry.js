@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { boot } = require('../boot');
-/* The status bar entry's Markdown tooltip as the lines a reader sees. */
+/* The text of the status bar entry's Markdown tooltip, without the Markdown. */
 const plainOf = (t) => (t && typeof t.value === 'string' ? t.value.replace(/\*\*/g, '').replace(/ {2}\n|\n\n/g, '\n').replace(/\\([!-/:-@[-`{-~])/g, '$1') : t);
 
 module.exports = async ({ eq, tmp, root, wait }) => {
@@ -81,7 +81,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [true, '1 conversation needs you\\:\n\n**Waiting for your answer to a question in their plan\\:**  \n'
       + '\\# 1\\. \\*Fix\\* \\[the\\]\\(https\\:\\/\\/x\\.io\\) \\<b\\>tag\\<\\/b\\> \\`code\\` \\$\\(zap\\) \\_x\\_ \\\\ \\| · 1 question',
     { label: `1 conversation needs you, 1 conversation needs you:\nWaiting for your answer to a question in their plan:\n${odd} · 1 question` }],
-    'the tooltip is Markdown, each group\'s heading in bold and every mark of a title escaped so it reads as itself; a screen reader gets the plain lines');
+    'the tooltip is Markdown, with each group\'s heading in bold and the punctuation of titles escaped; the screen reader label has the same lines as plain text');
 
   vscode.env.language = 'zh-cn';
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta')], '1 个对话等你'),

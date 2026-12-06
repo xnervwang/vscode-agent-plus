@@ -268,8 +268,8 @@ function start(context, log, opts = {}) {
       sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, open: shownAnywhere(s.sourceId, s.sessionId), lead: s.lead,
     })));
   };
-  /* The first answer a source with 'stewardManaged' gives for the supervisor, in registration order, as
-     { leads, observes } of { sourceId, sessionId, title, open }, or null. */
+  /* Asks the sources with 'stewardManaged' about the supervisor in registration order and returns the first answer,
+     with `open` added to each entry, or null. */
   const managedBy = (a, b) => {
     const q = stewardQuery(a, b);
     if (!q) return null;

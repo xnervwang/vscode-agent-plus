@@ -140,7 +140,7 @@ module.exports = async ({ eq, root, wait }) => {
     eq([bar.DEEP, /body\.vscode-light \[' \+ MARK \+ '\],body\.vscode-light \[' \+ MARK \+ '-list\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\],'\s*\+ 'body\.vscode-high-contrast-light \[' \+ MARK \+ '-list\]\{--apb-deep-doing:' \+ DEEP\.doing \+ '%;--apb-deep-discussing:' \+ DEEP\.discussing \+ '%\}'/.test(css),
       /'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-b,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-b\{border:1px solid var\(--vscode-contrastBorder, transparent\)\}'/.test(css)],
     [{ doing: 25, discussing: 30 }, true, true],
-    'in light themes the bar and its hover list darken the icons of doing and discussing; in high contrast themes each bubble has the contrast border');
+    'the style darkens the doing and discussing icons in light themes and outlines the bubbles in high contrast ones');
   }
 
   const doc = stand();
@@ -165,7 +165,7 @@ module.exports = async ({ eq, root, wait }) => {
   const deep = (c, k) => 'color-mix(in srgb, ' + c + ', black var(--apb-deep-' + k + ', 0%))';
   eq(bubbles().map((x) => x.childNodes[0].style.color),
     [deep(bar.COLOR.doing, 'doing'), bar.COLOR.waiting, deep(bar.COLOR.discussing, 'discussing'), bar.COLOR.todo],
-    'each bubble\'s icon has its state\'s colour, that of doing and discussing taking the share of black a light theme sets');
+    'each bubble\'s icon has its state\'s colour, with black mixed into doing and discussing');
   b.fit(narrow);
   eq([b.el.getAttribute('data-compact'), !!b.el.find('apb-name'), bubbles().length, b.el.find('apb-q').textContent, !!b.el.find('apb-chev')],
     ['1', false, 4, '3', false], 'narrowed below the threshold it drops Plan and the arrow, keeps the bubbles, and "to decide" shows just the number');
@@ -209,7 +209,7 @@ module.exports = async ({ eq, root, wait }) => {
   b.el.find('apb-q').childNodes[1].fire('mouseover');
   eq(texts(), ['3 questions for you', '4 Skip negative amounts?', '7 This month or last?', '8 Names'], 'and moved onto "to decide", to the questions');
   eq(doc.body.childNodes[1].childNodes[1].childNodes[0].style.color, deep(bar.ASK, 'discussing'),
-    'whose question marks have the amber of the discussing bubble\'s icon, darkened as much in a light theme');
+    'the question marks in that list have the amber of the discussing icon');
   b.el.fire('mouseleave');
   eq(doc.body.childNodes.length, 1, 'and it goes when the pointer leaves');
   b.el.fire('mouseover');
@@ -262,10 +262,10 @@ module.exports = async ({ eq, root, wait }) => {
       'with only observers it says "No lead supervisor", and a click on it opens the plan');
     s.update(withSup({ lead, observers: [], leading: [watcher], observing: [], manages: 1, self: { sourceId: 'claude-code', sessionId: 'sup' } }));
     eq([words(), s.model().lists.sup.head], ['Leads 1', 'Conversations this supervisor manages'],
-      'a supervisor\'s own conversation says what it manages instead, even when it has a lead of its own');
+      'with leading and observing, the label counts what the conversation manages, though it also has a lead');
     s.update(withSup({ lead, observers: [], manages: 3 }));
     eq([words(), s.model().lists.sup.head, s.model().lists.sup.rows], ['Manages 3 conversations', 'Manages 3 conversations', []],
-      'from a core that gives only the count, it says how many it manages');
+      'with only `manages` from an older core, it says Manages 3 conversations');
     s.update(withSup({ lead: null, observers: [], manages: 1 }));
     eq(words(), 'Manages 1 conversation', 'one conversation in the singular');
     s.language('zh-cn');
@@ -311,7 +311,7 @@ module.exports = async ({ eq, root, wait }) => {
     eq([words(), m.model().supervisor.short, m.model().supervisor.tiny, label().getAttribute('role'), label().getAttribute('aria-label'),
       !!label().find('apb-sup-dim'), /; Leads 3 \u00b7 Observes 2$/.test(m.el.getAttribute('aria-label'))],
     ['Leads 3 \u00b7 Observes 2', 'Lead 3 \u00b7 Obs 2', 'L3 \u00b7 O2', 'button', 'Choose the conversations this supervisor manages', false, true],
-    'a supervisor\'s own label counts what it leads and observes, has a short and a shortest form, and is a button when the page gives onManaged');
+    'a supervisor\'s own label counts the conversations it leads and observes, has two shorter forms, and on a page with onManaged is a button');
     eq([m.model().lists.sup.head, m.model().lists.sup.rows.map((r) => r.text), m.model().lists.sup.more],
       ['Conversations this supervisor manages', ['Export (lead)', 'Import (lead, not open)', 'c (lead)', 'Docs (observing, not open)', 'Tests (observing)'], 0],
       'its hover lists the conversations it leads, then those it observes, each marked, with "not open" when no window shows it and the id for a title');
@@ -321,7 +321,7 @@ module.exports = async ({ eq, root, wait }) => {
       Object.defineProperty(t, 'scrollWidth', { get: () => t.textContent.length * 8 });
       const at = (room, width) => { t.clientWidth = room; m.fit(width); return words(); };
       eq([at(100, 620), at(120, 640), at(200, 660)], ['L3 \u00b7 O2', 'Lead 3 \u00b7 Obs 2', 'Leads 3 \u00b7 Observes 2'],
-        'an overflowing label takes its short form, then its shortest, and gets the longer ones back as they fit');
+        'the label takes a shorter form only while the longer one overflows');
       m.fit(600);
     }
     m.update(mine(leads, []));
@@ -348,7 +348,7 @@ module.exports = async ({ eq, root, wait }) => {
     await wait(bar.HOVER_MS + 50);
     const box = d.body.childNodes[1];
     const lines = box ? box.childNodes.map((c) => c.textContent) : [];
-    eq([lines[0], lines.length, lines[lines.length - 1]], ['Conversations this supervisor manages', 32, 'and 7 more'], 'the drawn list has the heading, the rows and the last line');
+    eq([lines[0], lines.length, lines[lines.length - 1]], ['Conversations this supervisor manages', 32, 'and 7 more'], 'on the page, the hover shows its heading, 30 rows and "and 7 more"');
     m.el.fire('mouseleave');
     m.language('zh-cn');
     const zhCut = m.model().lists.sup.tail;
@@ -357,7 +357,7 @@ module.exports = async ({ eq, root, wait }) => {
       ['\u9886\u5934 3 \u00b7 \u89c2\u5bdf 2', '\u9886 3 \u00b7 \u89c2 2', '\u98863 \u00b7 \u89c22', '\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd',
         ['Export\uff08\u9886\u5934\uff09', 'Import\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'c\uff08\u9886\u5934\uff09', 'Docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09', 'Tests\uff08\u89c2\u5bdf\uff09'],
         '\u8fd8\u6709 7 \u6761'],
-      'in Chinese: the label, its shorter forms, the heading, the marks and the last line of a cut list');
+      'in Chinese the label and its hover use the Chinese words');
     m.fit(300);
     const zhCompact = words();
     m.language('en');

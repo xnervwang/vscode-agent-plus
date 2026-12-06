@@ -9,7 +9,7 @@
  * session list.
  */
 
-/* Entries kept in each of `leading` and `observing`, and the length of a title taken from a list pass. */
+/* At most this many conversations in each of `leading` and `observing`. */
 const MAX_MANAGED = 100;
 const MAX_TITLE = 200;
 
