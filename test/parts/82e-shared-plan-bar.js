@@ -275,7 +275,7 @@ module.exports = async ({ eq, root, wait }) => {
     t.fit(600);
     t.update(withSup({ lead, observers: [], manages: 0 }));
     t.el.find('apb-sup').fire('click');
-    eq([t.el.find('apb-sup').getAttribute('role'), plain.length], [null, 2], 'on a page that gave no onSupervisor, the label is part of the bar');
+    eq([t.el.find('apb-sup').getAttribute('role'), plain.length], [null, 2], 'on a page without onSupervisor, the label is part of the bar');
     t.destroy();
   }
 };

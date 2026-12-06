@@ -1374,7 +1374,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }
   });
 
-  /* ── the plan bar's supervisor label, from supervisors in the plan summary (shared/page/plan-bar.js) ── */
+  /* ── the plan bar's supervisor label (shared/page/plan-bar.js) ── */
   await step('plan-bar-supervisor', async () => {
     writeBarPlan();
     const listed = await src('return src.conversations();');
@@ -1388,8 +1388,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return { text: l.querySelector('.apb-text').textContent, dim: dim ? dim.textContent : '', role: l.getAttribute('role'),
         next: l.nextElementSibling ? l.nextElementSibling.className : '', compact: document.querySelector('[data-agent-plus-plan-bar]').getAttribute('data-compact') === '1' };
     });
-    /* Draws the bar again and waits for a frame whose label `want` accepts: the page is replaced, so the frame of the
-       last bar may still be there for a moment. */
+    /* Draws the bar again and waits until `want` accepts the label in some frame: the page is replaced, so the frame
+       of the last bar may still be there for a moment. */
     const drawIn = async (lang, want) => {
       check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['bar', lang]), 15000, 500), `the stand-in draws the plan bar with its label in ${lang}`);
       return until(async () => {
@@ -2489,7 +2489,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!term && /opencode in \/work\/expense-tracker/.test(term) && /A turn is running/.test(term), 'and the hover box of one running in a terminal names the terminal, what the agent says of it, and what its dot means', term || await slHover());
     await page.mouse.move(5, 5);
     await sleep(300);
-    /* The supervisors the agent names for a row (stewardsOf), in VS Code's display language, which is English here. */
+    /* A row's supervisors from stewardsOf(); the hover uses VS Code's display language, English in these tests. */
     await src('return src.setStewards(arg);', { 'codex:sl-quiet': [
       { sourceId: 'claude-code', sessionId: 'sup-lead', title: 'Plus supervisor', lead: true },
       { sourceId: 'claude-code', sessionId: 'sup-watch', title: 'Night watch', lead: false }] });
