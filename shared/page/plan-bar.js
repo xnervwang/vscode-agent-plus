@@ -15,8 +15,8 @@
  * the arrow at its end, and "to decide" shows only its number.
  *
  * At the right end, before the arrow, the supervisor label names the conversation's lead supervisor or says it has
- * none. In a supervisor's own conversation it says how many conversations it manages instead. Its words are English
- * or Chinese, as the page's `lang` says.
+ * none. In a supervisor's own conversation it says how many conversations it leads and how many it observes instead.
+ * Its words are English or Chinese, as the page's `lang` says.
  */
 var agentPlusPlanBar = (function () {
   'use strict';
@@ -75,22 +75,33 @@ var agentPlusPlanBar = (function () {
       + '<path fill="currentColor" d="M10.9 5.1L8.9 8.9 5.1 10.9 7.1 7.1z"/>')
   };
 
+  /* `leads` and `observes` make a supervisor's own label, in full and in the short form a compact bar or a crowded
+     label uses; `mine` heads its hover list and `more` ends a list cut at MAX_LIST. */
   var SAY = {
     en: {
       lead: function (t) { return 'Supervisor: ' + t; },
       none: 'No lead supervisor',
       manages: function (n) { return 'Manages ' + plural(n, 'conversation', 'conversations'); },
+      leads: function (n) { return 'Leads ' + n; }, observes: function (n) { return 'Observes ' + n; },
+      leadsShort: function (n) { return 'Lead ' + n; }, observesShort: function (n) { return 'Obs ' + n; },
       notOpen: 'not open', leadMark: 'lead', watchMark: 'observing', head: 'Supervisors of this conversation',
-      open: function (t) { return 'Open the supervisor\'s conversation, ' + t; }
+      mine: 'Conversations this supervisor manages', more: function (n) { return 'and ' + n + ' more'; },
+      open: function (t) { return 'Open the supervisor\'s conversation, ' + t; },
+      choose: 'Choose the conversations this supervisor manages'
     },
     zh: {
       lead: function (t) { return '\u4e3b\u7ba1\uff1a' + t; },
       none: '\u65e0\u4e3b\u7ba1\u9886\u5934',
       manages: function (n) { return '\u7ba1\u7740 ' + n + ' \u4e2a\u5bf9\u8bdd'; },
+      leads: function (n) { return '\u9886\u5934 ' + n; }, observes: function (n) { return '\u89c2\u5bdf ' + n; },
+      leadsShort: function (n) { return '\u9886 ' + n; }, observesShort: function (n) { return '\u89c2 ' + n; },
       notOpen: '\u672a\u6253\u5f00', leadMark: '\u9886\u5934', watchMark: '\u89c2\u5bdf', head: '\u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1',
-      open: function (t) { return '\u6253\u5f00\u4e3b\u7ba1\u5bf9\u8bdd\uff1a' + t; }
+      mine: '\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd', more: function (n) { return '\u8fd8\u6709 ' + n + ' \u6761'; },
+      open: function (t) { return '\u6253\u5f00\u4e3b\u7ba1\u5bf9\u8bdd\uff1a' + t; },
+      choose: '\u9009\u62e9\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd'
     }
   };
+  var DOT = ' \u00b7 ';
   var langOf = function (lang) { return /^(zh|chinese)/i.test(String(lang || '')) ? 'zh' : 'en'; };
 
   var pill = 'display:flex;align-items:center;gap:4px;flex:none;box-sizing:border-box;height:18px;border-radius:9px;font-variant-numeric:tabular-nums;';
@@ -132,9 +143,10 @@ var agentPlusPlanBar = (function () {
 
   var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
 
-  /* The supervisor label for `sup` (supervisors in the summary), or null: { text, short, dim, target, list }. `short`
-     is the lead's title alone, for a label that does not fit; `target` is the lead to open, null for a label that names
-     none. */
+  /* The supervisor label for `sup` (supervisors in the summary), or null: { text, short, dim, target, self, list }.
+     `short` is the lead's title alone, or the short form of a supervisor's own label, for a label that does not fit;
+     `target` is the lead to open, null for a label that names none; `self` is the supervisor's own
+     { sourceId, sessionId } on its own label, for onManaged. */
   function supervisorOf(sup, compact, lang) {
     if (!sup || typeof sup !== 'object') return null;
     var w = SAY[langOf(lang)], zh = langOf(lang) === 'zh';
@@ -143,26 +155,43 @@ var agentPlusPlanBar = (function () {
       if (!x || typeof x !== 'object' || !x.sessionId) return null;
       return { sourceId: String(x.sourceId || ''), sessionId: String(x.sessionId), title: String(x.title || '') || String(x.sessionId), open: x.open !== false };
     };
-    var lead = who(sup.lead), watching = [];
-    var seen = Array.isArray(sup.observers) ? sup.observers : [];
-    for (var i = 0; i < seen.length; i++) { var x = who(seen[i]); if (x) watching.push(x); }
-    if (manages) {
-      var all = w.manages(manages);
-      return { text: compact ? String(manages) : all, short: '', dim: '', target: null, list: { now: '', head: all, rows: [], more: 0 } };
-    }
-    if (!lead && !watching.length) return null;
+    var each = function (v) {
+      var out = [], list = Array.isArray(v) ? v : [];
+      for (var k = 0; k < list.length; k++) { var y = who(list[k]); if (y) out.push(y); }
+      return out;
+    };
     var mark = function (x, m) {
       var tail = x.open ? m : m + (zh ? '\uff0c' : ', ') + w.notOpen;
       return x.title + (zh ? '\uff08' + tail + '\uff09' : ' (' + tail + ')');
     };
+    var lead = who(sup.lead), watching = each(sup.observers);
+    var leading = each(sup.leading), observing = each(sup.observing);
+    if (leading.length || observing.length) {
+      var full = [], brief = [], mine = [];
+      if (leading.length) { full.push(w.leads(leading.length)); brief.push(w.leadsShort(leading.length)); }
+      if (observing.length) { full.push(w.observes(observing.length)); brief.push(w.observesShort(observing.length)); }
+      for (var a = 0; a < leading.length && mine.length < MAX_LIST; a++) mine.push({ state: 'compass', text: mark(leading[a], w.leadMark), depth: 1 });
+      for (var o = 0; o < observing.length && mine.length < MAX_LIST; o++) mine.push({ state: 'compass', text: mark(observing[o], w.watchMark), depth: 1 });
+      var rest = leading.length + observing.length - mine.length;
+      var me = sup.self && typeof sup.self === 'object' && sup.self.sourceId && sup.self.sessionId
+        ? { sourceId: String(sup.self.sourceId), sessionId: String(sup.self.sessionId) } : null;
+      return { text: (compact ? brief : full).join(DOT), short: compact ? '' : brief.join(DOT), dim: '', target: null, self: me,
+        list: { now: '', head: w.mine, rows: mine, more: rest, tail: rest ? w.more(rest) : '' } };
+    }
+    /* A core without `leading` and `observing` gives only the count. */
+    if (manages && !Array.isArray(sup.leading) && !Array.isArray(sup.observing)) {
+      var all = w.manages(manages);
+      return { text: compact ? String(manages) : all, short: '', dim: '', target: null, self: null, list: { now: '', head: all, rows: [], more: 0 } };
+    }
+    if (!lead && !watching.length) return null;
     var rows = [];
     if (lead) rows.push({ state: 'compass', text: mark(lead, w.leadMark), depth: 1 });
     for (var j = 0; j < watching.length && rows.length < MAX_LIST; j++) rows.push({ state: 'compass', text: mark(watching[j], w.watchMark), depth: 1 });
     var more = Math.max(0, (lead ? 1 : 0) + watching.length - rows.length);
     var list = { now: '', head: w.head, rows: rows, more: more };
-    if (!lead) return { text: w.none, short: '', dim: '', target: null, list: list };
+    if (!lead) return { text: w.none, short: '', dim: '', target: null, self: null, list: list };
     return { text: compact ? lead.title : w.lead(lead.title), short: compact ? '' : lead.title, dim: lead.open ? '' : w.notOpen,
-      target: { sourceId: lead.sourceId, sessionId: lead.sessionId, title: lead.title }, list: list };
+      target: { sourceId: lead.sourceId, sessionId: lead.sessionId, title: lead.title }, self: null, list: list };
   }
 
   /*
@@ -229,7 +258,7 @@ var agentPlusPlanBar = (function () {
       bubbles: bubbles,
       done: !!s.allDone,
       questions: q ? (compact ? String(q) : q + ' to decide') : '',
-      supervisor: sup ? { text: sup.text, short: sup.short, dim: sup.dim, target: sup.target } : null,
+      supervisor: sup ? { text: sup.text, short: sup.short, dim: sup.dim, target: sup.target, self: sup.self } : null,
       label: label,
       lists: lists
     };
@@ -263,7 +292,8 @@ var agentPlusPlanBar = (function () {
   /*
    * A bar for document `doc`. `opts.onOpen()` runs on a click on the bar or Enter on it, `opts.onAnswer()` on a click
    * on "to decide", `opts.onSupervisor({ sourceId, sessionId, title })` on a click on a supervisor label that names
-   * the lead; `opts.css` is added to the bar's own style, for a page that wants it closer to its input box, and
+   * the lead, and `opts.onManaged({ sourceId, sessionId })` on a click on a supervisor's own label, with that
+   * supervisor's ids; `opts.css` is added to the bar's own style, for a page that wants it closer to its input box, and
    * `opts.lang` is the supervisor label's language. Returns { el, update(summary), fit(width), language(lang),
    * model(), destroy() }.
    */
@@ -302,7 +332,7 @@ var agentPlusPlanBar = (function () {
         li.appendChild(part(doc, 'span', 'apb-text', r.text));
         box.appendChild(li);
       }
-      if (l.more) box.appendChild(part(doc, 'div', 'apb-more', 'and ' + l.more + ' more' + (key ? '' : ' open')));
+      if (l.more) box.appendChild(part(doc, 'div', 'apb-more', l.tail || 'and ' + l.more + ' more' + (key ? '' : ' open')));
       doc.body.appendChild(box);
       list = box;
       var at = null, size = null;
@@ -368,12 +398,17 @@ var agentPlusPlanBar = (function () {
       if (m.supervisor) {
         var sp = part(doc, 'span', 'apb-sup');
         sp.setAttribute('data-key', 'sup');
-        var target = m.supervisor.target;
+        var target = m.supervisor.target, self = m.supervisor.self, go = null;
         if (target && typeof o.onSupervisor === 'function') {
+          sp.setAttribute('aria-label', SAY[langOf(lang)].open(target.title));
+          go = function () { var t = target; call(function () { o.onSupervisor({ sourceId: t.sourceId, sessionId: t.sessionId, title: t.title }); }); };
+        } else if (self && typeof o.onManaged === 'function') {
+          sp.setAttribute('aria-label', SAY[langOf(lang)].choose);
+          go = function () { var t = self; call(function () { o.onManaged({ sourceId: t.sourceId, sessionId: t.sessionId }); }); };
+        }
+        if (go) {
           sp.setAttribute('role', 'button');
           sp.setAttribute('tabindex', '0');
-          sp.setAttribute('aria-label', SAY[langOf(lang)].open(target.title));
-          var go = function () { var t = target; call(function () { o.onSupervisor({ sourceId: t.sourceId, sessionId: t.sessionId, title: t.title }); }); };
           sp.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); hideList(); go(); });
           sp.addEventListener('keydown', function (ev) {
             if (ev.key !== 'Enter' && ev.key !== ' ') return;

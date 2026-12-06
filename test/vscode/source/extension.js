@@ -47,8 +47,8 @@ function activate(context) {
     /* Conversations whose tab gets '' from sessionForTab, as a source answers before it knows which
        conversation a tab shows. */
     unknownTabs: [],
-    /* stewards: what stewardsOf() returns, keyed by "<sourceId>:<sessionId>". */
-    stewards: {}, supervisorClicks: [] };
+    /* stewards: what stewardsOf() returns, and managed what managedBy() returns, keyed by "<sourceId>:<sessionId>". */
+    stewards: {}, managed: {}, supervisorClicks: [], managedClicks: [] };
   const stewardsEv = new vscode.EventEmitter();
   context.subscriptions.push(stewardsEv);
   const closedEv = new vscode.EventEmitter(), accountEv = new vscode.EventEmitter(), sessionsNoticeEv = new vscode.EventEmitter();
@@ -67,7 +67,8 @@ function activate(context) {
       + `<body style="font-family: var(--vscode-font-family); color: var(--vscode-foreground)">`
       + `<h2>${String(title).replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</h2><div id="plan-bar-host" style="max-width: 680px; margin-top: 360px"></div>`
       + `<script nonce="${nonce}">${fs.readFileSync(PLAN_BAR, 'utf8')}\nvar api = acquireVsCodeApi();`
-      + `var bar = agentPlusPlanBar.create(document, { lang: ${JSON.stringify(String(lang || 'en'))}, onSupervisor: function (t) { api.postMessage({ type: 'supervisor', target: t }); } });`
+      + `var bar = agentPlusPlanBar.create(document, { lang: ${JSON.stringify(String(lang || 'en'))}, onSupervisor: function (t) { api.postMessage({ type: 'supervisor', target: t }); },`
+      + ` onManaged: function (t) { api.postMessage({ type: 'managed', target: t }); } });`
       + `document.getElementById('plan-bar-host').appendChild(bar.el); bar.update(${data});</script></body></html>`;
   };
   const sessionOfPanel = (panel) => { for (const [id, p] of panels) if (p === panel) return id; return null; };
@@ -97,7 +98,10 @@ function activate(context) {
     const panel = vscode.window.createWebviewPanel(VIEW, c ? tabTitle(id, c) : NEW_TITLE, { viewColumn: vscode.ViewColumn.Active, preserveFocus }, {});
     panel.webview.html = html(c ? c.title : NEW_TITLE);
     panels.set(id, panel);
-    panel.webview.onDidReceiveMessage((m) => { if (m && m.type === 'supervisor') state.supervisorClicks.push(m.target); });
+    panel.webview.onDidReceiveMessage((m) => {
+      if (m && m.type === 'supervisor') state.supervisorClicks.push(m.target);
+      if (m && m.type === 'managed') state.managedClicks.push(m.target);
+    });
     panel.onDidChangeViewState((e) => {
       const sid = sessionOfPanel(e.webviewPanel);
       if (sid === null || !e.webviewPanel.active) return;
@@ -114,7 +118,8 @@ function activate(context) {
     id: 'codex',
     label: 'Codex',
     extensionId: 'xnervwang.codex-plus',
-    features: ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary', 'messages', 'stewardList'],
+    features: ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary', 'messages', 'stewardList',
+      'stewardManaged'],
     logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) },
     planPath: (id) => path.join(plans, `${id}.json`),
     planDir: () => plans,
@@ -128,6 +133,7 @@ function activate(context) {
     },
     onDidChangeConversations: changed.event,
     stewardsOf: (sourceId, sessionId) => state.stewards[`${sourceId}:${sessionId}`] || [],
+    managedBy: (sourceId, sessionId) => state.managed[`${sourceId}:${sessionId}`] || null,
     onDidChangeStewards: stewardsEv.event,
     reveal: async (id) => { state.revealed.push(id); return openTab(id); },
     /* configure({ canDeliver: 'tabs' }) takes messages only for a conversation with a tab open here, as an agent does. */
@@ -313,6 +319,16 @@ function activate(context) {
     tabs: () => [...panels.keys()],
     setNotice(notice) { state.notice = notice; noticeChanged.fire(); return true; },
     setStewards(map) { state.stewards = map || {}; stewardsEv.fire(); return true; },
+    setManaged(map) { state.managed = map || {}; stewardsEv.fire(); return true; },
+    /* This window's entry in the plan folder (src/session-windows.js), as an agent's extension writes the
+       conversations it shows; an empty list removes it. */
+    setShown(ids) {
+      const file = path.join(plans, 'windows', `${process.pid}.json`);
+      if (!Array.isArray(ids) || !ids.length) { try { fs.unlinkSync(file); } catch (_) { /* none */ } return true; }
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ at: Date.now(), name: 'stand-in', sessions: ids }));
+      return true;
+    },
     setProblem(text) { state.problem = text || ''; changed.fire(); return true; },
     configure(fields) { Object.assign(state, fields); accountEv.fire(); sessionsNoticeEv.fire(); changed.fire(); return true; },
     addOther(conversations) {

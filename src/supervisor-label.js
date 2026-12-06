@@ -9,24 +9,37 @@
  * session list.
  */
 
-/* `{ lead, observers, manages }` for a plan summary. `list` is a stewardsOf() answer, `manages` how many
-   conversations name this one. */
-function summaryPart(list, manages) {
+/* Entries kept in each of `leading` and `observing`, and the length of a title taken from a list pass. */
+const MAX_MANAGED = 100;
+const MAX_TITLE = 200;
+
+/* `{ lead, observers, leading, observing, manages, self }` for the plan summary of conversation `self`, or null when
+   all four lists are empty. `list` is a stewardsOf() answer; `managed` is `{ leads, observes }`, the conversations
+   this one leads and observes as a supervisor, or null. */
+function summaryPart(list, managed, self) {
   const all = Array.isArray(list) ? list : [];
   const pick = (s) => ({ sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, open: s.open === true });
   const lead = all.find((s) => s && s.lead);
   const observers = all.filter((s) => s && !s.lead).map(pick);
-  const n = Math.max(0, Math.floor(Number(manages) || 0));
-  if (!lead && !observers.length && !n) return null;
-  return { lead: lead ? pick(lead) : null, observers, manages: n };
+  const m = managed && typeof managed === 'object' ? managed : {};
+  const take = (v) => (Array.isArray(v) ? v.filter((s) => s && s.sessionId).slice(0, MAX_MANAGED).map(pick) : []);
+  const leading = take(m.leads), observing = take(m.observes);
+  if (!lead && !observers.length && !leading.length && !observing.length) return null;
+  return { lead: lead ? pick(lead) : null, observers, leading, observing, manages: leading.length + observing.length,
+    self: { sourceId: self.sourceId, sessionId: self.sessionId } };
 }
 
-function countManaged(pairs, stewardsOf, keyOf) {
+/* For each supervisor named in the stewardsOf() answers of a list pass, the conversations it leads and observes, as
+   key -> { leads, observes } of { sourceId, sessionId, title }. `pairs` are the pass's [sourceId, sessionId, title]. */
+function managedFromPass(pairs, stewardsOf, keyOf) {
   const out = new Map();
-  for (const [sourceId, sessionId] of pairs) {
+  for (const [sourceId, sessionId, title] of pairs) {
+    const c = { sourceId, sessionId, title: typeof title === 'string' ? title.trim().slice(0, MAX_TITLE) : '' };
     for (const s of stewardsOf(sourceId, sessionId) || []) {
       const k = keyOf(s.sourceId, s.sessionId);
-      out.set(k, (out.get(k) || 0) + 1);
+      if (!out.has(k)) out.set(k, { leads: [], observes: [] });
+      const into = s.lead ? out.get(k).leads : out.get(k).observes;
+      if (into.length < MAX_MANAGED) into.push(c);
     }
   }
   return out;
@@ -53,4 +66,4 @@ function hoverLine(list, lang) {
   return w.head + parts.join(w.then);
 }
 
-module.exports = { summaryPart, countManaged, hoverLine };
+module.exports = { summaryPart, managedFromPass, hoverLine, MAX_MANAGED };

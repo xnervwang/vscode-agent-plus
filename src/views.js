@@ -548,11 +548,11 @@ function create(host, opts = {}) {
           const k = summaryKey(entry.id, c.sessionId);
           if (seen.has(k) || pairs.length >= MAX_COUNTED) continue;
           seen.add(k);
-          pairs.push([entry.id, c.sessionId]);
+          pairs.push([entry.id, c.sessionId, c.title]);
         }
       }
       countedPairs = pairs;
-      if (countManaged()) recheckSummaries();
+      if (passManaged()) recheckSummaries();
     }
     attentionLists = gathered.map(({ entry, all, askedAt }) => ({ sourceId: entry.id, label: sources.labelOf(entry.source),
       conversations: withQuestions(entry.id, all), askedAt }));
@@ -805,23 +805,31 @@ function create(host, opts = {}) {
     try { return typeof host.stewardsOf === 'function' ? host.stewardsOf(sourceId, sessionId) : []; } catch (e) { say('supervisors: ' + ((e && e.message) || e)); return []; }
   };
   const listedFor = (sourceId, sessionId) => {
-    try { return typeof host.managesOf === 'function' ? host.managesOf(sourceId, sessionId) : null; } catch (e) { say('supervisors: ' + ((e && e.message) || e)); return null; }
+    try { return typeof host.managedBy === 'function' ? host.managedBy(sourceId, sessionId) : null; } catch (e) { say('supervisors: ' + ((e && e.message) || e)); return null; }
   };
-  /* `managed` holds, for each supervisor, how many conversations of the last list pass name it: the count for a
-     supervisor whose list no source gives. */
+  const openFor = (sourceId, sessionId) => {
+    try { return typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId) === true; } catch (_) { return false; }
+  };
+  /* `managed` holds, for each supervisor, the conversations of the last list pass whose stewardsOf() names it, split
+     by whether it leads them: the list of a supervisor no source gives one for. */
   let managed = new Map(), countedPairs = [];
-  const countManaged = () => {
-    const next = supervisorLabel.countManaged(countedPairs, stewardsFor, summaryKey);
-    const changed = next.size !== managed.size || [...next].some(([k, n]) => managed.get(k) !== n);
+  const passManaged = () => {
+    const next = supervisorLabel.managedFromPass(countedPairs, stewardsFor, summaryKey);
+    const changed = next.size !== managed.size || [...next].some(([k, m]) => JSON.stringify(m) !== JSON.stringify(managed.get(k)));
     managed = next;
     return changed;
+  };
+  const managedNow = (sourceId, sessionId) => {
+    const listed = listedFor(sourceId, sessionId);
+    if (listed) return listed;
+    const m = managed.get(summaryKey(sourceId, sessionId));
+    const withOpen = (list) => list.map((c) => Object.assign({}, c, { open: openFor(c.sourceId, c.sessionId) }));
+    return m ? { leads: withOpen(m.leads), observes: withOpen(m.observes) } : null;
   };
   const summaryNow = (sourceId, sessionId) => {
     if (!registry.get(sourceId)) return null;
     const s = planSummary.summarize(planOf(sourceId, sessionId).plan);
-    const listed = s ? listedFor(sourceId, sessionId) : null;
-    const sup = s && supervisorLabel.summaryPart(stewardsFor(sourceId, sessionId),
-      listed !== null ? listed : managed.get(summaryKey(sourceId, sessionId)));
+    const sup = s && supervisorLabel.summaryPart(stewardsFor(sourceId, sessionId), managedNow(sourceId, sessionId), { sourceId, sessionId });
     return sup ? Object.assign({}, s, { supervisors: sup }) : s;
   };
   const freeze = (v) => {
@@ -840,7 +848,7 @@ function create(host, opts = {}) {
   if (typeof host.onStewards === 'function') {
     keep(host.onStewards(() => {
       if (closing) return;
-      countManaged();
+      passManaged();
       recheckSummaries();
       if (listed) listed.schedule();
     }));

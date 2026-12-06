@@ -209,7 +209,7 @@ module.exports = async ({ eq, root, wait }) => {
   b.destroy();
   eq(doc.body.childNodes.length, 0, 'destroy() takes the bar out of the page');
 
-  /* ── The supervisor label at the right end ── */
+  /* \u2500\u2500 The supervisor label at the right end \u2500\u2500 */
   {
     const lead = { sourceId: 'claude-code', sessionId: 'aaaa', title: 'Plus supervisor', open: true };
     const watcher = { sourceId: 'codex', sessionId: 'bbbb', title: 'Night watch', open: false };
@@ -250,9 +250,12 @@ module.exports = async ({ eq, root, wait }) => {
     label().fire('click');
     eq([words(), label().getAttribute('role'), plain], ['No lead supervisor', null, ['open']],
       'with only observers it says "No lead supervisor", and a click on it opens the plan');
+    s.update(withSup({ lead, observers: [], leading: [watcher], observing: [], manages: 1, self: { sourceId: 'claude-code', sessionId: 'sup' } }));
+    eq([words(), s.model().lists.sup.head], ['Leads 1', 'Conversations this supervisor manages'],
+      'a supervisor\'s own conversation says what it manages instead, even when it has a lead of its own');
     s.update(withSup({ lead, observers: [], manages: 3 }));
     eq([words(), s.model().lists.sup.head, s.model().lists.sup.rows], ['Manages 3 conversations', 'Manages 3 conversations', []],
-      'a supervisor\'s own conversation says how many it manages instead');
+      'from a core that gives only the count, it says how many it manages');
     s.update(withSup({ lead: null, observers: [], manages: 1 }));
     eq(words(), 'Manages 1 conversation', 'one conversation in the singular');
     s.language('zh-cn');
@@ -277,5 +280,87 @@ module.exports = async ({ eq, root, wait }) => {
     t.el.find('apb-sup').fire('click');
     eq([t.el.find('apb-sup').getAttribute('role'), plain.length], [null, 2], 'on a page without onSupervisor, the label is part of the bar');
     t.destroy();
+  }
+
+  /* \u2500\u2500 A supervisor's own label: the conversations it leads and observes \u2500\u2500 */
+  {
+    const me = { sourceId: 'claude-code', sessionId: 'sup' };
+    const conv = (id, title, open) => ({ sourceId: 'codex', sessionId: id, title, open });
+    const leads = [conv('a', 'Export', true), conv('b', 'Import', false), conv('c', '', true)];
+    const watches = [conv('d', 'Docs', false), conv('e', 'Tests', true)];
+    const mine = (leading, observing, extra) => Object.assign({}, busy, { supervisors: Object.assign({ lead: null, observers: [], leading, observing,
+      manages: leading.length + observing.length, self: me }, extra || {}) });
+    const managed = [], plain = [];
+    const d = stand();
+    const m = bar.create(d, { onOpen: () => plain.push('open'), onManaged: (who) => managed.push(who) });
+    d.body.appendChild(m.el);
+    m.fit(600);
+    const label = () => m.el.find('apb-sup');
+    const words = () => label() && label().find('apb-text').textContent;
+    m.update(mine(leads, watches));
+    eq([words(), m.model().supervisor.short, label().getAttribute('role'), label().getAttribute('aria-label'), !!label().find('apb-sup-dim'),
+      /; Leads 3 \u00b7 Observes 2$/.test(m.el.getAttribute('aria-label'))],
+    ['Leads 3 \u00b7 Observes 2', 'Lead 3 \u00b7 Obs 2', 'button', 'Choose the conversations this supervisor manages', false, true],
+    'a supervisor\'s own label counts what it leads and observes, has a short form, and is a button when the page gives onManaged');
+    eq([m.model().lists.sup.head, m.model().lists.sup.rows.map((r) => r.text), m.model().lists.sup.more],
+      ['Conversations this supervisor manages', ['Export (lead)', 'Import (lead, not open)', 'c (lead)', 'Docs (observing, not open)', 'Tests (observing)'], 0],
+      'its hover lists the conversations it leads, then those it observes, each marked, with "not open" when no window shows it and the id for a title');
+    {
+      const t = label().find('apb-text');
+      t.scrollWidth = 180; t.clientWidth = 90;
+      m.fit(620);
+      const crowded = words();
+      t.scrollWidth = 60;
+      m.fit(640);
+      eq([crowded, words()], ['Lead 3 \u00b7 Obs 2', 'Leads 3 \u00b7 Observes 2'], 'an overflowing label takes its short form and gets the full one back once it fits');
+      m.fit(600);
+    }
+    m.update(mine(leads, []));
+    const onlyLeads = words();
+    m.update(mine([], watches));
+    eq([onlyLeads, words(), m.model().lists.sup.rows.length], ['Leads 3', 'Observes 2', 2], 'a count of 0 is left out');
+    label().fire('click');
+    label().fire('keydown', { key: 'Enter' });
+    m.el.fire('click');
+    eq([managed, plain], [[me, me], ['open']], 'a click or Enter on it calls onManaged with the supervisor\'s own ids and does not open the plan; the rest of the bar still does');
+    m.update(mine(leads, watches, { self: null }));
+    label().fire('click');
+    eq([label().getAttribute('role'), managed.length, plain], [null, 2, ['open', 'open']], 'a summary without `self` makes it part of the bar, which opens the plan');
+    const many = (p, n) => Array.from({ length: n }, (_, i) => conv(p + i, p + i, true));
+    m.update(mine(many('l', 33), many('o', 4)));
+    const cut = m.model().lists.sup;
+    m.update(mine(many('l', 28), many('o', 4)));
+    const mixed = m.model().lists.sup;
+    eq([cut.rows.length, cut.rows[29].text, cut.more, cut.tail, mixed.rows.slice(27).map((r) => r.text), mixed.more, mixed.tail],
+      [bar.MAX_LIST, 'l29 (lead)', 7, 'and 7 more', ['l27 (lead)', 'o0 (observing)', 'o1 (observing)'], 2, 'and 2 more'],
+      'its hover shows MAX_LIST rows, leads first, and ends with how many more');
+    m.update(mine(many('l', 33), many('o', 4)));
+    label().fire('mouseover');
+    await wait(bar.HOVER_MS + 50);
+    const box = d.body.childNodes[1];
+    const lines = box ? box.childNodes.map((c) => c.textContent) : [];
+    eq([lines[0], lines.length, lines[lines.length - 1]], ['Conversations this supervisor manages', 32, 'and 7 more'], 'the drawn list has the heading, the rows and the last line');
+    m.el.fire('mouseleave');
+    m.language('zh-cn');
+    const zhCut = m.model().lists.sup.tail;
+    m.update(mine(leads, watches));
+    eq([words(), m.model().supervisor.short, m.model().lists.sup.head, m.model().lists.sup.rows.map((r) => r.text), zhCut],
+      ['\u9886\u5934 3 \u00b7 \u89c2\u5bdf 2', '\u9886 3 \u00b7 \u89c2 2', '\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd',
+        ['Export\uff08\u9886\u5934\uff09', 'Import\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'c\uff08\u9886\u5934\uff09', 'Docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09', 'Tests\uff08\u89c2\u5bdf\uff09'],
+        '\u8fd8\u6709 7 \u6761'],
+      'in Chinese: the label, its short form, the heading, the marks and the last line of a cut list');
+    m.fit(300);
+    const zhCompact = words();
+    m.language('en');
+    eq([zhCompact, words(), m.model().supervisor.short], ['\u9886 3 \u00b7 \u89c2 2', 'Lead 3 \u00b7 Obs 2', ''], 'a compact bar shows the short form, in either language');
+    m.destroy();
+    const d2 = stand();
+    const n = bar.create(d2, { onOpen: () => plain.push('open') });
+    d2.body.appendChild(n.el);
+    n.fit(600);
+    n.update(mine(leads, watches));
+    n.el.find('apb-sup').fire('click');
+    eq([n.el.find('apb-sup').getAttribute('role'), managed.length, plain.length], [null, 2, 3], 'on a page without onManaged, a click on it opens the plan');
+    n.destroy();
   }
 };

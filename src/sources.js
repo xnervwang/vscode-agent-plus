@@ -30,10 +30,10 @@ const ACCEPTS = [1];
    notices name a wait of kind heldMessage, and a source can drop its agent's own notice of one. With 'messages' the core
    takes the requests that conversations write to message each other and reads a source's `messaging` and
    `madeRequest` (src/messages.js). With 'supervise' an allConversations() entry carries `supervises: true` when its
-   source lists 'supervise', and 'confirmRequest' adds confirmRequest() (src/confirm-request.js). With 'stewardCount'
-   the count on a supervisor's own plan bar is the length of its list, from a source's managesOf(). */
+   source lists 'supervise', and 'confirmRequest' adds confirmRequest() (src/confirm-request.js). With 'stewardManaged'
+   a supervisor's own plan summary lists the conversations it leads and observes, from a source's managedBy(). */
 const FEATURES = ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage',
-  'messages', 'supervise', 'confirmRequest', 'stewardCount'];
+  'messages', 'supervise', 'confirmRequest', 'stewardManaged'];
 /* A source never reports `needs`; the host derives it from the questions in the plan. */
 const STATES = ['prompt', 'working', 'unread', 'idle'];
 /* What a conversation is doing; whether it has an unread reply is separate. A source that gives no activity has one
@@ -46,6 +46,8 @@ const MAX_CONVERSATIONS = 2000;
 const MAX_STEWARDS = 20;
 const MAX_STEWARD_ENTRIES = 200;
 const MAX_STEWARD_TITLE = 200;
+/* Entries read from each of the two arrays of a source's managedBy() answer. */
+const MAX_MANAGED = 100;
 
 /* Why a registration was refused, as `code` in the result of registerSource(). */
 const REFUSED = {
@@ -230,16 +232,38 @@ function stewardsOf(source, sourceId, sessionId, max = MAX_STEWARDS) {
   return [lead].concat(out.filter((s) => s.sourceId !== lead.sourceId || s.sessionId !== lead.sessionId)).slice(0, max);
 }
 
-/* How many conversations the source says are on the list of the supervisor (sourceId, sessionId), or null when it
-   does not say. */
-function managesOf(source, sourceId, sessionId) {
-  if (!supports(source, 'stewardCount')) return null;
-  const n = call(source, 'managesOf', [sourceId, sessionId], null);
-  return Number.isInteger(n) && n >= 0 ? Math.min(n, MAX_CONVERSATIONS) : null;
+/* The conversations the source says are on the list of the supervisor (sourceId, sessionId), as a frozen
+   { leads, observes } of frozen { sourceId, sessionId, title }, or null when its answer is not an object. Each array
+   is read up to MAX_MANAGED entries, leaving out entries without two usable ids and any conversation already taken;
+   one in both arrays stays with the leads. */
+function managedBy(source, sourceId, sessionId) {
+  if (!supports(source, 'stewardManaged')) return null;
+  const got = call(source, 'managedBy', [sourceId, sessionId], null);
+  if (!got || typeof got !== 'object' || Array.isArray(got)) return null;
+  const seen = new Set();
+  const read = (name) => {
+    const list = get(got, name);
+    let n = 0;
+    try { n = Array.isArray(list) ? Math.min(list.length, MAX_MANAGED) : 0; } catch (_) { n = 0; }
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const s = get(list, i);
+      if (!s || typeof s !== 'object') continue;
+      const by = get(s, 'sourceId'), id = get(s, 'sessionId');
+      if (!usableId(by) || !usableId(id)) continue;
+      const key = keyPart(by) + '/' + keyPart(id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(Object.freeze({ sourceId: by, sessionId: id, title: text(get(s, 'title'), MAX_STEWARD_TITLE) }));
+    }
+    return Object.freeze(out);
+  };
+  const leads = read('leads');
+  return Object.freeze({ leads, observes: read('observes') });
 }
 
 /* Whether the core asks the source about stewards and listens to its onDidChangeStewards. */
-const keepsStewards = (source) => supports(source, 'stewards') || supports(source, 'stewardList') || supports(source, 'stewardCount');
+const keepsStewards = (source) => supports(source, 'stewards') || supports(source, 'stewardList') || supports(source, 'stewardManaged');
 
 /* The reader's IANA time zone as the source knows it, or ''. */
 function timeZoneOf(source) {
@@ -475,7 +499,7 @@ async function prefill(source, sessionId, text, waitMs) {
 }
 
 module.exports = {
-  PROTOCOL, ACCEPTS, FEATURES, STATES, ACTIVITIES, MAX_ID, MAX_CONVERSATIONS, MAX_STEWARDS, MAX_STEWARD_TITLE, REFUSED,
+  PROTOCOL, ACCEPTS, FEATURES, STATES, ACTIVITIES, MAX_ID, MAX_CONVERSATIONS, MAX_STEWARDS, MAX_STEWARD_TITLE, MAX_MANAGED, REFUSED,
   emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf,
-  planFileOf, planDirOf, noticeOf, stewardOf, stewardsOf, managesOf, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
+  planFileOf, planDirOf, noticeOf, stewardOf, stewardsOf, managedBy, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
 };

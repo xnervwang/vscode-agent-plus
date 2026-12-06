@@ -268,20 +268,25 @@ function start(context, log, opts = {}) {
       sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, open: shownAnywhere(s.sourceId, s.sessionId), lead: s.lead,
     })));
   };
-  /* The first count a source with 'stewardCount' gives for the supervisor, in registration order, or null. */
-  const managesOf = (a, b) => {
+  /* The first answer a source with 'stewardManaged' gives for the supervisor, in registration order, as
+     { leads, observes } of { sourceId, sessionId, title, open }, or null. */
+  const managedBy = (a, b) => {
     const q = stewardQuery(a, b);
     if (!q) return null;
     for (const entry of registry.list()) {
-      const n = sources.managesOf(entry.source, q.sourceId, q.sessionId);
-      if (n !== null) return n;
+      const got = sources.managedBy(entry.source, q.sourceId, q.sessionId);
+      if (!got) continue;
+      const withOpen = (list) => list.map((s) => ({ sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, open: shownAnywhere(s.sourceId, s.sessionId) }));
+      return { leads: withOpen(got.leads), observes: withOpen(got.observes) };
     }
     return null;
   };
   const anyStewards = () => registry.list().some((entry) => sources.keepsStewards(entry.source));
-  /* For the views: the plan summaries and the session list's hovers show who supervises a conversation. */
+  /* For the views: the plan summaries and the session list's hovers show who supervises a conversation, and a
+     supervisor's own summary the conversations it manages. */
   host.stewardsOf = stewardsOf;
-  host.managesOf = managesOf;
+  host.managedBy = managedBy;
+  host.shownAnywhere = shownAnywhere;
   host.onStewards = (fn) => stewardChanges.event(fn);
 
   /* VS Code's webview request limit (src/request-limit.js), when the caller provides one. */
@@ -506,7 +511,8 @@ function start(context, log, opts = {}) {
     /* With 'stewardList': up to sources.MAX_STEWARDS supervisors of the conversation, as a frozen array of frozen
        { sourceId, sessionId, title, open, lead }; with 'stewardLead', `lead` is true on the lead alone, which comes first. */
     stewardsOf,
-    /* With 'stewards' or 'stewardList': vscode.Event<void>, stewardOf() or stewardsOf() may answer differently. */
+    /* With 'stewards' or 'stewardList': vscode.Event<void>, stewardOf() or stewardsOf() may answer differently, or a
+       source with 'stewardManaged' may give a supervisor another list. */
     onDidChangeStewards: listenStewards,
     /* Whether this window shows its own notification when a conversation starts waiting for the user (feature
        'waitingFor'). */

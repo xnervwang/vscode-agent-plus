@@ -1458,7 +1458,54 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         await look('plan-bar-supervisor-no-lead', { pointer: true, expect: 'The wide plan bar with only an observer: at its right end a compass and No lead supervisor, not underlined though the pointer is on it and with nothing in grey after it, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Night watch (observing, not open) with a compass.' }, await barBox(got.f, true));
         await unhover();
       }
+      /* A supervisor's own conversation: the conversations it leads and observes, from the source's managedBy(). One of
+         them is in this window's entry, so it is the one not marked "not open". */
       await src('return src.setStewards(arg);', {});
+      await src('return src.setShown(arg);', ['mg-export']);
+      /* The core reads the window entries again at most every 2 seconds. */
+      await sleep(2200);
+      await src('return src.setManaged(arg);', { 'codex:bar': {
+        leads: [{ sourceId: 'codex', sessionId: 'mg-export', title: 'Export the ledger' }, { sourceId: 'claude-code', sessionId: 'mg-port', title: 'Port to Windows' }],
+        observes: [{ sourceId: 'codex', sessionId: 'mg-docs', title: 'Write the docs' }] } });
+      const listOf = (f) => f.evaluate(() => [...document.querySelectorAll('[data-agent-plus-plan-bar-list] > div')].map((d) => d.textContent));
+      got = await drawIn('en', (l) => l.text === 'Leads 2 · Observes 1' || l.text === 'Lead 2 · Obs 1');
+      check(!!got && got.l.dim === '' && got.l.role === 'button' && (got.l.compact || got.l.next === 'apb-chev'),
+        'a supervisor\'s own bar ends with "Leads 2 · Observes 1" (or "Lead 2 · Obs 1" where it has no room), a button, just before the arrow', got && got.l);
+      if (got) {
+        await hoverLabel(got.f);
+        const rows = await listOf(got.f);
+        check(JSON.stringify(rows) === JSON.stringify(['Conversations this supervisor manages', 'Export the ledger (lead)', 'Port to Windows (lead, not open)', 'Write the docs (observing, not open)']),
+          'its hover lists the conversations it leads, then the one it observes, with "not open" on those no window shows', rows);
+        await look('plan-bar-supervisor-manages', { pointer: true, expect: 'The wide plan bar of a supervisor\'s own conversation in the dark theme: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a compass and Leads 2 · Observes 1, underlined under the pointer (Lead 2 · Obs 1 where the bar has no room for the whole label), with nothing in grey after it, and the arrow last. Above or below the bar, its hover list: Conversations this supervisor manages, then Export the ledger (lead), Port to Windows (lead, not open) and Write the docs (observing, not open), each with a compass.' }, await barBox(got.f, true));
+        const before = (await src('return src.state.managedClicks;')).length;
+        await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').click();
+        const clicked = await until(async () => { const c = await src('return src.state.managedClicks;'); return c.length > before && c[c.length - 1]; }, 5000, 200);
+        check(!!clicked && clicked.sourceId === 'codex' && clicked.sessionId === 'bar' && Object.keys(clicked).length === 2,
+          'clicking it gives the page the supervisor\'s own ids, for it to open the Supervisor panel', clicked);
+        await unhover();
+      }
+      got = await drawIn('zh-cn', (l) => /^\u9886/.test(l.text));
+      check(!!got && (got.l.text === '\u9886\u5934 2 · \u89c2\u5bdf 1' || got.l.text === '\u9886 2 · \u89c2 1'), 'in Chinese it reads \u9886\u5934 2 · \u89c2\u5bdf 1', got && got.l);
+      if (got) {
+        await hoverLabel(got.f);
+        const rows = await listOf(got.f);
+        check(JSON.stringify(rows) === JSON.stringify(['\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd', 'Export the ledger\uff08\u9886\u5934\uff09', 'Port to Windows\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'Write the docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09']),
+          'and its hover list in Chinese', rows);
+        await look('plan-bar-supervisor-manages-zh', { pointer: true, expect: 'The same wide bar in Chinese: at its right end a compass and \u9886\u5934 2 · \u89c2\u5bdf 1, underlined under the pointer (\u9886 2 · \u89c2 1 where the bar has no room for the whole label), and the arrow last. Above or below the bar, its hover list: \u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd, then Export the ledger\uff08\u9886\u5934\uff09, Port to Windows\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09 and Write the docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
+        await unhover();
+      }
+      got = await drawIn('en', (l) => /^Lead/.test(l.text));
+      if (got) {
+        /* A narrower page: the bar's own ResizeObserver draws it compact. */
+        await got.f.evaluate(() => { document.getElementById('plan-bar-host').style.maxWidth = '340px'; });
+        const narrowed = await until(() => labelOf(got.f).then((l) => l && l.compact && l), 5000, 200).catch(() => null);
+        check(!!narrowed && narrowed.text === 'Lead 2 · Obs 1', 'a compact bar says "Lead 2 · Obs 1"', narrowed);
+        const box = await barBox(got.f, false);
+        if (box) { await page.mouse.move(box.x + 20, Math.max(0, box.y - 80)); await sleep(200); }
+        await look('plan-bar-supervisor-manages-narrow', { expect: 'A narrow plan bar of a supervisor\'s own conversation, with no hover list: a list icon without the word Plan, its bubbles and a solid amber pill with a question mark and 1, then at its right end a compass and Lead 2 · Obs 1, which may end in an ellipsis, and no arrow.' }, box);
+      }
+      await src('return src.setManaged(arg);', {});
+      await src('return src.setShown(arg);', []);
       check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['bar', 'en']), 15000, 500), 'the bar is drawn again with no supervisors');
       const bare = await until(async () => {
         for (const f of page.frames()) {
@@ -1471,6 +1518,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     } finally {
       if (!await sideBarShown().catch(() => true)) await exec('workbench.action.toggleSidebarVisibility');
       await src('return src.setStewards(arg);', {});
+      await src('return src.setManaged(arg);', {});
+      await src('return src.setShown(arg);', []);
       await src('return src.close(arg);', 'bar');
       await conversations(listed);
       await openNotes();
