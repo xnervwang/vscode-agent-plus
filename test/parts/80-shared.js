@@ -30,6 +30,10 @@ module.exports = async (h) => {
   const rules = pack.ignoreRules(root);
   eq([pack.ignored(rules, 'shared/build/pack-vsix.js'), pack.listedIn(root).includes('shared')], [true, false],
     'and this extension\'s own package leaves shared/ out');
+  eq([pack.failedChecks('\n\u2500\u2500 46e-plan-summary\n  ok    a\n  FAIL  b went wrong\r\n\n\u2500\u2500 92-session-list\n  FAIL  c\n  note  d\n2 passed, 2 failed'),
+    pack.failedChecks('all passed'), pack.failedChecks(null)],
+  [['46e-plan-summary: FAIL  b went wrong', '92-session-list: FAIL  c'], [], []],
+  'a failed build lists the checks test/check.js printed as failed, each after its part');
 
   {
     const dir = tmp('ignore');

@@ -88,13 +88,30 @@ function listedIn(root) {
   return m ? m[1].trim().split(/\s+/) : [];
 }
 
-module.exports = { globRe, ignoreRules, ignored, stage, listedIn };
+/* The failed checks in the output of test/check.js, each after the part it is in: "<part>: FAIL <check>". */
+function failedChecks(text) {
+  const out = [];
+  let part = '';
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const head = /^\u2500\u2500 (.+)$/.exec(line);
+    if (head) { part = head[1].trim(); continue; }
+    if (/^\s*FAIL\b/.test(line)) out.push((part ? part + ': ' : '') + line.trim());
+  }
+  return out;
+}
+
+module.exports = { globRe, ignoreRules, ignored, stage, listedIn, failedChecks };
 
 if (require.main === module) {
   const [root, ...paths] = process.argv.slice(2).map((a, i) => (i ? a : path.resolve(a)));
   if (!root || !paths.length) { console.error('usage: node pack-vsix.js <repository> <path>...'); process.exit(2); }
-  const check = cp.spawnSync(process.execPath, [path.join(root, 'test', 'check.js')], { stdio: ['ignore', 'ignore', 'inherit'] });
-  if (check.status !== 0) { console.error('pack.sh: test/check.js failed; run it to see why'); process.exit(1); }
+  /* Only the checks that failed reach the log, so that a failed build says which they were. */
+  const check = cp.spawnSync(process.execPath, [path.join(root, 'test', 'check.js')], { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 256 << 20 });
+  if (check.status !== 0) {
+    const failed = failedChecks(check.stdout);
+    console.error(failed.length ? 'pack.sh: test/check.js failed:\n' + failed.join('\n') : 'pack.sh: test/check.js failed; run it to see why');
+    process.exit(1);
+  }
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const out = path.join(root, 'build', `${pkg.publisher}.${pkg.name}-${pkg.version}.vsix`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-vsix-'));
