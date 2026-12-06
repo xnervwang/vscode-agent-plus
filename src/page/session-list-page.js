@@ -33,6 +33,26 @@ function logosNow(had, logos) {
   return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
 }
 
+/* The rows each chip keeps, by the flags the host gives a row (src/session-rules.js passes). */
+const CHIP_KEEPS = { all: () => true, open: (r) => !!r.here, running: (r) => !!r.runs, needs: (r) => !!r.needs, pinned: (r) => !!r.pinned };
+/* Each chip's number says how many conversations the list would show with that chip chosen. While the list hides an
+   agent or holds a search, that is counted here over `rows`, the rows of every section but Recently closed (which only
+   lists again rows of other sections), keeping those for which `shown(row)` is true, each conversation once. Otherwise
+   it is `counts`, the host's, which the session list's badge in the activity bar shows too. */
+function chipCounts(rows, shown, narrowed, counts) {
+  const out = {};
+  for (const k of Object.keys(CHIP_KEEPS)) out[k] = narrowed ? 0 : Number((counts || {})[k]) || 0;
+  if (!narrowed) return out;
+  const seen = new Set();
+  for (const r of rows) {
+    if (!r || seen.has(r.key)) continue;
+    seen.add(r.key);
+    if (!shown(r)) continue;
+    for (const k of Object.keys(CHIP_KEEPS)) if (CHIP_KEEPS[k](r)) out[k]++;
+  }
+  return out;
+}
+
 (function () {
   'use strict';
   const host = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : { postMessage() {}, getState() { return null; }, setState() {} };
@@ -514,21 +534,22 @@ function logosNow(had, logos) {
     if (row.title.toLowerCase().includes(s) || (row.branch && row.branch.toLowerCase().includes(s))) return true;
     return s.length >= 4 && !/\s/.test(s) && row.id.toLowerCase().includes(s);
   }
-  function passes(row) {
+  /* Whether a row's agent is shown and it matches the search, whatever chip is chosen. */
+  function inView(row) {
     if (ui.hidden[row.s]) return false;
-    if (ui.filter === 'open' && !row.here) return false;
-    if (ui.filter === 'running' && !row.runs) return false;
-    if (ui.filter === 'needs' && !row.needs) return false;
-    if (ui.filter === 'pinned' && !row.pinned) return false;
     const q = term();
     return !q || matches(row, q);
   }
-  const filtering = () => !!(term() || ui.filter !== 'all' || Object.keys(ui.hidden).some((k) => ui.hidden[k]));
+  const passes = (row) => inView(row) && (CHIP_KEEPS[ui.filter] || CHIP_KEEPS.all)(row);
+  const narrowing = () => !!(term() || Object.keys(ui.hidden).some((k) => ui.hidden[k]));
+  const filtering = () => narrowing() || ui.filter !== 'all';
   function filter() {
     if (!model) return;
     const on = filtering();
     let shown = 0;
+    const listed = [];
     for (const se of sectionEls.values()) {
+      if (se.dataset.key !== 'closed') for (const r of se._p.rows.values()) listed.push(r._row);
       let n = 0;
       for (const r of se._p.rows.values()) {
         const ok = passes(r._row);
@@ -544,10 +565,11 @@ function logosNow(had, logos) {
       se.classList.toggle('sl-hidden', empty);
       se.classList.toggle('sl-empty-group', kind === 'group' && n === 0);
     }
+    const counted = chipCounts(listed, inView, narrowing(), model.counts);
     for (const [k, b] of chipEls) {
       b.classList.toggle('sl-on', ui.filter === k);
       b.setAttribute('aria-pressed', ui.filter === k ? 'true' : 'false');
-      setText(b.lastChild, String((model.counts || {})[k] || 0));
+      setText(b.lastChild, String(counted[k] || 0));
     }
     searchBox.classList.toggle('sl-hidden', !ui.searchOpen);
     clearBtn.classList.toggle('sl-hidden', !ui.search);

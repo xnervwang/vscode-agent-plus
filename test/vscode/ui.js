@@ -3110,16 +3110,27 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const listBar = await sl.evaluate(() => [getComputedStyle(document.getElementById('root')).scrollbarColor, getComputedStyle(document.body).scrollbarColor]);
     check(listBar.every((x) => x === 'auto'), 'the list scrolls with the thin bar of VS Code\'s views: the page takes back the scrollbar-color VS Code gives it, with which the bar would have arrows', listBar);
     await sl.locator('.sl-chip[data-chip="all"]').click();
+    const chipsNow = () => sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
+    const allChips = await chipsNow();
     await exec('agentPlus.filterSessions');
     const agents = await slMenu();
     check(!!agents && ['Codex', 'Claude Code', 'OpenCode'].every((x) => agents.includes(x)), 'Choose the Agents Shown lists the three agents', agents);
     await slItem('OpenCode').click();
     const noOc = await slWait((r) => !r.some((x) => x.shown && (x.title === SLT.oc || x.title === SLT.ocTerm)) && r.some((x) => x.shown && x.title === SLT.cc));
     check(!!noOc, 'and unticking one hides its conversations');
+    /* Of the OpenCode conversations only oc-term runs, and none needs the user. */
+    const fewer = await chipsNow();
+    const left = await sl.evaluate(() => new Set([...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row:not(.sl-hidden)')].map((r) => r.dataset.key)).size);
+    const badgeNow = await needCounts();
+    check(fewer.all === left && fewer.all < allChips.all && fewer.running === allChips.running - 1 && fewer.needs === allChips.needs && badgeNow.bar === allChips.needs,
+      'the chips then count only the conversations left in the list, one fewer running, while the list\'s badge in the activity bar still counts all that need the user',
+      { allChips, fewer, left, bar: badgeNow.bar });
     await look('sessions-filter', { pointer: true, expect: 'A small menu at the top right of the list with Codex and Claude Code ticked and OpenCode unticked, each with its logo; no OpenCode row is in view.' }, sidebarBox());
     await slItem('OpenCode').click();
     await slClose();
     check(!!await slWait((r) => r.some((x) => x.shown && x.title === SLT.oc)), 'ticking it again shows them again');
+    const backChips = await chipsNow();
+    check(JSON.stringify(backChips) === JSON.stringify(allChips), 'and the chips count them again', { allChips, backChips });
     await viaUi('agentPlus.findConversation', () => start('agentPlus.findConversation'));
     await until(() => page.evaluate(() => !!(document.activeElement && document.activeElement.closest('.quick-input-widget'))), 10000, 100);
     await page.keyboard.type('sl-ask');
