@@ -31,6 +31,7 @@ const attention = require('./attention');
 const waitReason = require('./wait-reason');
 const windowOpen = require('./window-open');
 const planSummary = require('./plan-summary');
+const supervisorLabel = require('./supervisor-label');
 const { startSessionList } = require('./session-list-host');
 const sessionStore = require('./session-store');
 const sessionRules = require('./session-rules');
@@ -65,6 +66,8 @@ const PREFILL_WAIT_MS = 10000;
 const ROW_TITLE_CHARS = 80;
 /* A window shows a few conversations at a time, so the limit is far above what is ever in use. */
 const MAX_SUMMARIES = 200;
+/* At most this many conversations of a list pass are looked at to count how many each supervisor looks after. */
+const MAX_COUNTED = 2000;
 const EMPTY_LIST = { list: [], problem: '' };
 const NO_CONVERSATIONS = { running: [], stopped: [] };
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
@@ -466,7 +469,8 @@ function create(host, opts = {}) {
     for (const x of needs.waitingElsewhere()) if (!by.has(keyOfPair(x))) by.set(keyOfPair(x), { waitingFor: x.waitingFor || null });
     return (sourceId, sessionId) => by.get(keyOfPair({ sourceId, sessionId })) || null;
   };
-  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere }, opts.sessionList || {});
+  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere,
+    stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId) }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
   /* After each build, what the list counts and hides goes into this window's attention file (setNeeds). */
@@ -529,6 +533,19 @@ function create(host, opts = {}) {
     }));
     if (closing) return;
     if (linking) publishEveryone(gathered.filter((g) => registry.has(g.entry)));
+    if (summaries.size && summaryBus.wanted()) {
+      const pairs = [], seen = new Set();
+      for (const { entry, list, all } of gathered) {
+        for (const c of all.concat(list)) {
+          const k = summaryKey(entry.id, c.sessionId);
+          if (seen.has(k) || pairs.length >= MAX_COUNTED) continue;
+          seen.add(k);
+          pairs.push([entry.id, c.sessionId]);
+        }
+      }
+      countedPairs = pairs;
+      if (countManaged()) recheckSummaries();
+    }
     attentionLists = gathered.map(({ entry, all, askedAt }) => ({ sourceId: entry.id, label: sources.labelOf(entry.source),
       conversations: withQuestions(entry.id, all), askedAt }));
     needs.publish(attentionLists);
@@ -776,7 +793,24 @@ function create(host, opts = {}) {
   const summaries = new Map();
   const summaryKey = (sourceId, sessionId) => keyOf(sourceId) + '/' + keyOf(sessionId);
   const keyOf = (v) => sources.keyPart(v);
-  const summaryNow = (sourceId, sessionId) => (registry.get(sourceId) ? planSummary.summarize(planOf(sourceId, sessionId).plan) : null);
+  /* Who supervises a conversation (stewardsOf() of the interface), and, for a supervisor, how many of the conversations
+     of the last list pass name it: `managed`, keyed by summaryKey. */
+  const stewardsFor = (sourceId, sessionId) => {
+    try { return typeof host.stewardsOf === 'function' ? host.stewardsOf(sourceId, sessionId) : []; } catch (e) { say('supervisors: ' + ((e && e.message) || e)); return []; }
+  };
+  let managed = new Map(), countedPairs = [];
+  const countManaged = () => {
+    const next = supervisorLabel.countManaged(countedPairs, stewardsFor, summaryKey);
+    const changed = next.size !== managed.size || [...next].some(([k, n]) => managed.get(k) !== n);
+    managed = next;
+    return changed;
+  };
+  const summaryNow = (sourceId, sessionId) => {
+    if (!registry.get(sourceId)) return null;
+    const s = planSummary.summarize(planOf(sourceId, sessionId).plan);
+    const sup = s && supervisorLabel.summaryPart(stewardsFor(sourceId, sessionId), managed.get(summaryKey(sourceId, sessionId)));
+    return sup ? Object.assign({}, s, { supervisors: sup }) : s;
+  };
   const freeze = (v) => {
     if (v && typeof v === 'object') { for (const k of Object.keys(v)) freeze(v[k]); Object.freeze(v); }
     return v;
@@ -790,6 +824,15 @@ function create(host, opts = {}) {
     while (summaries.size > MAX_SUMMARIES) summaries.delete(summaries.keys().next().value);
     return now ? freeze(JSON.parse(JSON.stringify(now))) : null;
   };
+  /* A change of supervisors changes the summaries that name them, the counts and the session list's hovers. */
+  if (typeof host.onStewards === 'function') {
+    keep(host.onStewards(() => {
+      if (closing) return;
+      countManaged();
+      recheckSummaries();
+      if (listed) listed.schedule();
+    }));
+  }
   function recheckSummaries() {
     if (closing || !summaries.size || !summaryBus.wanted()) return;
     for (const s of summaries.values()) {

@@ -35,6 +35,8 @@ const { elsewhere: otherWindows, windowLabel } = require('./session-windows');
 const { sharedHome } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const noticeTime = require('./notice-time');
+const supervisorLabel = require('./supervisor-label');
+const conversationsText = require('./conversations-text');
 /* How long ago, as Claude Code's own session list writes it: now, then whole minutes, hours, days, months of 30 days
    and years. The same rule as agentPlusKit.age in shared/page/kit.js, which the package does not carry. */
 function age(ms, now) {
@@ -1017,6 +1019,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     green: 'A turn is running', greenRing: 'Background work is running', '': '' };
   const dotWords = (r, dot) => (dot === 'red' && rules.dialogOf(r) ? 'A dialog waits for you' : DOT_WORDS[dot] || '');
 
+  /* The hover's line naming the row's supervisors, in VS Code's display language (src/supervisor-label.js). */
+  const supervisorsLine = (r) => {
+    if (typeof host.stewards !== 'function') return '';
+    let list = [];
+    try { list = host.stewards(r.sourceId, r.sessionId); } catch (_) { return ''; }
+    if (!Array.isArray(list) || !list.length) return '';
+    return supervisorLabel.hoverLine(list, conversationsText.language(host.language ? host.language() : ''));
+  };
+
   /* `per` is what buildModel works out once for the whole model: each source's caps, label and whether it starts
      temporary conversations, and the ids of the groups not deleted. */
   function rowView(r, sectionLabel, depth, per) {
@@ -1031,8 +1042,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     for (const x of r.elsewhere) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of x.detail) where.push(`  ${d}`); }
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
-      dotWords(r, dot), ...where, r.processes ? `Open in ${r.processes} processes at once` : '', ...r.badges.map((b) => b.tooltip).filter(Boolean),
-      ...r.hover].filter(Boolean);
+      dotWords(r, dot), supervisorsLine(r), ...where, r.processes ? `Open in ${r.processes} processes at once` : '',
+      ...r.badges.map((b) => b.tooltip).filter(Boolean), ...r.hover].filter(Boolean);
     return {
       key: r.key, s: r.sourceId, id: r.sessionId, title: withoutMarks(r.title) || '(untitled)', time: span, detail: r.detail, dot, stripe: rules.stripeOf(r),
       color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward,

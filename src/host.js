@@ -269,6 +269,9 @@ function start(context, log, opts = {}) {
     })));
   };
   const anyStewards = () => registry.list().some((entry) => sources.keepsStewards(entry.source));
+  /* For the views: the plan summaries and the session list's hover name a conversation's supervisors. */
+  host.stewardsOf = stewardsOf;
+  host.onStewards = (fn) => stewardChanges.event(fn);
 
   /* VS Code's webview request limit (src/request-limit.js), when the caller provides one. */
   const limit = typeof opts.limit === 'function' ? opts.limit(host, { home: opts.home }) : null;

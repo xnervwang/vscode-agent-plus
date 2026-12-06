@@ -343,6 +343,35 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
+  /* ── The supervisors of a conversation, in its row's hover ── */
+  {
+    const t = setup();
+    t.entries.push({ id: 'codex', source: source('codex', [conv('w', { title: 'Watched' }), conv('u', { title: 'Unwatched' })]) });
+    const named = { w: [{ sourceId: 'claude-code', sessionId: 's1', title: 'The supervisor', open: true, lead: true },
+      { sourceId: 'claude-code', sessionId: 's2', title: 'Night watch', open: false, lead: false }] };
+    let lang = 'en';
+    t.host.stewards = (sourceId, sessionId) => (sourceId === 'codex' && named[sessionId]) || [];
+    t.host.language = () => lang;
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const line = (title) => list.model().sections.flatMap((x) => x.rows).find((r) => r.title === title).hover.split('\n')
+      .filter((l) => /^(Supervisors: |\u4e3b\u7ba1\uff1a)/.test(l));
+    eq([line('Watched'), line('Unwatched')], [['Supervisors: The supervisor (lead); observing: Night watch (not open)'], []],
+      'a row the supervisors look after names them in its hover, the lead first, and a row without supervisors has no such line');
+    lang = 'zh-cn';
+    await list.refresh();
+    eq(line('Watched'), ['\u4e3b\u7ba1\uff1aThe supervisor\uff08\u9886\u5934\uff09\uff1b\u89c2\u5bdf\uff1aNight watch\uff08\u672a\u6253\u5f00\uff09'],
+      'in VS Code\'s display language');
+    named.w = [named.w[1]];
+    lang = 'en';
+    await list.refresh();
+    eq(line('Watched'), ['Supervisors: no lead; observing: Night watch (not open)'], 'without a lead it says so');
+    t.host.stewards = () => { throw new Error('no table'); };
+    await list.refresh();
+    eq(line('Watched'), [], 'a failing look-up leaves the line out');
+    list.dispose();
+  }
+
   /* ── Another VS Code window and a terminal ── */
   {
     const t = setup();

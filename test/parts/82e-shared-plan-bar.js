@@ -208,4 +208,63 @@ module.exports = async ({ eq, root, wait }) => {
   eq([b.el.style.display, doc.body.childNodes.length], ['none', 1], 'a null summary hides the bar and its list');
   b.destroy();
   eq(doc.body.childNodes.length, 0, 'destroy() takes the bar out of the page');
+
+  /* ── The supervisor label at the right end (supervisors in the summary) ── */
+  {
+    const lead = { sourceId: 'claude-code', sessionId: 'aaaa', title: 'Plus supervisor', open: true };
+    const watcher = { sourceId: 'codex', sessionId: 'bbbb', title: 'Night watch', open: false };
+    const withSup = (sup) => Object.assign({}, busy, { supervisors: sup });
+    const opened = [], plain = [];
+    const d2 = stand();
+    const s = bar.create(d2, { onOpen: () => plain.push('open'), onSupervisor: (t) => opened.push(t) });
+    d2.body.appendChild(s.el);
+    s.fit(600);
+    const label = () => s.el.find('apb-sup');
+    const words = () => label() && label().find('apb-text').textContent;
+    const dim = () => label() && label().find('apb-sup-dim') && label().find('apb-sup-dim').textContent;
+    s.update(withSup({ lead, observers: [watcher], manages: 0 }));
+    const parts = s.el.childNodes.map((c) => c.className);
+    eq([words(), dim(), label().getAttribute('role'), parts.indexOf('apb-sup') === parts.length - 2, parts[parts.length - 1],
+      s.model().lists.sup.rows.map((r) => r.text), s.model().lists.sup.head, /; Supervisor: Plus supervisor$/.test(s.el.getAttribute('aria-label'))],
+    ['Supervisor: Plus supervisor', null, 'button', true, 'apb-chev', ['Plus supervisor (lead)', 'Night watch (observing, not open)'],
+      'Supervisors of this conversation', true],
+    'with a lead, the label names it just before the arrow; its hover lists the lead and then the observers, marking one whose window is not open');
+    label().fire('click');
+    label().fire('keydown', { key: 'Enter' });
+    const target = { sourceId: 'claude-code', sessionId: 'aaaa', title: 'Plus supervisor' };
+    eq([opened, plain], [[target, target], []], 'a click or Enter on it opens the lead\'s conversation, and not the plan');
+    s.update(withSup({ lead: Object.assign({}, lead, { open: false }), observers: [], manages: 0 }));
+    eq([words(), dim()], ['Supervisor: Plus supervisor', 'not open'], 'a lead whose window is not open gets not open after its title');
+    s.update(withSup({ lead: null, observers: [watcher], manages: 0 }));
+    label().fire('click');
+    eq([words(), label().getAttribute('role'), plain], ['No lead supervisor', null, ['open']],
+      'with only observers it says no supervisor leads, and a click on it opens the plan');
+    s.update(withSup({ lead, observers: [], manages: 3 }));
+    eq([words(), s.model().lists.sup.head, s.model().lists.sup.rows], ['Manages 3 conversations', 'Manages 3 conversations', []],
+      'a supervisor\'s own conversation says how many it manages instead');
+    s.update(withSup({ lead: null, observers: [], manages: 1 }));
+    eq(words(), 'Manages 1 conversation', 'one conversation in the singular');
+    s.language('zh-cn');
+    eq(words(), '\u7ba1\u7740 1 \u4e2a\u5bf9\u8bdd', 'language() draws it in Chinese at once');
+    s.update(withSup({ lead: Object.assign({}, lead, { open: false }), observers: [watcher], manages: 0 }));
+    eq([words(), dim(), s.model().lists.sup.rows.map((r) => r.text)],
+      ['\u4e3b\u7ba1\uff1aPlus supervisor', '\u672a\u6253\u5f00', ['Plus supervisor\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'Night watch\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09']],
+      'the label, its mark and its hover in Chinese');
+    s.update(withSup({ lead: null, observers: [watcher], manages: 0 }));
+    eq(words(), '\u65e0\u4e3b\u7ba1\u9886\u5934', 'and no lead in Chinese');
+    s.fit(300);
+    s.update(withSup({ lead, observers: [], manages: 0 }));
+    eq(words(), 'Plus supervisor', 'a compact bar keeps the title and leaves out the word before it');
+    s.update(busy);
+    eq([label(), s.model().lists.sup], [null, undefined], 'a summary without supervisors draws no label');
+    s.destroy();
+    const d3 = stand();
+    const t = bar.create(d3, { onOpen: () => plain.push('open') });
+    d3.body.appendChild(t.el);
+    t.fit(600);
+    t.update(withSup({ lead, observers: [], manages: 0 }));
+    t.el.find('apb-sup').fire('click');
+    eq([t.el.find('apb-sup').getAttribute('role'), plain.length], [null, 2], 'on a page that gave no onSupervisor, the label is part of the bar');
+    t.destroy();
+  }
 };

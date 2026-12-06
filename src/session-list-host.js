@@ -60,6 +60,7 @@ function startSessionList(host, opts = {}) {
   const list = createSessionList({
     vscode, registry, say, trusted: host.trusted, settings, memento: context.workspaceState, globalMemento: context.globalState,
     asksOf, waits: host.waits, open: host.openElsewhere, shared: host.shared, closed: () => setClosed(true),
+    stewards: host.stewards, language: () => vscode.env.language,
   }, opts.list || {});
   const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say });
   keep(vscode.window.registerWebviewViewProvider(VIEW_ID, view));
