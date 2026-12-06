@@ -318,7 +318,7 @@ function dimShare(fg, bg, least) {
     /* button() sets a title on each, and the browser would draw that tooltip over showTip's box. */
     for (const b of [pin, unpin, rename, archive, restore]) b.removeAttribute('title');
     acts.append(pin, unpin, rename, archive, restore);
-    meta.append(away, mail, pinned, time, acts);
+    meta.append(away, pinned, mail, time, acts);
     r.append(stripe, logo, name, procs, meta);
     r._p = { stripe, img, dot, title, marks, procs, pinned, away, time, mail, pin, unpin, rename, archive, restore };
     r._sig = '';
@@ -357,6 +357,7 @@ function dimShare(fg, bg, least) {
     setText(r._p.procs, row.processes ? `· ${row.processes} processes` : '');
     r._p.procs.classList.toggle('sl-hidden', !row.processes);
     r._p.pinned.classList.toggle('sl-hidden', !row.pinned);
+    r.dataset.pinned = row.pinned ? '1' : '';
     r._p.away.classList.toggle('sl-hidden', !row.away);
     if (row.away && r._p.away.dataset.away !== row.away) {
       r._p.away.dataset.away = row.away;
@@ -478,6 +479,7 @@ function dimShare(fg, bg, least) {
     for (const [k, se] of sectionEls) if (!keys.has(k)) { se.remove(); sectionEls.delete(k); }
     for (const se of [account, ...sectionEls.values()]) se.classList.toggle('sl-open', !ui.collapsed[se.dataset.key]);
     root.classList.toggle('sl-away-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.away && row.unread)));
+    root.classList.toggle('sl-pinned-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.pinned && row.unread)));
     filter();
     front();
     selection = new Set([...selection].filter((k) => rowsOf(k).length));

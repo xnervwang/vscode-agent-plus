@@ -240,7 +240,9 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-marks > :first-child { margin-left: 6px; }
 .sl-crown, .sl-unread { display: inline-flex; line-height: 1; }
 .sl-unread svg.sl-icon { width: 15px; height: 15px; color: var(--vscode-foreground); }
-.sl-crown svg.sl-icon { width: 15px; height: 15px; color: var(--vscode-charts-yellow, #cca700); }
+/* The crown's drawing leaves about 2 px blank at each side of its square. The margins take that back, so that the crown
+   starts as far after the title as a badge does, and the title keeps that room. */
+.sl-crown svg.sl-icon { width: 15px; height: 15px; margin: 0 -2px; color: var(--vscode-charts-yellow, #cca700); }
 .sl-crown svg.sl-icon path:last-child { fill: currentColor; }
 .sl-badge { font-size: .8em; padding: 0 5px; border-radius: 8px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
 .sl-badge.sl-dim { opacity: .6; }
@@ -263,11 +265,12 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 /* The icon at the end of a row for where else it is open: another VS Code window or a terminal. */
 .sl-away { display: inline-flex; color: var(--vscode-foreground); }
 .sl-away svg.sl-icon { width: 14px; height: 14px; }
-/* The envelope of an unread reply, right before the time (and the pin), where it stays in one column. Only a row with
-   an envelope gives up room for it, except that while a row open somewhere else has one, every such row keeps that
-   room, so that their window and terminal icons stay in one column too. */
+/* The envelope of an unread reply, right before the time and after a pinned row's pin, where it stays in one column.
+   Only a row with an envelope gives up room for it, except that while a row open somewhere else has one, every such
+   row keeps that room, so that their window and terminal icons stay in one column too; and while a pinned row has one,
+   every pinned row keeps it, so that the pins do. */
 .sl-mail { display: none; flex: none; width: 15px; }
-.sl-mail:not(:empty), .sl-away-unread .sl-row:not([data-away=""]) .sl-mail { display: inline-flex; }
+.sl-mail:not(:empty), .sl-away-unread .sl-row:not([data-away=""]) .sl-mail, .sl-pinned-unread .sl-row[data-pinned="1"] .sl-mail { display: inline-flex; }
 /* The hover buttons replace the time, the mark and the envelope only while the pointer or the arrow keys are on the
    row, so the title can use that space the rest of the time. */
 .sl-actions { display: none; gap: 1px; }

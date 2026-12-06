@@ -2329,7 +2329,20 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'a supervisor\'s row has the crown after its title whichever agent it belongs to, Codex, Claude Code or OpenCode, and no other row has one', three);
     await sl.evaluate(() => { const r = document.querySelector('.sl-section[data-key="ungrouped"] .sl-row'); if (r) r.scrollIntoView({ block: 'nearest' }); });
     await sleep(300);
-    await look('sessions-supervisors', { expect: 'The list in the side bar, framed as in the picture before. Three rows have a small yellow crown (a filled crown with three points over a short line) right after the title: Fix the sessions page filter with the Codex logo, A Claude Code conversation with the Claude Code logo and An OpenCode conversation with the OpenCode logo. No other row has a crown. Each crown sits on its title\'s line, does not cover the title or the time, and is easy to see against the row.' },
+    /* Where the crown is drawn: from the end of the title's box to the left edge of the crown's outline, which should be
+       the 6 px a badge's background starts after the title. */
+    const crownGaps = await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r.querySelector('.sl-crown svg')).map((r) => {
+      const t = r.querySelector('.sl-title'), line = r.querySelector('.sl-name').getBoundingClientRect(), c = r.querySelector('.sl-crown').getBoundingClientRect();
+      const drawn = r.querySelector('.sl-crown path:last-child').getBoundingClientRect();
+      return { title: t.textContent, gap: Math.round((drawn.left - t.getBoundingClientRect().right) * 10) / 10,
+        onLine: c.top >= line.top - 0.5 && c.bottom <= line.bottom + 0.5 && drawn.right <= line.right + 0.5 };
+    }));
+    check(crownGaps.length === 3 && crownGaps.every((c) => c.onLine && c.gap >= 5 && c.gap <= 7),
+      'each crown is drawn whole on its title\'s line, starting about 6 px after the title as a badge does', crownGaps);
+    const crownMarks = (await slMarkStates()).filter((s) => [SLT.run, SLT.cc, SLT.oc].includes(s.title));
+    check(crownMarks.length === 3 && !slMarkFaults(crownMarks).length,
+      'and a title before a crown is cut short only where the title and the crown together do not fit beside the time', crownMarks);
+    await look('sessions-supervisors', { expect: 'The list in the side bar, scrolled back to the top, with the New bar and the chips in view. Three rows have a small yellow crown (a filled crown with three points over a short line) right after the title: Fix the sessions page filter with the Codex logo, A Claude Code conversation with the Claude Code logo and An OpenCode conversation with the OpenCode logo. No other row has a crown. Each crown sits on its title\'s line, does not cover the title or the time, and is easy to see against the row. Where a title is cut short, its ellipsis is followed by a small gap, no wider than a letter or two, and then the crown; the blank between the crown and the time is the room the time keeps for its longest form, as on the rows without a crown.' },
       sidebarBox());
     await crowned(false);
     check(!!await until(async () => (await crowns()).length === 0, 15000, 300), 'and once the sources report steward false again, no row has a crown', await crowns());
@@ -2376,7 +2389,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const rowFit = await sl.evaluate(() => { const r = document.querySelector('.sl-new-row').getBoundingClientRect(), t = document.querySelector('.sl-new-temp').getBoundingClientRect();
       return { row: Math.round(r.right), toggle: Math.round(t.right), width: Math.round(t.width) }; });
     check(rowFit.toggle <= rowFit.row + 1 && rowFit.width >= 26, 'and the temporary toggle beside it keeps its whole width inside the side bar', rowFit);
-    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right with the whole envelope of Review archive sweep right before it, nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the whole hourglass toggle in a square frame of its own. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
+    await look('sessions-narrow', { expect: 'The list in a narrow side bar, about 230 pixels: long titles end in an ellipsis, the time stays at the right with the envelope of Review archive sweep right before it, whole from left to right (that row may be the last in view, cut across by the bottom edge of the list), nothing overlaps, and the New bar stays on one line: New in tab with its whole label, beside it a small side bar icon in place of New in sidebar. To the right of the bar, a small gap away, the whole hourglass toggle in a square frame of its own. The agent\'s button at the left may show its logo without its small arrow.' }, sidebarBox());
     /* A fork's title as Claude Code writes it, far too long for the narrow list. */
     const forkTitle = `${SLT.quiet}, with a title far too long for a narrow side bar (fork)`;
     await patch('sl-quiet', { title: forkTitle });
@@ -2897,6 +2910,32 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const pinnedMarks = await slMarkStates();
     check(!slMarkFaults(pinnedMarks).length,
       'no row cuts a badge or its count of processes; a badge is left out only where it would not fit beside the shortest title, and the title takes back its room', slMarkFaults(pinnedMarks));
+    /* One of the three pinned rows with a reply not read, beside a row that is not pinned and has one too. */
+    await Promise.all([patch('sl-quiet', { unseen: true }), patch('sl-unread', { unseen: true })]);
+    await slAway();
+    await toView([SLT.unread, SLT.quiet, SLT.month, SLT.weeks]);
+    const mailCols = () => sl.evaluate(() => {
+      const rows = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].filter((r) => r.offsetParent);
+      const box = (e) => e.getBoundingClientRect();
+      const spread = (xs) => (xs.length ? Math.round((Math.max(...xs) - Math.min(...xs)) * 10) / 10 : null);
+      const mails = rows.map((r) => r.querySelector('.sl-unread svg')).filter(Boolean);
+      const pins = rows.map((r) => r.querySelector('.sl-pinned:not(.sl-hidden)')).filter(Boolean);
+      return { unread: mails.map((m) => m.closest('.sl-row').querySelector('.sl-title').textContent), mails: spread(mails.map((m) => box(m).left)),
+        beforeTime: mails.every((m) => { const gap = box(m.closest('.sl-row').querySelector('.sl-time')).left - box(m).right; return gap >= -0.5 && gap <= 8; }),
+        pinFirst: mails.every((m) => { const p = m.closest('.sl-row').querySelector('.sl-pinned:not(.sl-hidden)'); return !p || box(p).right <= box(m).left + 0.5; }),
+        pins: pins.length, pinSpread: spread(pins.map((p) => box(p).left)) };
+    });
+    const pinMail = await until(async () => { const c = await mailCols(); return c.unread.includes(SLT.quiet) && c.unread.includes(SLT.unread) && c; }, 8000, 300) || await mailCols();
+    check(pinMail.unread.includes(SLT.quiet) && pinMail.unread.includes(SLT.unread) && pinMail.mails <= 1 && pinMail.beforeTime && pinMail.pinFirst,
+      'a pinned row with a reply not read has its envelope after its pin, right before the time, in one column with the envelopes of the rows not pinned', pinMail);
+    check(pinMail.pins === 3 && pinMail.pinSpread <= 1, 'and the pinned rows without one keep its room, so that the three pins stay in one column', pinMail);
+    await sleep(300);
+    await look('sessions-pinned-unread', { expect: `The list, scrolled so that ${SLT.unread} and the three pinned rows are in view, the pointer on none of them. ${SLT.unread} (not pinned) has a small envelope right before its time. ${SLT.quiet} is pinned and has a reply not read: its purple pin, then its envelope, then its time, its envelope exactly under or over the envelope of ${SLT.unread}. ${SLT.month} and ${SLT.weeks} are pinned with no envelope: a blank as wide as an envelope between the pin and the time, so that all three purple pins stand in one column.` },
+      sidebarBox());
+    await patch('sl-quiet', { unseen: false });
+    check(!!await until(() => sl.evaluate((ts) => [...document.querySelectorAll('.sl-row')].filter((x) => ts.includes(x.querySelector('.sl-title').textContent))
+      .every((r) => getComputedStyle(r.querySelector('.sl-mail')).display === 'none'), [SLT.quiet, SLT.month, SLT.weeks]), 8000, 300),
+    'and once it is read, no pinned row keeps room for an envelope');
     await sl.locator('.sl-chip[data-chip="pinned"]').click();
     const pinnedOnly = await slWait((r) => sameList(r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title).sort(), [SLT.quiet, SLT.month, SLT.weeks].sort()) && r);
     const pinChip = await sl.evaluate(() => { const c = [...document.querySelectorAll('.sl-chip')]; const p = c.find((x) => x.dataset.chip === 'pinned');
