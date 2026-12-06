@@ -1400,6 +1400,18 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         return null;
       }, 10000, 200);
     };
+    const hoverLabel = async (f) => {
+      await f.locator('[data-agent-plus-plan-bar] .apb-sup').hover();
+      await until(() => f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
+    };
+    /* The box of the bar and, with `list`, of its hover list as well. */
+    const barBox = async (f, list) => {
+      const boxOf = async (sel) => ((await f.locator(sel).count().catch(() => 0)) ? f.locator(sel).first().boundingBox().catch(() => null) : null);
+      const bar = await boxOf('[data-agent-plus-plan-bar]'), hover = list ? await boxOf('[data-agent-plus-plan-bar-list]') : null;
+      return bar && hover ? { x: Math.min(bar.x, hover.x), y: Math.min(bar.y, hover.y), width: Math.max(bar.x + bar.width, hover.x + hover.width) - Math.min(bar.x, hover.x),
+        height: Math.max(bar.y + bar.height, hover.y + hover.height) - Math.min(bar.y, hover.y) } : bar;
+    };
+    const sideBarShown = () => page.evaluate(() => { const b = document.getElementById('workbench.parts.sidebar'); return !!b && b.offsetWidth > 0; });
     try {
       /* The label is at the bar's right end, where a notification left by an earlier step would cover it. */
       await clearToasts();
@@ -1418,18 +1430,34 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       got = await drawIn('zh-cn', (l) => l.dim === '\u672a\u6253\u5f00');
       check(!!got && named(got.l, '\u4e3b\u7ba1\uff1a'), 'in Chinese it reads \u4e3b\u7ba1\uff1a and the title, then \u672a\u6253\u5f00', got && got.l);
       if (got) {
-        await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').hover();
-        await until(() => got.f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
-        const bar = await got.f.locator('[data-agent-plus-plan-bar]').boundingBox().catch(() => null);
-        const list = await got.f.locator('[data-agent-plus-plan-bar-list]').boundingBox().catch(() => null);
-        const box = bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
-          height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
-        await look('plan-bar-supervisor', { pointer: true, expect: 'The plan bar in the dark theme, with its bubbles and the amber question pill. At its right end, before the arrow, a compass and \u4e3b\u7ba1\uff1aPlus supervisor, or only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a, followed by \u672a\u6253\u5f00 in grey; the title may end in an ellipsis. Above or below the bar, its hover list: \u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1, then Plus supervisor\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09 and Night watch\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, box);
+        await hoverLabel(got.f);
+        await look('plan-bar-supervisor', { pointer: true, expect: 'The plan bar in the dark theme, with its bubbles and the amber question pill. At its right end, before the arrow, a compass and \u4e3b\u7ba1\uff1aPlus supervisor, or only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a, followed by \u672a\u6253\u5f00 in grey; the title may end in an ellipsis. Above or below the bar, its hover list: \u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1, then Plus supervisor\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09 and Night watch\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
         await unhover();
+      }
+      /* With the side bar closed the editor, and so the bar, has room for the whole label. */
+      if (await sideBarShown()) await exec('workbench.action.closeSidebar');
+      got = await drawIn('en', (l) => l.dim === 'not open');
+      if (got) {
+        await hoverLabel(got.f);
+        await look('plan-bar-supervisor-wide', { pointer: true, expect: 'The plan bar in the dark theme, wider: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a compass and Supervisor: Plus supervisor, underlined under the pointer (only Plus supervisor where the bar has no room for Supervisor:), followed by not open in grey, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Plus supervisor (lead, not open) and Night watch (observing, not open), each with a compass.' }, await barBox(got.f, true));
+        await unhover();
+      }
+      got = await drawIn('zh-cn', (l) => l.dim === '\u672a\u6253\u5f00');
+      if (got) {
+        const box = await barBox(got.f, false);
+        /* A page drawn anew takes the hover of the pointer's last place in its frame, even with the pointer outside it,
+           so the pointer first crosses the empty page above the bar. */
+        if (box) { await page.mouse.move(box.x + 20, Math.max(0, box.y - 80)); await sleep(200); }
+        await look('plan-bar-supervisor-wide-zh', { expect: 'The same wide bar in Chinese, with no hover list: at its right end a compass and \u4e3b\u7ba1\uff1aPlus supervisor, not underlined (only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a), followed by \u672a\u6253\u5f00 in grey, and the arrow last.' }, box);
       }
       await src('return src.setStewards(arg);', { 'codex:bar': [WATCH] });
       got = await drawIn('en', (l) => l.text === 'No lead supervisor');
       check(!!got && got.l.text === 'No lead supervisor' && got.l.role === null, 'with only an observer it says "No lead supervisor" and is not a button', got && got.l);
+      if (got) {
+        await hoverLabel(got.f);
+        await look('plan-bar-supervisor-no-lead', { pointer: true, expect: 'The wide plan bar with only an observer: at its right end a compass and No lead supervisor, not underlined though the pointer is on it and with nothing in grey after it, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Night watch (observing, not open) with a compass.' }, await barBox(got.f, true));
+        await unhover();
+      }
       await src('return src.setStewards(arg);', {});
       check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['bar', 'en']), 15000, 500), 'the bar is drawn again with no supervisors');
       const bare = await until(async () => {
@@ -1441,6 +1469,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       }, 10000, 200);
       check(!!bare, 'without supervisors the bar has no label', bare);
     } finally {
+      if (!await sideBarShown().catch(() => true)) await exec('workbench.action.toggleSidebarVisibility');
       await src('return src.setStewards(arg);', {});
       await src('return src.close(arg);', 'bar');
       await conversations(listed);
@@ -2499,6 +2528,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const sups = await until(async () => { const t = await slHover(); return /Session ID: sl-quiet/.test(t || '') && t; }, 5000, 200);
       check(!!sups && sups.split('\n').includes('Supervisors: Plus supervisor (lead, not open); observing: Night watch (not open)'),
         'a supervised row\'s hover box names its supervisors on one line, lead first, each marked "not open" when no window shows it', sups || await slHover());
+      if (sups) await look('sessions-hover-supervisors', { pointer: true, expect: 'A hover box next to the row Nothing going on (under it, or above it when there is no room below), saying its agent and section, the session ID sl-quiet, when it started and when it was last active, and on a line of its own Supervisors: Plus supervisor (lead, not open); observing: Night watch (not open).' }, sidebarBox());
     } finally {
       await src('return src.setStewards(arg);', {});
       await page.mouse.move(5, 5);
@@ -2870,7 +2900,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await sl.locator('.sl-section[data-key^="group:"] > .sl-list').hover({ position: { x: 1, y: 1 } });
     await page.mouse.move(5, 5);
     await sleep(300);
-    await look('sessions-groups', { expect: 'At the top, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it; each section header is a band with a line above and below. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
+    await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the chips and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it; each section header is a band with a line above and below. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
     await slHead('Plugins').click({ button: 'right' });
     await slItem('Delete Group').click();
     check(!!await slWait((r) => slFind(r, SLT.cc, 'ungrouped') && slFind(r, SLT.perm, 'ungrouped')), 'Delete Group puts its conversations back in Ungrouped');
