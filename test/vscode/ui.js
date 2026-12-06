@@ -1401,6 +1401,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       }, 10000, 200);
     };
     try {
+      /* The label is at the bar's right end, where a notification left by an earlier step would cover it. */
+      await clearToasts();
       await src('return src.setStewards(arg);', { 'codex:bar': [LEAD, WATCH] });
       await openConv('bar');
       await frontIs('Plan bar colours');
