@@ -2330,7 +2330,20 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'a supervisor\'s row has the crown after its title whichever agent it belongs to, Codex, Claude Code or OpenCode, and no other row has one', three);
     await sl.evaluate(() => { const r = document.querySelector('.sl-section[data-key="ungrouped"] .sl-row'); if (r) r.scrollIntoView({ block: 'nearest' }); });
     await sleep(300);
-    await look('sessions-supervisors', { expect: 'The list in the side bar, framed as in the picture before. Three rows have a small yellow crown (a filled crown with three points over a short line) right after the title: Fix the sessions page filter with the Codex logo, A Claude Code conversation with the Claude Code logo and An OpenCode conversation with the OpenCode logo. No other row has a crown. Each crown sits on its title\'s line, does not cover the title or the time, and is easy to see against the row.' },
+    /* Where the crown is drawn: from the end of the title's box to the left edge of the crown's outline, which should be
+       the 6 px a badge's background starts after the title. */
+    const crownGaps = await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r.querySelector('.sl-crown svg')).map((r) => {
+      const t = r.querySelector('.sl-title'), line = r.querySelector('.sl-name').getBoundingClientRect(), c = r.querySelector('.sl-crown').getBoundingClientRect();
+      const drawn = r.querySelector('.sl-crown path:last-child').getBoundingClientRect();
+      return { title: t.textContent, gap: Math.round((drawn.left - t.getBoundingClientRect().right) * 10) / 10,
+        onLine: c.top >= line.top - 0.5 && c.bottom <= line.bottom + 0.5 && drawn.right <= line.right + 0.5 };
+    }));
+    check(crownGaps.length === 3 && crownGaps.every((c) => c.onLine && c.gap >= 5 && c.gap <= 7),
+      'each crown is drawn whole on its title\'s line, starting about 6 px after the title as a badge does', crownGaps);
+    const crownMarks = (await slMarkStates()).filter((s) => [SLT.run, SLT.cc, SLT.oc].includes(s.title));
+    check(crownMarks.length === 3 && !slMarkFaults(crownMarks).length,
+      'and a title before a crown is cut short only where the title and the crown together do not fit beside the time', crownMarks);
+    await look('sessions-supervisors', { expect: 'The list in the side bar, framed as in the picture before. Three rows have a small yellow crown (a filled crown with three points over a short line) right after the title: Fix the sessions page filter with the Codex logo, A Claude Code conversation with the Claude Code logo and An OpenCode conversation with the OpenCode logo. No other row has a crown. Each crown sits on its title\'s line, does not cover the title or the time, and is easy to see against the row. Where a title is cut short, its ellipsis is followed by a small gap, no wider than a letter or two, and then the crown; the blank between the crown and the time is the room the time keeps for its longest form, as on the rows without a crown.' },
       sidebarBox());
     await crowned(false);
     check(!!await until(async () => (await crowns()).length === 0, 15000, 300), 'and once the sources report steward false again, no row has a crown', await crowns());

@@ -241,7 +241,9 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-marks > :first-child { margin-left: 6px; }
 .sl-crown, .sl-unread { display: inline-flex; line-height: 1; }
 .sl-unread svg.sl-icon { width: 15px; height: 15px; color: var(--vscode-foreground); }
-.sl-crown svg.sl-icon { width: 15px; height: 15px; color: var(--vscode-charts-yellow, #cca700); }
+/* The crown's drawing leaves about 2 px blank at each side of its square. The margins take that back, so that the crown
+   starts as far after the title as a badge does, and the title keeps that room. */
+.sl-crown svg.sl-icon { width: 15px; height: 15px; margin: 0 -2px; color: var(--vscode-charts-yellow, #cca700); }
 .sl-crown svg.sl-icon path:last-child { fill: currentColor; }
 .sl-badge { font-size: .8em; padding: 0 5px; border-radius: 8px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
 .sl-badge.sl-dim { opacity: .6; }
