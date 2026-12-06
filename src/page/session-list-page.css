@@ -215,11 +215,10 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-title-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-title-end { flex: none; white-space: pre; }
 /* Open somewhere else: the title, the time and the logo are dimmed as if disabled; the dot is not. The title and the
-   time are the theme's text colour mixed with the list's background, keeping --sl-dim of the text colour; the logo's
-   opacity is the share each kind of theme starts with. A light theme keeps more than a dark one, as dimmed text looks
-   fainter on a light background, and a high contrast theme more still, as it keeps text readable first. Where this
-   theme's colours would leave the text under 4.5:1 against the list, the page raises --sl-dim (fitDim() in
-   session-list-page.js). */
+   time are the theme's text colour mixed with the list's background, keeping --sl-dim of the text colour. A light theme
+   keeps more than a dark one, as dimmed text looks fainter on a light background, and a high contrast theme more still,
+   as it keeps text readable first. Where this theme's colours would leave the text under 4.5:1 against the list, the
+   page raises --sl-dim (fitDim() in session-list-page.js). */
 body { --sl-dim: 45%; }
 body.vscode-light { --sl-dim: 60%; }
 body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }

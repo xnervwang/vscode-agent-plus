@@ -2312,8 +2312,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!mails && sameList(mails.titles.slice().sort(), [SLT.other, SLT.unread, SLT.bg].sort()) && mails.spread <= 1 && mails.beforeTime && mails.times <= 1,
       'the envelopes of unread rows stand in one column right before the times, whatever the title, and the times of all rows end at the same place at the right', mails);
     check(!!mails && mails.aways === 2 && mails.awaySpread <= 1,
-      'and the icons of the two rows open somewhere else stay in one column, one of them with an envelope after its icon and the other without', mails);
-    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the chips out of view or partly so. No row is highlighted. ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small envelope just before the time, and the three envelopes are in one column, though the titles differ in length. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal, a row with no envelope, is right above that two-windows icon. Every row's time ends at the same place at the right.` },
+      'and the icons of the two rows open somewhere else stay in one column, whether or not the row has an envelope', mails);
+    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the chips partly or wholly out of view. No row is highlighted. ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small envelope just before the time, and the three envelopes are in one column, though the titles differ in length. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal is right above that two-windows icon. Every row's time ends at the same place at the right.` },
       sidebarBox());
     await Promise.all([patch('sl-other', { unseen: false }), patch('sl-bg', { unseen: false })]);
     await sl.evaluate(() => { document.getElementById('root').scrollTop = 0; });
@@ -3103,7 +3103,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const edges = await slLabelEdges();
     check(inLine(edges) && edges.some((e) => e.icon && e.key === slGroup) && edges.some((e) => !e.icon && e.key === 'ungrouped') && edges.some((e) => !e.icon && e.key === 'archived'),
       'the label of each section header starts at the same place, after a group\'s folder icon and after a blank of the same width on Ungrouped and Archived', edges);
-    await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the chips and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it, and ARCHIVED after that if it is in view; each section header is a band with a line above and below. UNGROUPED and ARCHIVED have no icon, only a blank space as wide as the folder icon after their arrow, so PLUGINS, UNGROUPED and ARCHIVED begin in the same column. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
+    await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the chips and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it and perhaps ARCHIVED below that; each section header is a band with a line above and below. UNGROUPED and ARCHIVED have no icon, only a blank space as wide as the folder icon after their arrow, so PLUGINS, UNGROUPED and ARCHIVED begin in the same column. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
     await slHead('Plugins').click({ button: 'right' });
     await slItem('Delete Group').click();
     check(!!await slWait((r) => slFind(r, SLT.cc, 'ungrouped') && slFind(r, SLT.perm, 'ungrouped')), 'Delete Group puts its conversations back in Ungrouped');
@@ -3369,7 +3369,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }), 5000, 200) || await page.evaluate(() => [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')].map((r) => r.innerHTML.slice(0, 600)));
     check(Array.isArray(lit) && lit.length >= 1 && lit.every((x) => x && /sl-ask/.test(x.detail || '') && x.lit === 'sl-ask'),
       'and the typed part is highlighted in the id under each conversation found', lit);
-    await look('sessions-find-id', { expect: 'The Find Conversation box at the top of the window holding sl-ask. Under it, Asked which branch to release and Asked a question, still working, in either order, each with Codex beside its title and its id, sl-ask or sl-askrun, on the line under it. In each id the letters sl-ask are highlighted in VS Code\'s colour for matches.' },
+    await look('sessions-find-id', { expect: 'The Find Conversation box at the top of the window holding sl-ask. Under it, Asked which branch to release and Asked a question, still working, in either order, each with Codex beside its title and its id on the line under it. In each id the letters sl-ask are highlighted in VS Code\'s colour for matches.' },
       page.locator('.quick-input-widget'));
     await pick(SLT.ask);
     check(!!await frontIs(SLT.ask), 'and picking one opens it');
@@ -3767,7 +3767,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await slOpen('Ungrouped');
     await slHead('Ungrouped').click();
     const foldedBefore = await until(async () => { const f = await folds(); return f.account === 'collapsed' && f.ungrouped === 'collapsed' && f; }, 5000, 200);
-    check(!!foldedBefore, 'Account & usage is collapsed again after being opened, and so is Ungrouped', foldedBefore || await folds());
+    check(!!foldedBefore, 'before the reload Account & usage and Ungrouped are collapsed', foldedBefore || await folds());
     const searchNow = () => sl.evaluate(() => { const b = document.querySelector('.sl-search'), i = b && b.querySelector('input');
       return { open: !!b && !b.classList.contains('sl-hidden') && !!b.offsetParent, text: i ? i.value : null }; });
     await exec('agentPlus.searchSessions');
@@ -3793,7 +3793,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await src('return src.configure(arg);', { account: ACCOUNT });
     const foldedAfter = await until(async () => { const f = await folds(); return f.account !== 'none' && f.ungrouped !== 'none' && f; }, 15000, 300);
     check(!!foldedAfter && foldedAfter.account === 'collapsed' && foldedAfter.ungrouped === 'collapsed',
-      'after a reload Account & usage and Ungrouped are still collapsed, though Ungrouped starts open', foldedAfter || await folds());
+      'after a reload Account & usage and Ungrouped are still collapsed', foldedAfter || await folds());
     await slAway();
     await look('sessions-folds-reload', { expect: 'The list after a reload of the window. Under the chips, with no search box, the ACCOUNT & USAGE band is collapsed, its chevron pointing right, as it was before the reload, and the UNGROUPED band is collapsed too, with no rows under it. Any other section is a band of its own.' }, sidebarBox());
     await slHead('Ungrouped').click();

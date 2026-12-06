@@ -176,5 +176,5 @@ module.exports = async ({ eq, root }) => {
   eq([R.matches(s, 'login'), R.matches(s, 'AUTH'), R.matches(s, 'bbbb-7c'), R.matches(s, 'bbb'), R.matches(o, 'TYFbX'), R.matches(s, 'nothing'), R.matches(s, '')],
     [true, true, true, false, true, false, true], 'search matches the title or branch in any case, and four or more characters of any agent\'s id');
   eq([R.matchesIds('bbbb'), R.matchesIds(' bbb '), R.matchesIds('bb bb'), R.matchesIds(''), R.matchesIds(undefined)], [true, false, false, false, false],
-    'text is looked for in ids too when it has four or more characters and no space');
+    'matchesIds() is true only for text of four or more characters with no space');
 };
