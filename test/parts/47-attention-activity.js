@@ -70,6 +70,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(w.texts().slice(2), ['"Fix the build" finished.'], 'a conversation whose background work ends with a reply not seen is announced too');
   {
     const replied = (id, activity, unseen, title, ago) => Object.assign(conv(id, activity, unseen, title), { lastActiveAt: clock - ago });
+    /* The replies have to be after the epoch, so the clock goes forward first. */
+    clock += 4 * 3600e3;
     const bw = win(path.join(tmp('late-background'), 'attention'), 'b');
     const ends = async (id, title, ago) => {
       await bw.step(replied(id, 'background', false, title, ago));
