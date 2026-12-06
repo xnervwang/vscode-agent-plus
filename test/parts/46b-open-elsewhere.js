@@ -84,5 +84,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fs.writeFileSync(own, JSON.stringify({ pid: process.pid, at: Date.now(), name: 'older build', sessions: [S] }));
     eq([elsewhere(Date.now()), windows.drawnHere(plan, { pid: process.pid })], [[JSON.stringify(['codex', S])], true],
       'an entry from an older build, which has no pageAt, counts as drawn');
+    const other = (pid, extra) => fs.writeFileSync(path.join(plan, windows.WINDOWS_DIR, `${pid}.json`),
+      JSON.stringify(Object.assign({ pid, at: Date.now(), sessions: [] }, extra)));
+    const silent = Date.now() - windows.NO_PAGE_MS - 60000;
+    entry(silent);
+    other(424201, {});
+    other(424202, { pageAt: silent + 1000 });
+    other(424203, { pageAt: silent - 1000 });
+    other(424204, { at: Date.now() - windows.STALE_MS - 1000 });
+    const later = (pids, alive = () => true) => windows.seenLater(plan, pids, { pid: process.pid, alive });
+    eq([later([424201]), later([424202]), later([424203]), later([424204]), later([424205]), later([424201], () => false), later([424203, 424202]), later([])],
+      [true, true, false, false, false, false, true, false],
+      'seenLater() is true for another window whose current entry has no pageAt or a later one than this window\'s, and false for an earlier one, an entry too old, no entry, or a process that is gone');
   }
 };

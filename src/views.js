@@ -404,7 +404,7 @@ function create(host, opts = {}) {
   const answerReadyEvery = Number.isFinite(opts.answerReadyEvery) ? opts.answerReadyEvery : 250;
   const opener = keep(windowOpen.createWindowOpen({ dir: shared(windowOpen.OPEN_DIR), windowId, here: showsHere, reveal: revealHere,
     front: () => windowOpen.bringToFront(vscode, say), log: say, waitMs: Number.isFinite(opts.openWaitMs) ? opts.openWaitMs : windowOpen.WAIT_MS,
-    canPrepare: (sourceId, sessionId) => opensForAnswer(sourceId, sessionId),
+    canPrepare: (sourceId, sessionId) => opensForAnswer(sourceId, sessionId) && !leavesAnswer(sourceId, sessionId),
     prepare: (sourceId, sessionId, row) => readyHere(sourceId, sessionId, row), readyMs: answerReadyMs }));
   /* ── An answer to a conversation that is not running ── */
   const canTake = (sourceId, sessionId) => {
@@ -413,6 +413,15 @@ function create(host, opts = {}) {
   };
   const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
+  /* A source's page stops reporting in both when this window has nothing on the screen and when its user closed the
+     page, so a window whose page has been silent still takes another window's request for an answer, unless another
+     window whose session list has the conversation heard from its page later: then that window is the one on the
+     screen, as after the computer slept and a new window took over. */
+  const leavesAnswer = (sourceId, sessionId) => {
+    const source = registry.get(sourceId);
+    if (!source || !listed || drawnHere(sourceId, source)) return false;
+    return sessionWindows.seenLater(sources.planDirOf(source), listed.listingWindows(sourceId, sessionId));
+  };
   const readyHere = async (sourceId, sessionId, row) => {
     if (closing || !trusted() || !registry.get(sourceId)) return { ready: false, reason: 'the window that was going to open it no longer can' };
     if (!canTake(sourceId, sessionId)) {
