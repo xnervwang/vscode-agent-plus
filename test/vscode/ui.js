@@ -1468,15 +1468,15 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         leads: [{ sourceId: 'codex', sessionId: 'mg-export', title: 'Export the ledger' }, { sourceId: 'claude-code', sessionId: 'mg-port', title: 'Port to Windows' }],
         observes: [{ sourceId: 'codex', sessionId: 'mg-docs', title: 'Write the docs' }] } });
       const listOf = (f) => f.evaluate(() => [...document.querySelectorAll('[data-agent-plus-plan-bar-list] > div')].map((d) => d.textContent));
-      got = await drawIn('en', (l) => l.text === 'Leads 2 · Observes 1' || l.text === 'Lead 2 · Obs 1');
+      got = await drawIn('en', (l) => ['Leads 2 · Observes 1', 'Lead 2 · Obs 1', 'L2 · O1'].includes(l.text));
       check(!!got && got.l.dim === '' && got.l.role === 'button' && (got.l.compact || got.l.next === 'apb-chev'),
-        'a supervisor\'s own bar ends with "Leads 2 · Observes 1" (or "Lead 2 · Obs 1" where it has no room), a button, just before the arrow', got && got.l);
+        'a supervisor\'s own bar ends with "Leads 2 · Observes 1" (or a shorter form where it has no room), a button, just before the arrow', got && got.l);
       if (got) {
         await hoverLabel(got.f);
         const rows = await listOf(got.f);
         check(JSON.stringify(rows) === JSON.stringify(['Conversations this supervisor manages', 'Export the ledger (lead)', 'Port to Windows (lead, not open)', 'Write the docs (observing, not open)']),
           'its hover lists the conversations it leads, then the one it observes, with "not open" on those no window shows', rows);
-        await look('plan-bar-supervisor-manages', { pointer: true, expect: 'The wide plan bar of a supervisor\'s own conversation in the dark theme: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a compass and Leads 2 · Observes 1, underlined under the pointer (Lead 2 · Obs 1 where the bar has no room for the whole label), with nothing in grey after it, and the arrow last. Above or below the bar, its hover list: Conversations this supervisor manages, then Export the ledger (lead), Port to Windows (lead, not open) and Write the docs (observing, not open), each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor-manages', { pointer: true, expect: 'The wide plan bar of a supervisor\'s own conversation in the dark theme: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a compass and Leads 2 · Observes 1, underlined under the pointer (Lead 2 · Obs 1, or L2 · O1, where the bar has no room for the whole label), with nothing in grey after it, and the arrow last. Above or below the bar, its hover list: Conversations this supervisor manages, then Export the ledger (lead), Port to Windows (lead, not open) and Write the docs (observing, not open), each with a compass.' }, await barBox(got.f, true));
         const before = (await src('return src.state.managedClicks;')).length;
         await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').click();
         const clicked = await until(async () => { const c = await src('return src.state.managedClicks;'); return c.length > before && c[c.length - 1]; }, 5000, 200);
@@ -1485,13 +1485,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         await unhover();
       }
       got = await drawIn('zh-cn', (l) => /^\u9886/.test(l.text));
-      check(!!got && (got.l.text === '\u9886\u5934 2 · \u89c2\u5bdf 1' || got.l.text === '\u9886 2 · \u89c2 1'), 'in Chinese it reads \u9886\u5934 2 · \u89c2\u5bdf 1', got && got.l);
+      check(!!got && (got.l.text === '\u9886\u5934 2 · \u89c2\u5bdf 1' || got.l.text === '\u9886 2 · \u89c2 1' || got.l.text === '\u98862 · \u89c21'), 'in Chinese it reads \u9886\u5934 2 · \u89c2\u5bdf 1', got && got.l);
       if (got) {
         await hoverLabel(got.f);
         const rows = await listOf(got.f);
         check(JSON.stringify(rows) === JSON.stringify(['\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd', 'Export the ledger\uff08\u9886\u5934\uff09', 'Port to Windows\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'Write the docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09']),
           'and its hover list in Chinese', rows);
-        await look('plan-bar-supervisor-manages-zh', { pointer: true, expect: 'The same wide bar in Chinese: at its right end a compass and \u9886\u5934 2 · \u89c2\u5bdf 1, underlined under the pointer (\u9886 2 · \u89c2 1 where the bar has no room for the whole label), and the arrow last. Above or below the bar, its hover list: \u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd, then Export the ledger\uff08\u9886\u5934\uff09, Port to Windows\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09 and Write the docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor-manages-zh', { pointer: true, expect: 'The same wide bar in Chinese: at its right end a compass and \u9886\u5934 2 · \u89c2\u5bdf 1, underlined under the pointer (\u9886 2 · \u89c2 1, or \u98862 · \u89c21, where the bar has no room for the whole label), and the arrow last. Above or below the bar, its hover list: \u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd, then Export the ledger\uff08\u9886\u5934\uff09, Port to Windows\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09 and Write the docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
         await unhover();
       }
       got = await drawIn('en', (l) => /^Lead/.test(l.text));
@@ -1499,10 +1499,12 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         /* A narrower page: the bar's own ResizeObserver draws it compact. */
         await got.f.evaluate(() => { document.getElementById('plan-bar-host').style.maxWidth = '340px'; });
         const narrowed = await until(() => labelOf(got.f).then((l) => l && l.compact && l), 5000, 200).catch(() => null);
-        check(!!narrowed && narrowed.text === 'Lead 2 · Obs 1', 'a compact bar says "Lead 2 · Obs 1"', narrowed);
+        const whole = await got.f.evaluate(() => { const t = document.querySelector('[data-agent-plus-plan-bar] .apb-sup .apb-text'); return !!t && t.scrollWidth <= t.clientWidth + 1; }).catch(() => null);
+        check(!!narrowed && (narrowed.text === 'Lead 2 · Obs 1' || narrowed.text === 'L2 · O1') && whole === true,
+          'a compact bar says "Lead 2 · Obs 1", or "L2 · O1" when that does not fit, whole', Object.assign({ whole }, narrowed));
         const box = await barBox(got.f, false);
         if (box) { await page.mouse.move(box.x + 20, Math.max(0, box.y - 80)); await sleep(200); }
-        await look('plan-bar-supervisor-manages-narrow', { expect: 'A narrow plan bar of a supervisor\'s own conversation, with no hover list: a list icon without the word Plan, its bubbles and a solid amber pill with a question mark and 1, then at its right end a compass and Lead 2 · Obs 1, which may end in an ellipsis, and no arrow.' }, box);
+        await look('plan-bar-supervisor-manages-narrow', { expect: 'A narrow plan bar of a supervisor\'s own conversation, with no hover list: a list icon without the word Plan, its bubbles and a solid amber pill with a question mark and 1, then at its right end a compass and Lead 2 · Obs 1, or L2 · O1 where the bar has no room for that, shown whole with no ellipsis, and no arrow.' }, box);
       }
       await src('return src.setManaged(arg);', {});
       await src('return src.setShown(arg);', []);

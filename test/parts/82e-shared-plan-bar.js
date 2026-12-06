@@ -298,21 +298,20 @@ module.exports = async ({ eq, root, wait }) => {
     const label = () => m.el.find('apb-sup');
     const words = () => label() && label().find('apb-text').textContent;
     m.update(mine(leads, watches));
-    eq([words(), m.model().supervisor.short, label().getAttribute('role'), label().getAttribute('aria-label'), !!label().find('apb-sup-dim'),
-      /; Leads 3 \u00b7 Observes 2$/.test(m.el.getAttribute('aria-label'))],
-    ['Leads 3 \u00b7 Observes 2', 'Lead 3 \u00b7 Obs 2', 'button', 'Choose the conversations this supervisor manages', false, true],
-    'a supervisor\'s own label counts what it leads and observes, has a short form, and is a button when the page gives onManaged');
+    eq([words(), m.model().supervisor.short, m.model().supervisor.tiny, label().getAttribute('role'), label().getAttribute('aria-label'),
+      !!label().find('apb-sup-dim'), /; Leads 3 \u00b7 Observes 2$/.test(m.el.getAttribute('aria-label'))],
+    ['Leads 3 \u00b7 Observes 2', 'Lead 3 \u00b7 Obs 2', 'L3 \u00b7 O2', 'button', 'Choose the conversations this supervisor manages', false, true],
+    'a supervisor\'s own label counts what it leads and observes, has a short and a shortest form, and is a button when the page gives onManaged');
     eq([m.model().lists.sup.head, m.model().lists.sup.rows.map((r) => r.text), m.model().lists.sup.more],
       ['Conversations this supervisor manages', ['Export (lead)', 'Import (lead, not open)', 'c (lead)', 'Docs (observing, not open)', 'Tests (observing)'], 0],
       'its hover lists the conversations it leads, then those it observes, each marked, with "not open" when no window shows it and the id for a title');
     {
+      /* 8 pixels a character: the full label needs 160, the short form 112 and the shortest 56. */
       const t = label().find('apb-text');
-      t.scrollWidth = 180; t.clientWidth = 90;
-      m.fit(620);
-      const crowded = words();
-      t.scrollWidth = 60;
-      m.fit(640);
-      eq([crowded, words()], ['Lead 3 \u00b7 Obs 2', 'Leads 3 \u00b7 Observes 2'], 'an overflowing label takes its short form and gets the full one back once it fits');
+      Object.defineProperty(t, 'scrollWidth', { get: () => t.textContent.length * 8 });
+      const at = (room, width) => { t.clientWidth = room; m.fit(width); return words(); };
+      eq([at(100, 620), at(120, 640), at(200, 660)], ['L3 \u00b7 O2', 'Lead 3 \u00b7 Obs 2', 'Leads 3 \u00b7 Observes 2'],
+        'an overflowing label takes its short form, then its shortest, and gets the longer ones back as they fit');
       m.fit(600);
     }
     m.update(mine(leads, []));
@@ -344,15 +343,16 @@ module.exports = async ({ eq, root, wait }) => {
     m.language('zh-cn');
     const zhCut = m.model().lists.sup.tail;
     m.update(mine(leads, watches));
-    eq([words(), m.model().supervisor.short, m.model().lists.sup.head, m.model().lists.sup.rows.map((r) => r.text), zhCut],
-      ['\u9886\u5934 3 \u00b7 \u89c2\u5bdf 2', '\u9886 3 \u00b7 \u89c2 2', '\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd',
+    eq([words(), m.model().supervisor.short, m.model().supervisor.tiny, m.model().lists.sup.head, m.model().lists.sup.rows.map((r) => r.text), zhCut],
+      ['\u9886\u5934 3 \u00b7 \u89c2\u5bdf 2', '\u9886 3 \u00b7 \u89c2 2', '\u98863 \u00b7 \u89c22', '\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd',
         ['Export\uff08\u9886\u5934\uff09', 'Import\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'c\uff08\u9886\u5934\uff09', 'Docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09', 'Tests\uff08\u89c2\u5bdf\uff09'],
         '\u8fd8\u6709 7 \u6761'],
-      'in Chinese: the label, its short form, the heading, the marks and the last line of a cut list');
+      'in Chinese: the label, its shorter forms, the heading, the marks and the last line of a cut list');
     m.fit(300);
     const zhCompact = words();
     m.language('en');
-    eq([zhCompact, words(), m.model().supervisor.short], ['\u9886 3 \u00b7 \u89c2 2', 'Lead 3 \u00b7 Obs 2', ''], 'a compact bar shows the short form, in either language');
+    eq([zhCompact, words(), m.model().supervisor.short, m.model().supervisor.tiny], ['\u9886 3 \u00b7 \u89c2 2', 'Lead 3 \u00b7 Obs 2', 'L3 \u00b7 O2', ''],
+      'a compact bar shows the short form, in either language, and has only the shortest to fall back on');
     m.destroy();
     const d2 = stand();
     const n = bar.create(d2, { onOpen: () => plain.push('open') });

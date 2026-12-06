@@ -75,8 +75,9 @@ var agentPlusPlanBar = (function () {
       + '<path fill="currentColor" d="M10.9 5.1L8.9 8.9 5.1 10.9 7.1 7.1z"/>')
   };
 
-  /* `leads` and `observes` make a supervisor's own label, in full and in the short form a compact bar or a crowded
-     label uses; `mine` heads its hover list and `more` ends a list cut at MAX_LIST. */
+  /* `leads` and `observes` make a supervisor's own label: in full, in the short form a compact bar or a crowded label
+     uses, and in the shortest form a label takes when even that does not fit. `mine` heads its hover list and `more`
+     ends a list cut at MAX_LIST. */
   var SAY = {
     en: {
       lead: function (t) { return 'Supervisor: ' + t; },
@@ -84,6 +85,7 @@ var agentPlusPlanBar = (function () {
       manages: function (n) { return 'Manages ' + plural(n, 'conversation', 'conversations'); },
       leads: function (n) { return 'Leads ' + n; }, observes: function (n) { return 'Observes ' + n; },
       leadsShort: function (n) { return 'Lead ' + n; }, observesShort: function (n) { return 'Obs ' + n; },
+      leadsTiny: function (n) { return 'L' + n; }, observesTiny: function (n) { return 'O' + n; },
       notOpen: 'not open', leadMark: 'lead', watchMark: 'observing', head: 'Supervisors of this conversation',
       mine: 'Conversations this supervisor manages', more: function (n) { return 'and ' + n + ' more'; },
       open: function (t) { return 'Open the supervisor\'s conversation, ' + t; },
@@ -95,6 +97,7 @@ var agentPlusPlanBar = (function () {
       manages: function (n) { return '\u7ba1\u7740 ' + n + ' \u4e2a\u5bf9\u8bdd'; },
       leads: function (n) { return '\u9886\u5934 ' + n; }, observes: function (n) { return '\u89c2\u5bdf ' + n; },
       leadsShort: function (n) { return '\u9886 ' + n; }, observesShort: function (n) { return '\u89c2 ' + n; },
+      leadsTiny: function (n) { return '\u9886' + n; }, observesTiny: function (n) { return '\u89c2' + n; },
       notOpen: '\u672a\u6253\u5f00', leadMark: '\u9886\u5934', watchMark: '\u89c2\u5bdf', head: '\u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1',
       mine: '\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd', more: function (n) { return '\u8fd8\u6709 ' + n + ' \u6761'; },
       open: function (t) { return '\u6253\u5f00\u4e3b\u7ba1\u5bf9\u8bdd\uff1a' + t; },
@@ -143,10 +146,10 @@ var agentPlusPlanBar = (function () {
 
   var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
 
-  /* The supervisor label for `sup` (supervisors in the summary), or null: { text, short, dim, target, self, list }.
-     `short` is the lead's title alone, or the short form of a supervisor's own label, for a label that does not fit;
-     `target` is the lead to open, null for a label that names none; `self` is the supervisor's own
-     { sourceId, sessionId } on its own label, for onManaged. */
+  /* The supervisor label for `sup` (supervisors in the summary), or null: { text, short, tiny, dim, target, self, list }.
+     `short` is the lead's title alone, or a shorter form of a supervisor's own label, for a label that does not fit, and
+     `tiny` a shorter one still for when `short` does not fit either; `target` is the lead to open, null for a label
+     that names none; `self` is the supervisor's own { sourceId, sessionId } on its own label, for onManaged. */
   function supervisorOf(sup, compact, lang) {
     if (!sup || typeof sup !== 'object') return null;
     var w = SAY[langOf(lang)], zh = langOf(lang) === 'zh';
@@ -167,16 +170,16 @@ var agentPlusPlanBar = (function () {
     var lead = who(sup.lead), watching = each(sup.observers);
     var leading = each(sup.leading), observing = each(sup.observing);
     if (leading.length || observing.length) {
-      var full = [], brief = [], mine = [];
-      if (leading.length) { full.push(w.leads(leading.length)); brief.push(w.leadsShort(leading.length)); }
-      if (observing.length) { full.push(w.observes(observing.length)); brief.push(w.observesShort(observing.length)); }
+      var full = [], brief = [], least = [], mine = [];
+      if (leading.length) { full.push(w.leads(leading.length)); brief.push(w.leadsShort(leading.length)); least.push(w.leadsTiny(leading.length)); }
+      if (observing.length) { full.push(w.observes(observing.length)); brief.push(w.observesShort(observing.length)); least.push(w.observesTiny(observing.length)); }
       for (var a = 0; a < leading.length && mine.length < MAX_LIST; a++) mine.push({ state: 'compass', text: mark(leading[a], w.leadMark), depth: 1 });
       for (var o = 0; o < observing.length && mine.length < MAX_LIST; o++) mine.push({ state: 'compass', text: mark(observing[o], w.watchMark), depth: 1 });
       var rest = leading.length + observing.length - mine.length;
       var me = sup.self && typeof sup.self === 'object' && sup.self.sourceId && sup.self.sessionId
         ? { sourceId: String(sup.self.sourceId), sessionId: String(sup.self.sessionId) } : null;
-      return { text: (compact ? brief : full).join(DOT), short: compact ? '' : brief.join(DOT), dim: '', target: null, self: me,
-        list: { now: '', head: w.mine, rows: mine, more: rest, tail: rest ? w.more(rest) : '' } };
+      return { text: (compact ? brief : full).join(DOT), short: (compact ? least : brief).join(DOT), tiny: compact ? '' : least.join(DOT), dim: '', target: null,
+        self: me, list: { now: '', head: w.mine, rows: mine, more: rest, tail: rest ? w.more(rest) : '' } };
     }
     /* A core without `leading` and `observing` gives only the count. */
     if (manages && !Array.isArray(sup.leading) && !Array.isArray(sup.observing)) {
@@ -258,7 +261,7 @@ var agentPlusPlanBar = (function () {
       bubbles: bubbles,
       done: !!s.allDone,
       questions: q ? (compact ? String(q) : q + ' to decide') : '',
-      supervisor: sup ? { text: sup.text, short: sup.short, dim: sup.dim, target: sup.target, self: sup.self } : null,
+      supervisor: sup ? { text: sup.text, short: sup.short, tiny: sup.tiny || '', dim: sup.dim, target: sup.target, self: sup.self } : null,
       label: label,
       lists: lists
     };
@@ -421,7 +424,7 @@ var agentPlusPlanBar = (function () {
         sp.appendChild(words);
         if (m.supervisor.dim) sp.appendChild(part(doc, 'span', 'apb-sup-dim', m.supervisor.dim));
         el.appendChild(sp);
-        supText = { el: words, full: m.supervisor.text, short: m.supervisor.short };
+        supText = { el: words, full: m.supervisor.text, short: m.supervisor.short, tiny: m.supervisor.tiny };
       }
       if (!m.compact) {
         var chev = icon(doc, 'chevron', '');
@@ -431,13 +434,14 @@ var agentPlusPlanBar = (function () {
       if (list) showList();
       fitLabel();
     }
-    /* A label that does not fit leaves out the word before the lead's title, and only then ends in an ellipsis. */
+    /* A label that does not fit leaves out the word before the lead's title, or takes the shorter forms of a
+       supervisor's own label in turn, and only then ends in an ellipsis. */
     function fitLabel() {
       if (!supText || !supText.short) return;
+      var over = function () { try { return supText.el.scrollWidth > supText.el.clientWidth + 1; } catch (e) { return false; } };
+      var forms = [supText.short].concat(supText.tiny ? [supText.tiny] : []);
       supText.el.textContent = supText.full;
-      var over = false;
-      try { over = supText.el.scrollWidth > supText.el.clientWidth + 1; } catch (e) { over = false; }
-      if (over) supText.el.textContent = supText.short;
+      for (var i = 0; i < forms.length && over(); i++) supText.el.textContent = forms[i];
     }
 
     var keyOf = function (target) {
