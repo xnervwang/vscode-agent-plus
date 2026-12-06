@@ -34,8 +34,8 @@ function countManaged(pairs, stewardsOf, keyOf) {
 }
 
 const WORDS = {
-  en: { head: 'Supervisors: ', lead: 'lead', noLead: 'no lead', watch: 'observing: ', notOpen: ' (not open)', and: ', ', then: '; ', mark: (w) => ` (${w})` },
-  'zh-cn': { head: '主管：', lead: '领头', noLead: '无领头', watch: '观察：', notOpen: '（未打开）', and: '、', then: '；', mark: (w) => `（${w}）` },
+  en: { head: 'Supervisors: ', lead: 'lead', noLead: 'no lead', watch: 'observing: ', notOpen: 'not open', and: ', ', then: '; ', comma: ', ', mark: (w) => ` (${w})` },
+  'zh-cn': { head: '主管：', lead: '领头', noLead: '无领头', watch: '观察：', notOpen: '未打开', and: '、', then: '；', comma: '，', mark: (w) => `（${w}）` },
 };
 
 /* The hover line naming a conversation's supervisors in `lang` ('zh-cn' or 'en'), or '' when it has none. */
@@ -43,10 +43,14 @@ function hoverLine(list, lang) {
   const w = WORDS[lang] || WORDS.en;
   const all = Array.isArray(list) ? list.filter((s) => s && s.sessionId) : [];
   if (!all.length) return '';
-  const name = (s) => (String(s.title || '').trim() || String(s.sessionId)) + (s.open === false ? w.notOpen : '');
+  /* A title, with its marks in one bracket: lead, and not open when no window shows it. */
+  const name = (s, ...marks) => {
+    const all = marks.concat(s.open === false ? [w.notOpen] : []);
+    return (String(s.title || '').trim() || String(s.sessionId)) + (all.length ? w.mark(all.join(w.comma)) : '');
+  };
   const lead = all.find((s) => s.lead);
-  const others = all.filter((s) => s !== lead).map(name);
-  const parts = [lead ? name(lead) + w.mark(w.lead) : w.noLead];
+  const others = all.filter((s) => s !== lead).map((s) => name(s));
+  const parts = [lead ? name(lead, w.lead) : w.noLead];
   if (others.length) parts.push(w.watch + others.join(w.and));
   return w.head + parts.join(w.then);
 }

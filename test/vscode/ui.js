@@ -1374,6 +1374,77 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }
   });
 
+  /* ── the plan bar's supervisor label, from supervisors in the plan summary (shared/page/plan-bar.js) ── */
+  await step('plan-bar-supervisor', async () => {
+    writeBarPlan();
+    const listed = await src('return src.conversations();');
+    await conversations([...listed.filter((c) => c.sessionId !== 'bar'), conv('bar', 'Plan bar colours', 'working', 'working')]);
+    const LEAD = { sourceId: 'claude-code', sessionId: 'sup-lead', title: 'Plus supervisor', lead: true };
+    const WATCH = { sourceId: 'claude-code', sessionId: 'sup-watch', title: 'Night watch', lead: false };
+    const labelOf = (f) => f.evaluate(() => {
+      const l = document.querySelector('[data-agent-plus-plan-bar] .apb-sup');
+      if (!l) return null;
+      const dim = l.querySelector('.apb-sup-dim');
+      return { text: l.querySelector('.apb-text').textContent, dim: dim ? dim.textContent : '', role: l.getAttribute('role'),
+        next: l.nextElementSibling ? l.nextElementSibling.className : '' };
+    });
+    /* Draws the bar again and waits for a frame whose label `want` accepts: the page is replaced, so the frame of the
+       last bar may still be there for a moment. */
+    const drawIn = async (lang, want) => {
+      check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['bar', lang]), 15000, 500), `the stand-in draws the plan bar with its label in ${lang}`);
+      return until(async () => {
+        for (const f of page.frames()) {
+          const l = await labelOf(f).catch(() => null);
+          if (l && want(l)) return { f, l };
+        }
+        return null;
+      }, 10000, 200);
+    };
+    try {
+      await src('return src.setStewards(arg);', { 'codex:bar': [LEAD, WATCH] });
+      await openConv('bar');
+      await frontIs('Plan bar colours');
+      let got = await drawIn('en', (l) => /^Supervisor: /.test(l.text));
+      check(!!got && got.l.text === 'Supervisor: Plus supervisor' && got.l.dim === 'not open' && got.l.role === 'button' && got.l.next === 'apb-chev',
+        'with a lead, the bar ends with Supervisor: and its title, not open after it while no window shows it, just before the arrow', got && got.l);
+      const clicks = (await src('return src.state.supervisorClicks;')).length;
+      if (got) await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').click();
+      const clicked = await until(async () => { const c = await src('return src.state.supervisorClicks;'); return c.length > clicks && c[c.length - 1]; }, 5000, 200);
+      check(!!clicked && clicked.sourceId === 'claude-code' && clicked.sessionId === 'sup-lead' && clicked.title === 'Plus supervisor',
+        'a click on the label hands the page the lead to open', clicked);
+      got = await drawIn('zh-cn', (l) => /^\u4e3b\u7ba1\uff1a/.test(l.text));
+      check(!!got && got.l.text === '\u4e3b\u7ba1\uff1aPlus supervisor' && got.l.dim === '\u672a\u6253\u5f00', 'in Chinese it reads \u4e3b\u7ba1\uff1a and the title, then \u672a\u6253\u5f00', got && got.l);
+      if (got) {
+        await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').hover();
+        await until(() => got.f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
+        const bar = await got.f.locator('[data-agent-plus-plan-bar]').boundingBox().catch(() => null);
+        const list = await got.f.locator('[data-agent-plus-plan-bar-list]').boundingBox().catch(() => null);
+        const box = bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
+          height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
+        await look('plan-bar-supervisor', { pointer: true, expect: 'The plan bar in the dark theme. After its bubbles and the amber question pill, at its right end before the arrow, a compass and \u4e3b\u7ba1\uff1aPlus supervisor, followed by \u672a\u6253\u5f00 in grey; the label may end in an ellipsis where the bar is narrow. Above or below the bar, its hover list: \u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1, then Plus supervisor\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09 and Night watch\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, box);
+        await unhover();
+      }
+      await src('return src.setStewards(arg);', { 'codex:bar': [WATCH] });
+      got = await drawIn('en', (l) => l.text === 'No lead supervisor');
+      check(!!got && got.l.text === 'No lead supervisor' && got.l.role === null, 'with only an observer it says no supervisor leads, and the label is not a button of its own', got && got.l);
+      await src('return src.setStewards(arg);', {});
+      check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['bar', 'en']), 15000, 500), 'the bar is drawn again with no supervisors');
+      const bare = await until(async () => {
+        for (const f of page.frames()) {
+          const s0 = await f.evaluate(() => ({ bar: !!document.querySelector('[data-agent-plus-plan-bar] .apb-b'), label: !!document.querySelector('.apb-sup') })).catch(() => null);
+          if (s0 && s0.bar && !s0.label) return s0;
+        }
+        return null;
+      }, 10000, 200);
+      check(!!bare, 'and without supervisors the bar has no label', bare);
+    } finally {
+      await src('return src.setStewards(arg);', {});
+      await src('return src.close(arg);', 'bar');
+      await conversations(listed);
+      await openNotes();
+    }
+  });
+
   await step('plan-notice', async () => {
     needs('plan-follows-tab');
     await openConv('asks-new');
@@ -2415,6 +2486,21 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!term && /opencode in \/work\/expense-tracker/.test(term) && /A turn is running/.test(term), 'and the hover box of one running in a terminal names the terminal, what the agent says of it, and what its dot means', term || await slHover());
     await page.mouse.move(5, 5);
     await sleep(300);
+    /* The supervisors the agent names for a row (stewardsOf), in VS Code's display language, which is English here. */
+    await src('return src.setStewards(arg);', { 'codex:sl-quiet': [
+      { sourceId: 'claude-code', sessionId: 'sup-lead', title: 'Plus supervisor', lead: true },
+      { sourceId: 'claude-code', sessionId: 'sup-watch', title: 'Night watch', lead: false }] });
+    try {
+      await sleep(800);
+      await slRowLoc(SLT.quiet).hover();
+      const sups = await until(async () => { const t = await slHover(); return /Session ID: sl-quiet/.test(t || '') && t; }, 5000, 200);
+      check(!!sups && sups.split('\n').includes('Supervisors: Plus supervisor (lead, not open); observing: Night watch (not open)'),
+        'the hover box of a row its supervisors look after names them on one line, the lead first, each marked not open when no window shows it', sups || await slHover());
+    } finally {
+      await src('return src.setStewards(arg);', {});
+      await page.mouse.move(5, 5);
+      await sleep(300);
+    }
     const tipOf = async (title, act) => {
       await slRowLoc(title).hover();
       await slRowLoc(title).locator(`.sl-act[data-act="${act}"]`).hover();

@@ -46,7 +46,11 @@ function activate(context) {
     calls: [], seen: [], imported: { archived: [], groups: [], pinned: [], colors: {} }, account: null, sessionsNotice: null, made: 0,
     /* Conversations whose tab gets '' from sessionForTab, as a source answers before it knows which
        conversation a tab shows. */
-    unknownTabs: [] };
+    unknownTabs: [],
+    /* The supervisors stewardsOf() gives, by "<sourceId>:<sessionId>", and the leads the plan bar's label opened. */
+    stewards: {}, supervisorClicks: [] };
+  const stewardsEv = new vscode.EventEmitter();
+  context.subscriptions.push(stewardsEv);
   const closedEv = new vscode.EventEmitter(), accountEv = new vscode.EventEmitter(), sessionsNoticeEv = new vscode.EventEmitter();
   context.subscriptions.push(closedEv, accountEv, sessionsNoticeEv);
 
@@ -56,13 +60,14 @@ function activate(context) {
   /* A conversation's tab with the plan bar of shared/page/plan-bar.js under its title, drawn from Agent Plus's
      planSummary as the agents' own extensions draw it above their input box. */
   const PLAN_BAR = path.join(__dirname, '..', '..', '..', 'shared', 'page', 'plan-bar.js');
-  const barHtml = (title, summary) => {
+  const barHtml = (title, summary, lang) => {
     const nonce = require('crypto').randomBytes(16).toString('hex');
     const data = JSON.stringify(summary).replace(/</g, '\\u003c');
     return `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';"></head>`
       + `<body style="font-family: var(--vscode-font-family); color: var(--vscode-foreground)">`
       + `<h2>${String(title).replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</h2><div id="plan-bar-host" style="max-width: 680px; margin-top: 360px"></div>`
-      + `<script nonce="${nonce}">${fs.readFileSync(PLAN_BAR, 'utf8')}\nvar bar = agentPlusPlanBar.create(document, {});`
+      + `<script nonce="${nonce}">${fs.readFileSync(PLAN_BAR, 'utf8')}\nvar api = acquireVsCodeApi();`
+      + `var bar = agentPlusPlanBar.create(document, { lang: ${JSON.stringify(String(lang || 'en'))}, onSupervisor: function (t) { api.postMessage({ type: 'supervisor', target: t }); } });`
       + `document.getElementById('plan-bar-host').appendChild(bar.el); bar.update(${data});</script></body></html>`;
   };
   const sessionOfPanel = (panel) => { for (const [id, p] of panels) if (p === panel) return id; return null; };
@@ -92,6 +97,7 @@ function activate(context) {
     const panel = vscode.window.createWebviewPanel(VIEW, c ? tabTitle(id, c) : NEW_TITLE, { viewColumn: vscode.ViewColumn.Active, preserveFocus }, {});
     panel.webview.html = html(c ? c.title : NEW_TITLE);
     panels.set(id, panel);
+    panel.webview.onDidReceiveMessage((m) => { if (m && m.type === 'supervisor') state.supervisorClicks.push(m.target); });
     panel.onDidChangeViewState((e) => {
       const sid = sessionOfPanel(e.webviewPanel);
       if (sid === null || !e.webviewPanel.active) return;
@@ -108,7 +114,7 @@ function activate(context) {
     id: 'codex',
     label: 'Codex',
     extensionId: 'xnervwang.codex-plus',
-    features: ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary', 'messages'],
+    features: ['brief', 'prefill', 'sessions', 'sessionImport', 'sessionSeen', 'sessionClose', 'accountInfo', 'sessionsNotice', 'temporary', 'messages', 'stewardList'],
     logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) },
     planPath: (id) => path.join(plans, `${id}.json`),
     planDir: () => plans,
@@ -121,6 +127,8 @@ function activate(context) {
       return out;
     },
     onDidChangeConversations: changed.event,
+    stewardsOf: (sourceId, sessionId) => state.stewards[`${sourceId}:${sessionId}`] || [],
+    onDidChangeStewards: stewardsEv.event,
     reveal: async (id) => { state.revealed.push(id); return openTab(id); },
     /* configure({ canDeliver: 'tabs' }) takes messages only for a conversation with a tab open here, as an agent does. */
     canDeliver: (id) => (state.canDeliver === 'tabs' ? panels.has(id) : state.canDeliver),
@@ -285,13 +293,14 @@ function activate(context) {
       return true;
     },
     conversations: () => [...list.values()].map((c) => Object.assign({}, c)),
-    /* Draws the plan bar in the open tab of conversation `id`; false when it has no tab or no plan summary. */
-    showPlanBar(id) {
+    /* Draws the plan bar in the open tab of conversation `id`, its supervisor label in `lang`; false when it has no tab or
+       no plan summary. */
+    showPlanBar(id, lang) {
       const p = panels.get(id), c = list.get(id);
       const summary = core && typeof core.planSummary === 'function' ? core.planSummary('codex', id) : null;
       if (!p || !c || !summary) return false;
       p.webview.options = { enableScripts: true };
-      p.webview.html = barHtml(c.title, summary);
+      p.webview.html = barHtml(c.title, summary, lang);
       return true;
     },
     open: (id, opts) => openTab(id, opts),
@@ -304,6 +313,8 @@ function activate(context) {
     closeAll() { for (const p of [...panels.values()]) p.dispose(); return true; },
     tabs: () => [...panels.keys()],
     setNotice(notice) { state.notice = notice; noticeChanged.fire(); return true; },
+    /* The supervisors stewardsOf() answers with from now on, by "<sourceId>:<sessionId>". */
+    setStewards(map) { state.stewards = map || {}; stewardsEv.fire(); return true; },
     setProblem(text) { state.problem = text || ''; changed.fire(); return true; },
     configure(fields) { Object.assign(state, fields); accountEv.fire(); sessionsNoticeEv.fire(); changed.fire(); return true; },
     addOther(conversations) {
