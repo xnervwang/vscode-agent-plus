@@ -423,9 +423,10 @@ function create(host, opts = {}) {
   const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
   /* A source's page stops reporting in both cases: when this window has nothing on the screen, and when its user
-     closed the page. So a window whose page has been silent still takes another window's request for an answer, unless a window
-     that lists the conversation in its session list got a message from its page more recently, or has written no
-     `pageAt` yet: that window is then the one on the screen, as after the computer slept and a new window took over. */
+     closed the page. So a window whose page has been silent still takes another window's request for an answer,
+     unless a window that lists the conversation in its session list got a message from its page more recently, or
+     has written no `pageAt` yet: that window is then the one on the screen, as after the computer slept and a new
+     window took over. */
   const leavesAnswer = (sourceId, sessionId) => {
     const source = registry.get(sourceId);
     if (!source || !listed || drawnHere(sourceId, source)) return false;

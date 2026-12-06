@@ -120,8 +120,8 @@ var agentPlusPlanBar = (function () {
     + 'body.vscode-light [' + MARK + '],body.vscode-high-contrast-light [' + MARK + ']{--apb-tint:' + TINT.light + '%;--apb-quiet:' + TINT.light / 2 + '%}'
     + 'body.vscode-light [' + MARK + '],body.vscode-light [' + MARK + '-list],body.vscode-high-contrast-light [' + MARK + '],'
     + 'body.vscode-high-contrast-light [' + MARK + '-list]{--apb-deep-doing:' + DEEP.doing + '%;--apb-deep-discussing:' + DEEP.discussing + '%}'
-    /* On the black or white of a high contrast theme a bubble's tint barely shows, and waiting's half-strength tint least
-       of all, so each bubble there is outlined in the theme's contrast border. */
+    /* On the black or white of a high contrast theme a bubble's tint barely shows, and waiting's half-strength tint
+       least of all, so each bubble there is outlined in the theme's contrast border. */
     + 'body.vscode-high-contrast [' + MARK + '] .apb-b,body.vscode-high-contrast-light [' + MARK + '] .apb-b{border:1px solid var(--vscode-contrastBorder, transparent)}'
     + '[' + MARK + ']:hover{border-color:var(--vscode-focusBorder, #007fd4)}'
     + '[' + MARK + ']:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:-1px}'
@@ -156,8 +156,8 @@ var agentPlusPlanBar = (function () {
   var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
 
   /* The supervisor label for `sup` (supervisors in the summary), or null: { text, short, tiny, dim, target, self, list }.
-     `short`, then `tiny`, take the place of `text` when it does not fit: the lead's title alone, or the shorter forms of
-     a supervisor's own label. `target` is the lead to open, null for a label that names none; `self` is the
+     `short`, then `tiny`, take the place of `text` when it does not fit: the lead's title alone, or the shorter forms
+     of a supervisor's own label. `target` is the lead to open, null for a label that names none; `self` is the
      supervisor's { sourceId, sessionId }, for onManaged. */
   function supervisorOf(sup, compact, lang) {
     if (!sup || typeof sup !== 'object') return null;
