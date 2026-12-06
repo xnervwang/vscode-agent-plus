@@ -102,7 +102,9 @@ function startSessionList(host, opts = {}) {
       if (r && r.renameGroup) view.tell({ type: 'startRenameGroup', groupId: r.renameGroup });
     },
     /* Find Conversation: the list's conversations of every agent, by title, branch, or four or more characters of the id
-       (src/session-rules.js matches); picking one opens it. */
+       (src/session-rules.js matches); picking one opens it. The box shows each conversation's id on its detail line,
+       where VS Code highlights what was typed only while matchOnDetail is on; it is on for text that may match an id,
+       so that a part of the id typed shows where it matched, and not for shorter text, which matches titles only. */
     findConversation: () => {
       const qp = vscode.window.createQuickPick();
       qp.placeholder = 'Search titles, or four or more characters of a conversation id';
@@ -111,7 +113,13 @@ function startSessionList(host, opts = {}) {
         .map((r) => ({ label: r.title || '(untitled)', description: `${labels.get(r.sourceId) || r.sourceId}${r.archived ? ' · archived' : ''}`,
           detail: r.sessionId, key: r.key, alwaysShow: true }));
       qp.items = items('');
-      if (typeof qp.onDidChangeValue === 'function') qp.onDidChangeValue((q) => { qp.items = items(String(q || '').trim()); });
+      if (typeof qp.onDidChangeValue === 'function') {
+        qp.onDidChangeValue((typed) => {
+          const q = String(typed || '').trim();
+          qp.matchOnDetail = rules.matchesIds(q);
+          qp.items = items(q);
+        });
+      }
       qp.onDidAccept(() => { const it = qp.selectedItems[0]; qp.hide(); if (it) list.open(it.key).catch((e) => say(`find: ${(e && e.message) || e}`)); });
       qp.onDidHide(() => qp.dispose());
       qp.show();

@@ -9,8 +9,9 @@
  * written only when its value differs, so a one-row change rewrites one row.
  *
  * A row has the stripe at its start (open here, open somewhere else, closed here lately), the agent's logo with the
- * status dot at its top right, the title, its marks, and the time, which the row's buttons take the place of while it
- * is hovered.
+ * status dot at its top right, the title, its marks, the time, and last the envelope of a reply not read; the row's
+ * buttons take the place of the time and the envelope while it is hovered. While any row has an envelope, every row
+ * keeps the room for one, so that the envelopes line up, and so do the times.
  *
  * Collapsed sections, the filter, the agents hidden and the search are saved with setState, so they survive VS Code
  * dropping the page while the view is hidden. VS Code also keeps that state across a reload or a restart; the search
@@ -59,6 +60,25 @@ function chipCounts(rows, shown, narrowed, counts) {
     for (const k of Object.keys(CHIP_KEEPS)) if (CHIP_KEEPS[k](r)) out[k]++;
   }
   return out;
+}
+
+/* The relative luminance of a colour [r, g, b] in 0-255, and the contrast ratio of two colours, as WCAG defines them. */
+function luminance(c) {
+  return c.map((x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+}
+function contrastOf(a, b) { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
+/* A dimmed title is drawn in the theme's text colour `fg` mixed with the list's background `bg`. This gives the share of
+   `fg` in that mix, a whole percentage: `least`, as far as the kind of theme dims it, or the smallest share above that
+   which keeps 4.5:1 against `bg`, the contrast WCAG asks of text. Text that has less than that to begin with is not
+   dimmed. The aim is a little above 4.5, so that rounding the mix to whole values does not take it below. */
+const DIM_RATIO = 4.6;
+function dimShare(fg, bg, least) {
+  for (let p = Math.max(0, Math.ceil(least)); p < 100; p++) {
+    if (contrastOf(fg.map((v, i) => Math.round((v * p + bg[i] * (100 - p)) / 100)), bg) >= DIM_RATIO) return p;
+  }
+  return 100;
 }
 
 (function () {
@@ -174,28 +194,39 @@ function chipCounts(rows, shown, narrowed, counts) {
    * stays as readable.
    */
   const HOVER_MIN_RATIO = 1.3;
-  function fitHover() {
+  /* The theme colours named, each as [r, g, b], or null for one the theme does not set. */
+  function themeColors(...names) {
     const css = getComputedStyle(document.documentElement);
     const probe = el('span');
     probe.style.display = 'none';
     root.appendChild(probe);
-    const rgb = (name) => {
+    const out = names.map((name) => {
       if (!css.getPropertyValue(name).trim()) return null;
       probe.style.color = `var(${name})`;
       const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(probe).color);
       return m ? m.slice(1, 4).map(Number) : null;
-    };
-    const bg = rgb('--vscode-button-background'), over = rgb('--vscode-button-hoverBackground'), fg = rgb('--vscode-button-foreground');
+    });
     probe.remove();
-    const lum = (c) => c.map((x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
-      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    if (bg && (!over || ratio(bg, over) < HOVER_MIN_RATIO)) {
-      root.style.setProperty('--sl-primary-hover', `color-mix(in srgb, var(--vscode-button-background) 82%, ${fg && lum(fg) < 0.4 ? '#ffffff' : '#000000'})`);
+    return out;
+  }
+  function fitHover() {
+    const [bg, over, fg] = themeColors('--vscode-button-background', '--vscode-button-hoverBackground', '--vscode-button-foreground');
+    if (bg && (!over || contrastOf(bg, over) < HOVER_MIN_RATIO)) {
+      root.style.setProperty('--sl-primary-hover', `color-mix(in srgb, var(--vscode-button-background) 82%, ${fg && luminance(fg) < 0.4 ? '#ffffff' : '#000000'})`);
     } else root.style.removeProperty('--sl-primary-hover');
   }
-  fitHover();
-  new MutationObserver(fitHover).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+  /* --sl-dim, the share of the text colour a title keeps on a row open somewhere else: the style sheet's for the kind of
+     theme, raised by dimShare() where this theme's colours would leave the title under 4.5:1 against the list. */
+  function fitDim() {
+    const [fg, bg] = themeColors('--vscode-foreground', '--vscode-sideBar-background');
+    const least = parseFloat(getComputedStyle(document.body).getPropertyValue('--sl-dim'));
+    if (fg && bg && Number.isFinite(least)) root.style.setProperty('--sl-dim', `${dimShare(fg, bg, least)}%`);
+    else root.style.removeProperty('--sl-dim');
+  }
+  const fitTheme = () => { fitHover(); fitDim(); };
+  fitTheme();
+  new MutationObserver(fitTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+  new MutationObserver(fitTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   const chips = el('div', 'sl-chips');
   const CHIPS = [['all', 'All'], ['open', 'Open'], ['running', 'Running'], ['needs', 'Needs you'], ['pinned', 'Pinned']];
   const chipEls = new Map(CHIPS.map(([k, label]) => {
@@ -222,6 +253,8 @@ function chipCounts(rows, shown, narrowed, counts) {
   root.append(top, body, nullText, noneText, hoverBox);
 
   /* ── sections ── */
+  /* Ungrouped and Archived have no icon; their headers keep its room, so that every section's label starts in one
+     column. */
   const SECTION_ICON = { account: 'account', closed: 'history', group: 'folder' };
   function makeSection(key, kind) {
     const s = el('div', 'sl-section');
@@ -232,7 +265,7 @@ function chipCounts(rows, shown, narrowed, counts) {
     const name = el('span', 'sl-head-label');
     const count = el('span', 'sl-head-count');
     head.append(icon('chevron', 'sl-icon sl-chevron'));
-    if (SECTION_ICON[kind]) head.append(icon(SECTION_ICON[kind]));
+    head.append(SECTION_ICON[kind] ? icon(SECTION_ICON[kind]) : el('span', 'sl-head-gap'));
     head.append(name, count);
     const list = el('div', 'sl-list');
     s.append(head, list);
@@ -267,6 +300,7 @@ function chipCounts(rows, shown, narrowed, counts) {
     const meta = el('span', 'sl-meta');
     const away = el('span', 'sl-away sl-hidden');
     const time = el('span', 'sl-time');
+    const mail = el('span', 'sl-mail');
     const acts = el('span', 'sl-actions');
     const pin = button('sl-act', 'Pin', icon('pin'));
     pin.dataset.act = 'pin';
@@ -281,9 +315,9 @@ function chipCounts(rows, shown, narrowed, counts) {
     /* button() sets a title on each, and the browser would draw that tooltip over showTip's box. */
     for (const b of [pin, unpin, rename, archive, restore]) b.removeAttribute('title');
     acts.append(pin, unpin, rename, archive, restore);
-    meta.append(away, pinned, time, acts);
+    meta.append(away, pinned, time, mail, acts);
     r.append(stripe, logo, name, procs, meta);
-    r._p = { stripe, img, dot, title, marks, procs, pinned, away, time, pin, unpin, rename, archive, restore };
+    r._p = { stripe, img, dot, title, marks, procs, pinned, away, time, mail, pin, unpin, rename, archive, restore };
     r._sig = '';
     return r;
   }
@@ -310,10 +344,13 @@ function chipCounts(rows, shown, narrowed, counts) {
     r._p.title.classList.toggle('sl-tinted', !!row.color);
     const marks = [];
     if (row.steward) { const c = el('span', 'sl-crown'); c.appendChild(icon('crown')); c.title = 'A supervisor: it looks after other conversations'; marks.push(c); }
-    if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; marks.push(u); }
     for (const b of row.badges || []) { const x = el('span', b.dim ? 'sl-badge sl-dim' : 'sl-badge', b.text); if (b.tooltip) x.title = b.tooltip; marks.push(x); }
     if (row.worktree) marks.push(el('span', 'sl-badge', row.worktree));
     r._p.marks.replaceChildren(...marks);
+    if (!!row.unread !== !!r._p.mail.firstChild) {
+      if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
+      else r._p.mail.replaceChildren();
+    }
     setText(r._p.procs, row.processes ? `· ${row.processes} processes` : '');
     r._p.procs.classList.toggle('sl-hidden', !row.processes);
     r._p.pinned.classList.toggle('sl-hidden', !row.pinned);
@@ -432,6 +469,7 @@ function chipCounts(rows, shown, narrowed, counts) {
     }
     for (const [k, se] of sectionEls) if (!keys.has(k)) { se.remove(); sectionEls.delete(k); }
     for (const se of [account, ...sectionEls.values()]) se.classList.toggle('sl-open', !ui.collapsed[se.dataset.key]);
+    root.classList.toggle('sl-any-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.unread)));
     filter();
     front();
     selection = new Set([...selection].filter((k) => rowsOf(k).length));

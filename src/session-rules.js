@@ -190,8 +190,13 @@ function matches(row, query) {
   const q = String(query || '').trim().toLowerCase();
   if (!q) return true;
   if (String(row.title || '').toLowerCase().includes(q) || String(row.branch || '').toLowerCase().includes(q)) return true;
-  return q.length >= 4 && !/\s/.test(q) && String(row.sessionId || '').toLowerCase().includes(q);
+  return matchesIds(q) && String(row.sessionId || '').toLowerCase().includes(q);
+}
+/* Whether matches() looks for `query` in conversation ids too: four or more characters with no space. */
+function matchesIds(query) {
+  const q = String(query || '').trim();
+  return q.length >= 4 && !/\s/.test(q);
 }
 
 module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
-  deleteBlocker, deleteDueAt, deleteDue, matches, DAY_MS, DOTS, FILTERS };
+  deleteBlocker, deleteDueAt, deleteDue, matches, matchesIds, DAY_MS, DOTS, FILTERS };

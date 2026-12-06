@@ -95,6 +95,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         asIs(page.chipCounts(listed, (r) => r.key === 'b', true, host)), asIs(page.chipCounts([], () => true, false, undefined))],
       [host, { all: 2, open: 1, running: 1, needs: 1, pinned: 0 }, { all: 1, open: 0, running: 1, needs: 1, pinned: 1 }, { all: 0, open: 0, running: 0, needs: 0, pinned: 0 }],
       'the chips show the host\'s counts, as the badge does, until an agent is hidden or a search is on; then a chip counts the conversations still listed that it would keep, one in two sections once');
+      const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const dimmed = (fg, bg, least) => {
+        const p = page.dimShare(hex(fg), hex(bg), least);
+        const mix = hex(fg).map((v, i) => Math.round((v * p + hex(bg)[i] * (100 - p)) / 100));
+        return [p, Math.round(page.contrastOf(mix, hex(bg)) * 100) / 100];
+      };
+      eq([dimmed('cccccc', '181818', 45), dimmed('3b3b3b', 'f8f8f8', 60), dimmed('ffffff', '000000', 70), dimmed('292929', 'ffffff', 70), dimmed('8a8a8a', '202020', 45)],
+        [[59, 4.62], [72, 4.66], [70, 10.02], [70, 5.49], [99, 4.66]],
+      'a dimmed title keeps 4.5:1: Dark Modern and Light Modern dim it less than their shares of 45% and 60%, the high contrast themes keep their 70%, and text with little contrast to begin with is hardly dimmed');
+      eq([Math.round(page.contrastOf([255, 255, 255], [0, 0, 0]) * 100) / 100, page.contrastOf([24, 24, 24], [24, 24, 24])], [21, 1], 'contrastOf() gives 21 for white on black and 1 for a colour on itself');
     }
     view.say({ kind: 'ready' });
     await wait(0);
@@ -202,12 +212,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     s.commands.findConversation();
     await wait(0);
     const first = qp.items.map((i) => i.label);
+    const detailAtFirst = qp.matchOnDetail;
+    qp.type('ask');
+    const detailShort = qp.matchOnDetail;
     qp.type('answ');
     const typed = qp.items.map((i) => [i.label, i.description, i.detail]);
+    const detailLong = qp.matchOnDetail;
     qp.accept(qp.items[0]);
     await wait(0);
     eq([first, typed, qp.hidden], [['answered', 'asks', 'old'].sort((a, b) => (a === 'old') - (b === 'old')), [['answered', 'Codex', 'answered']], true],
       'Find Conversation shows the conversations newest first, narrows them to titles or ids holding what is typed, and closes when one is picked');
+    eq([detailAtFirst, detailShort, detailLong], [false, false, true],
+      'and VS Code matches, and so highlights, what is typed on the id line only once it is long enough to be looked for in ids');
     const nowhere = await s.commands.newTemporaryConversation();
     const told = control.state.said.find((x) => /can start temporary conversations/.test(x.message));
     eq([nowhere, !!told && told.stamp !== ''], ['nowhere', true],
