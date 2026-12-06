@@ -1250,7 +1250,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   const barColours = (f) => f.evaluate(() => {
     const bar = document.querySelector('[data-agent-plus-plan-bar]'), cs = (e) => (e ? getComputedStyle(e) : null);
     const bubbles = {};
-    for (const b of bar.querySelectorAll('.apb-b')) bubbles[b.dataset.state] = { icon: cs(b.querySelector('.apb-icon')).color, fill: cs(b).backgroundColor };
+    for (const b of bar.querySelectorAll('.apb-b')) bubbles[b.dataset.state] = { icon: cs(b.querySelector('.apb-icon')).color, fill: cs(b).backgroundColor, edge: cs(b).borderTopColor, edgeWidth: cs(b).borderTopWidth };
     const q = bar.querySelector('.apb-q'), list = document.querySelector('[data-agent-plus-plan-bar-list]');
     const listed = {};
     for (const li of list ? list.querySelectorAll('.apb-li') : []) listed[li.textContent.replace(/^\d+ /, '')] = cs(li.querySelector('.apb-icon')).color;
@@ -1273,6 +1273,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   const greyish = (c) => !!c && Math.max(...c) - Math.min(...c) <= 16;
   const lum = (c) => c.map((x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
+  const hue = (c) => { const [r, g, b] = c.map((v) => v / 255), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); if (!d) return 0;
+    const h = hi === r ? ((g - b) / d) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
 
   await step('plan-bar-colours', async () => {
     writeBarPlan();
@@ -1310,8 +1312,18 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           `${name}: the waiting bubble is a neutral grey, while doing and discussing keep their colours`, { waiting: icon('waiting'), doing: icon('doing'), discussing: icon('discussing') });
         check(pairs.every((p) => p[2] >= 60), `${name}: no two bubbles' icons are close in colour`, pairs);
         const fill = c.ask ? over(c.ask.fill, c.under) : null, words = c.ask ? over(c.ask.text, [c.ask.fill]) : null;
-        check(!!fill && apart(fill, icon('discussing')) <= 2 && ratio(words, fill) >= 4.5,
-          `${name}: "to decide" has the discussing bubble's amber as its fill, with words easy to read on it`, { fill, discussing: icon('discussing'), words, contrast: fill && words ? ratio(words, fill) : null });
+        const light = name === THEMES.light || name === THEMES.hcLight, amber = icon('discussing');
+        check(!!fill && (apart(fill, amber) <= 2 || (light && Math.abs(hue(fill) - hue(amber)) <= 3 && lum(amber) < lum(fill))) && ratio(words, fill) >= 4.5,
+          `${name}: "to decide" has the discussing bubble's amber as its fill (the bubble's icon a darker shade of it in a light theme), with words easy to read on it`,
+          { fill, discussing: amber, words, contrast: fill && words ? ratio(words, fill) : null });
+        /* An icon is drawn over its own bubble's tint, which lies over the bar. */
+        const own = states.map((s) => { const b = c.bubbles[s], tint = b ? over(b.fill, c.under) : null;
+          return [s, tint ? ratio(over(b.icon, [`rgb(${tint.join(', ')})`]), tint) : 0]; });
+        check(own.every((x) => x[1] >= 3), `${name}: each bubble's icon stands out from the bubble's own tint at 3:1 or more`, own);
+        const hc = name === THEMES.hcDark || name === THEMES.hcLight, base = over(c.under[0], c.under.slice(1));
+        const edges = states.map((s) => c.bubbles[s] && [s, c.bubbles[s].edgeWidth, ratio(over(c.bubbles[s].edge, c.under), base)]);
+        check(edges.every((x) => !!x && (hc ? x[1] === '1px' && x[2] >= 3 : x[1] === '0px')),
+          hc ? `${name}: each bubble is outlined in the theme's contrast border, so the faint tint of waiting does not leave it lost on the bar` : `${name}: the bubbles have no outline`, edges);
         const waitRow = over(c.listed['Wait for the CI run'], c.under), parkRow = over(c.listed['Port to Windows'], c.under), askRow = over(c.listed['Pick the grey'], c.under);
         check(greyish(waitRow) && greyish(parkRow) && apart(waitRow, parkRow) >= 10,
           `${name}: in the bar's hover list the waiting row's clock and the parked row's pause are both grey, the parked one fainter`, { waitRow, parkRow, apart: apart(waitRow, parkRow) });
@@ -1328,7 +1340,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const start = narrow === true ? 'a list icon, without the word Plan since this bar is narrow' : narrow === false ? 'a list icon and the word Plan' : 'a list icon (and the word Plan where the bar is wide enough)';
         const ask = narrow === true ? 'a solid amber pill with a question mark and 1, without to decide since the bar is narrow'
           : narrow === false ? 'a solid amber pill with a question mark and 1 to decide' : 'a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar)';
-        return { pointer: true, expect: `The plan bar in the ${name} theme, one line: ${start}, then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), ${clockOf(name)} (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right ${ask}, its words easy to read. The four bubbles are easy to tell apart by colour, ${light ? '' : 'the grey clock reads as quiet next to the others, '}and only the discussing bubble and the question pill share the amber. Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is ${light ? 'as dark as the row titles' : 'grey'}, the pause of Port to Windows a fainter grey${name === THEMES.hcDark || name === THEMES.hcLight ? ' (in a high contrast theme only a little fainter)' : ''}, and Pick the grey has an amber question mark.` };
+        return { pointer: true, expect: `The plan bar in the ${name} theme, one line: ${start}, then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), ${clockOf(name)} (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right ${ask}, its words easy to read. The four bubbles are easy to tell apart by colour, ${light ? '' : 'the grey clock reads as quiet next to the others, '}and only the discussing bubble and the question pill share the amber${light || name === THEMES.hcLight ? ' (the bubble\'s icons a little darker than the pill)' : ''}.${name === THEMES.hcDark || name === THEMES.hcLight ? ' Each of the four bubbles is outlined in the theme\'s contrast border colour, so even the faint waiting one is plainly a pill.' : ''} Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is ${light ? 'as dark as the row titles' : 'grey'}, the pause of Port to Windows a fainter grey${name === THEMES.hcDark || name === THEMES.hcLight ? ' (in a high contrast theme only a little fainter)' : ''}, and Pick the grey has an amber question mark.` };
       };
       let box = await barIn(THEMES.dark);
       await look('plan-bar-dark', barLook(THEMES.dark), box);
