@@ -591,12 +591,12 @@ The session list is a webview view in an activity bar container of Agent Plus's 
 | `kind` | `'user'` (the default), `'background'` (a run nobody watches: `claude -p`, `claude --bg`, `codex exec`, `opencode run`), `'subagent'`, or `'empty'` (a conversation with no message yet). A source marks one `'background'` or `'subagent'` when it can tell; the list hides all but `'user'` while `agentPlus.sessions.hideBackground` is on |
 | `parentId` | For a sub-agent or a background run, the conversation that started it, when known. Shown indented under it while background conversations are shown |
 | `branch` | Its git branch, when known |
-| `worktree` | The worktree's name when `cwd` is a git worktree of the project rather than one of the workspace folders |
+| `worktree` | The worktree's name when `cwd` is a git worktree of the project rather than one of the workspace folders. The row shows it as a badge after the title, and its hover as `Worktree: <name>` |
 | `activity`, `waitingFor`, `running` | As for Conversations. A stopped conversation may leave them out |
 | `detail` | `false` while the source has not read the conversation's state: the row shows no dot and no envelope until it has (see `wantSessionDetail`). Defaults to `true` |
 | `elsewhere` | Optional array of the other places where the conversation is open or runs: `[{ kind, label, detail, running }]`, `kind` being `'vscode'`, `'terminal'`, `'desktop'`, `'exec'` or `'other'`, `label` a few words ("terminal pts/3 in ~/proj"), `detail` lines for the hover (process id, folder, how it was started), `running` whether a turn runs there. The core finds the VS Code windows that write window entries itself (Open elsewhere); `'vscode'` is for one the source can tell is a VS Code window and the core cannot see, and the core drops it when it sees one |
 | `processes` | Optional. How many processes have the conversation open, when the source can count them; more than one is drawn as a warning |
-| `badges` | Optional array of the source's own marks after the title, `[{ text, tooltip, dim }]`, at most 2 |
+| `badges` | Optional array of the source's own marks after the title, `[{ text, tooltip, dim }]`, at most 2. The row's hover has a line for each, its tooltip or, without one, its text. A row with no room for a badge beside its title cut to a few letters leaves the badge out whole rather than cutting it |
 | `actions` | Optional array of the `own` action ids (see `sessionActions`) that apply to this row now |
 | `hover` | Optional array of extra lines for the row's hover, at most 6, such as what is still running after its turn |
 | `steward` | As for Conversations |

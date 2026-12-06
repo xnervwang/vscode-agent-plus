@@ -2023,7 +2023,34 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     section: r.closest('.sl-section').dataset.key, label: r.closest('.sl-section').querySelector('.sl-head-label').textContent, dot: r.dataset.dot,
     stripe: r.dataset.stripe, dim: r.classList.contains('sl-elsewhere'), shown: !!r.offsetParent && !r.closest('.sl-hidden'),
     pinned: !r.querySelector('.sl-pinned').classList.contains('sl-hidden'), color: r.querySelector('.sl-title').style.color, indent: r.style.paddingLeft,
-    marks: r.querySelector('.sl-marks').textContent })));
+    marks: [...r.querySelectorAll('.sl-marks, .sl-procs')].map((x) => x.textContent).join(' ') })));
+  /* For each row of an open section: whether each badge is whole on the row's line, left out (wrapped below the line,
+     out of view) or cut; whether the count of processes is whole; whether the first mark left out is one that would
+     not fit beside the title at its narrowest; and the room left unused at the end of the line, after the title and
+     the marks on it. */
+  const slMarkStates = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section.sl-open:not([data-key="closed"]) .sl-row')].filter((r) => r.offsetParent).map((r) => {
+    const line = r.querySelector('.sl-name').getBoundingClientRect(), t = r.querySelector('.sl-title'), tb = t.getBoundingClientRect();
+    const state = (m) => {
+      const b = m.getBoundingClientRect();
+      if (b.top >= line.bottom - 0.5 || b.bottom <= line.top + 0.5 || b.left >= line.right - 0.5 || b.right <= line.left + 0.5) return 'out';
+      const inside = b.top >= line.top - 0.5 && b.bottom <= line.bottom + 0.5 && b.left >= line.left - 0.5 && b.right <= line.right + 0.5;
+      return inside && m.scrollWidth <= m.clientWidth + 1 ? 'whole' : 'cut';
+    };
+    const outer = (m) => m.getBoundingClientRect().width + parseFloat(getComputedStyle(m).marginLeft);
+    const marks = [...r.querySelectorAll('.sl-marks > *')].map((m) => ({ m, s: state(m) }));
+    const on = marks.filter((x) => x.s !== 'out'), out = marks.find((x) => x.s === 'out');
+    const min = parseFloat(getComputedStyle(t).minWidth), text = t.querySelector('.sl-title-main') || t;
+    const p = r.querySelector('.sl-procs:not(.sl-hidden)');
+    return { title: t.textContent, badges: [...r.querySelectorAll('.sl-badge')].map((b) => [b.textContent, state(b)]),
+      procs: p ? { text: p.textContent, whole: p.getBoundingClientRect().width > 0 && p.scrollWidth <= p.clientWidth + 1 } : null,
+      titleCut: text.scrollWidth > text.clientWidth + 1, titleWidth: Math.round(tb.width), titleMin: Math.round(min),
+      outFor: out ? line.width - min - on.reduce((n, x) => n + outer(x.m), 0) < outer(out.m) + 0.5 : null,
+      unused: Math.round(line.right - Math.max(tb.right, ...on.map((x) => x.m.getBoundingClientRect().right))) };
+  }));
+  /* What is wrong in those states: a badge cut, a count of processes cut, a mark left out though it would have fitted,
+     or a title cut short beside room left unused. */
+  const slMarkFaults = (states) => states.filter((s) => s.badges.some((b) => b[1] === 'cut') || (s.procs && !s.procs.whole) || s.outFor === false
+    || (s.titleCut && s.unused > 1));
   const slWait = (fn, ms = 15000) => until(async () => { const r = await slRows().catch(() => null); return r && fn(r) ? r : null; }, ms, 300);
   const slFind = (rows, title, section) => (rows || []).find((r) => r.title === title && (!section || r.section === section));
   const slRowLoc = (title, section) => sl.locator(section ? `.sl-section[data-key="${section}"] .sl-row` : '.sl-section:not([data-key="closed"]) .sl-row')
@@ -2198,6 +2225,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const weeks = slFind(rows, SLT.weeks) || {};
     check(/feature-x/.test(weeks.marks || '') && /· 2 processes/.test(weeks.marks || '') && !/processes/.test((slFind(rows, SLT.quiet) || {}).marks || ''),
       'a conversation in a git worktree has the worktree\'s name on its row, and one open in two processes at once shows the count on its row', weeks);
+    const wide = (await slMarkStates()).find((s) => s.title === SLT.weeks);
+    check(!!wide && sameList(wide.badges, [['feature-x', 'whole']]) && !!wide.procs && wide.procs.text === '· 2 processes' && wide.procs.whole,
+      'in a side bar of the usual width that row shows both, the feature-x badge and the · 2 processes, whole', wide);
     const archived = slFind(rows, SLT.ocOld, 'archived');
     check(!!archived, 'what the agent had archived is imported as archived, the first time the list sees that agent', rows.filter((r) => r.section === 'archived'));
     const ungrouped = rows.filter((r) => r.section === 'ungrouped').map((r) => r.title);
@@ -2288,6 +2318,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     const over = await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r.offsetParent && r.scrollWidth > r.clientWidth + 1)
       .map((r) => [r.querySelector('.sl-title').textContent, r.scrollWidth, r.clientWidth]));
     check(!over.length, 'in a narrow side bar every row still fits, its title cut short', over);
+    /* Quiet for three weeks has a worktree badge and a count of processes, more than fits beside its title here. */
+    const narrowMarks = await slMarkStates();
+    const narrowWeeks = narrowMarks.find((s) => s.title === SLT.weeks);
+    check(!!narrowWeeks && !!narrowWeeks.procs && narrowWeeks.procs.text === '· 2 processes' && narrowWeeks.procs.whole
+      && narrowWeeks.badges.length === 1 && ['whole', 'out'].includes(narrowWeeks.badges[0][1]),
+    'in a narrow side bar a row with a worktree badge keeps its red · 2 processes whole, and shows the badge whole or leaves it out, not cut to a letter or two', narrowWeeks);
+    check(!slMarkFaults(narrowMarks).length,
+      'and no row cuts a badge or its count of processes; a badge is left out only where it would not fit beside the shortest title, and the title takes back its room', slMarkFaults(narrowMarks));
     const tight = await sl.evaluate(() => { const b = document.querySelector('.sl-new'), p = b.querySelector('.sl-new-half.sl-primary span'), o = b.querySelector('.sl-new-half:not(.sl-primary) .sl-place');
       return { tight: b.classList.contains('sl-tight'), whole: !!p && p.scrollWidth <= p.clientWidth + 1, icon: !!o && getComputedStyle(o).display !== 'none',
         bar: [b.scrollWidth, b.clientWidth] }; });
@@ -2316,7 +2354,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const root = document.getElementById('root');
       if (r) root.scrollTop += r.getBoundingClientRect().top - root.getBoundingClientRect().top - root.clientHeight / 2; }, forkTitle);
     await sleep(300);
-    await look('sessions-fork-narrow', { expect: `The list in the same narrow side bar. The row that read ${SLT.quiet} now has a much longer title: it shows its start, an ellipsis and the whole of (fork), then the time at the right. Nothing overlaps.` },
+    await look('sessions-fork-narrow', { expect: `The list in the same narrow side bar. The row that read ${SLT.quiet} now has a much longer title: it shows its start, an ellipsis and the whole of (fork), then the time at the right. Further down, ${SLT.weeks} shows the start of its title and an ellipsis, then the red · 2 processes whole, before the time; its grey feature-x badge is either whole or not there at all, with no letter or rounded end of it left between the title and the count. Nothing overlaps.` },
       sidebarBox());
     await patch('sl-quiet', { title: SLT.quiet });
     check(!!await slWait((r) => r.some((x) => x.title === SLT.quiet)), 'and its title is put back');
@@ -2780,26 +2818,21 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await toView([SLT.quiet, SLT.month, SLT.weeks]);
     const column = await until(async () => { const p = await pinsAt(); return p.every(Boolean) && /^\d+m$/.test(p[0][0]) && p[1][0] === '4d' && p[2][0] === '21d' && p; }, 8000, 300) || await pinsAt();
     await sleep(300);
-    await look('sessions-pin-column', { expect: 'Three rows of Ungrouped are pinned, each in its place by its time: Nothing going on (a few minutes, such as 9m), and after Claude Code, stopped, the last two rows Quiet for a month (4d) and Quiet for three weeks (21d). Their purple pins stand in one column whether the time after the pin is two or three characters wide. On Quiet for three weeks, whose title is cut short, the red · 2 processes is whole before its pin; the feature-x badge may be cut instead.' }, sidebarBox());
+    await look('sessions-pin-column', { expect: 'Three rows of Ungrouped are pinned, each in its place by its time: Nothing going on (a few minutes, such as 9m), and after Claude Code, stopped, the last two rows Quiet for a month (4d) and Quiet for three weeks (21d). Their purple pins stand in one column whether the time after the pin is two or three characters wide. On Quiet for three weeks, whose title is cut short, the red · 2 processes is whole before its pin; the feature-x badge is either whole or left out altogether, never cut.' }, sidebarBox());
     check(column.every(Boolean) && new Set(column.map((x) => x && x[1])).size === 1, 'the three pins are at the same x', column);
     /* The pinned row with a worktree badge, whose title is cut short, still shows its whole count of processes. */
     const procs = await sl.evaluate((t) => {
       const r = [...document.querySelectorAll('.sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
-      const p = r && r.querySelector('.sl-procs'), m = r && r.querySelector('.sl-marks');
-      if (!p || !m) return null;
-      const pr = p.getBoundingClientRect(), mr = m.getBoundingClientRect();
-      return { text: p.textContent, right: Math.round(pr.right), marksRight: Math.round(mr.right), whole: p.scrollWidth <= p.clientWidth + 1 };
+      const p = r && r.querySelector('.sl-procs'), pin = r && r.querySelector('.sl-pinned');
+      if (!p || !pin) return null;
+      const pr = p.getBoundingClientRect();
+      return { text: p.textContent, right: Math.round(pr.right), pinLeft: Math.round(pin.getBoundingClientRect().left), whole: p.scrollWidth <= p.clientWidth + 1 };
     }, SLT.weeks);
-    check(!!procs && procs.text === '· 2 processes' && procs.whole && procs.right <= procs.marksRight + 1,
+    check(!!procs && procs.text === '· 2 processes' && procs.whole && procs.right <= procs.pinLeft + 1,
       'a pinned row whose title is cut short keeps its · 2 processes whole before the pin; its badge gives way instead', procs);
-    const early = await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].map((r) => {
-      const t = r.querySelector('.sl-title');
-      const cut = [...r.querySelectorAll('.sl-badge')].filter((b) => b.scrollWidth > b.clientWidth + 1);
-      if (!t || !cut.length) return null;
-      const width = t.getBoundingClientRect().width, min = parseFloat(getComputedStyle(t).minWidth);
-      return width > min + 1 ? { title: t.textContent, width: Math.round(width), min, badge: cut[0].textContent } : null;
-    }).filter(Boolean));
-    check(!early.length, 'a badge is cut only once its row\'s title is down to its narrowest', early);
+    const pinnedMarks = await slMarkStates();
+    check(!slMarkFaults(pinnedMarks).length,
+      'no row cuts a badge or its count of processes; a badge is left out only where it would not fit beside the shortest title, and the title takes back its room', slMarkFaults(pinnedMarks));
     await sl.locator('.sl-chip[data-chip="pinned"]').click();
     const pinnedOnly = await slWait((r) => sameList(r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title).sort(), [SLT.quiet, SLT.month, SLT.weeks].sort()) && r);
     const pinChip = await sl.evaluate(() => { const c = [...document.querySelectorAll('.sl-chip')]; const p = c.find((x) => x.dataset.chip === 'pinned');

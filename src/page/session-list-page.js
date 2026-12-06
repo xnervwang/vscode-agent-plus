@@ -256,8 +256,11 @@ function chipCounts(rows, shown, narrowed, counts) {
     const img = el('img', 'sl-logo-img');
     const dot = el('span', 'sl-dot');
     logo.append(img, dot);
+    const name = el('span', 'sl-name');
     const title = el('span', 'sl-title');
     const marks = el('span', 'sl-marks');
+    name.append(title, marks);
+    const procs = el('span', 'sl-procs sl-hidden');
     const pinned = el('span', 'sl-pinned');
     pinned.appendChild(icon('pin'));
     pinned.title = 'Pinned: kept from being archived or deleted on its own';
@@ -279,8 +282,8 @@ function chipCounts(rows, shown, narrowed, counts) {
     for (const b of [pin, unpin, rename, archive, restore]) b.removeAttribute('title');
     acts.append(pin, unpin, rename, archive, restore);
     meta.append(away, pinned, time, acts);
-    r.append(stripe, logo, title, marks, meta);
-    r._p = { stripe, img, dot, title, marks, pinned, away, time, pin, unpin, rename, archive, restore };
+    r.append(stripe, logo, name, procs, meta);
+    r._p = { stripe, img, dot, title, marks, procs, pinned, away, time, pin, unpin, rename, archive, restore };
     r._sig = '';
     return r;
   }
@@ -310,8 +313,9 @@ function chipCounts(rows, shown, narrowed, counts) {
     if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; marks.push(u); }
     for (const b of row.badges || []) { const x = el('span', b.dim ? 'sl-badge sl-dim' : 'sl-badge', b.text); if (b.tooltip) x.title = b.tooltip; marks.push(x); }
     if (row.worktree) marks.push(el('span', 'sl-badge', row.worktree));
-    if (row.processes) marks.push(el('span', 'sl-procs', `· ${row.processes} processes`));
     r._p.marks.replaceChildren(...marks);
+    setText(r._p.procs, row.processes ? `· ${row.processes} processes` : '');
+    r._p.procs.classList.toggle('sl-hidden', !row.processes);
     r._p.pinned.classList.toggle('sl-hidden', !row.pinned);
     r._p.away.classList.toggle('sl-hidden', !row.away);
     if (row.away && r._p.away.dataset.away !== row.away) {
