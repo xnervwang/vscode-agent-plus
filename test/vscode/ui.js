@@ -1522,6 +1522,17 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const box = await barBox(got.f, false);
         if (box) { await page.mouse.move(box.x + 20, Math.max(0, box.y - 80)); await sleep(200); }
         await look('plan-bar-supervisor-manages-narrow', { expect: 'A narrow plan bar of a supervisor\'s own conversation, with no hover list: a list icon without the word Plan, its bubbles and a solid amber pill with a question mark and 1, then at its right end a compass and Lead 2 · Obs 1, or L2 · O1 where the bar has no room for that, shown whole with no ellipsis, and no arrow.' }, box);
+        /* A little wider and still under the compact width, where the short form has room again. */
+        await got.f.evaluate(() => { document.getElementById('plan-bar-host').style.maxWidth = '396px'; });
+        const roomier = await until(() => got.f.evaluate(() => {
+          const b = document.querySelector('[data-agent-plus-plan-bar]'), t = b && b.querySelector('.apb-sup .apb-text');
+          return b && t && b.getAttribute('data-compact') === '1' && b.getBoundingClientRect().width > 390
+            ? { text: t.textContent, whole: t.scrollWidth <= t.clientWidth + 1 } : null;
+        }), 5000, 200).catch(() => null);
+        check(!!roomier && (roomier.text === 'Lead 2 · Obs 1' || roomier.text === 'L2 · O1') && roomier.whole === true,
+          'a compact bar a little wider still shows its label whole, "Lead 2 · Obs 1" where that fits', roomier);
+        await look('plan-bar-supervisor-manages-short', { expect: 'The same narrow plan bar a little wider, still with no word Plan and no arrow: at its right end a compass and Lead 2 · Obs 1, shown whole with no ellipsis (L2 · O1 only where the bar has no room for that).' },
+          await barBox(got.f, false));
       }
       await src('return src.setManaged(arg);', {});
       await src('return src.setShown(arg);', []);
@@ -2300,8 +2311,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }, forkTitle), 15000, 300);
     check(!!fork && fork.split && fork.cut && fork.end === ' (fork)' && fork.whole && fork.fits,
       'cut short in the narrow list, a fork\'s title keeps the (fork) its agent added in view after the ellipsis, so it does not read like the conversation it came from', fork);
+    /* Only the list scrolls: scrollIntoView would also scroll the page around it, which stays scrolled for the steps after. */
     await sl.evaluate((t) => { const r = [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
-      if (r) r.scrollIntoView({ block: 'center' }); }, forkTitle);
+      const root = document.getElementById('root');
+      if (r) root.scrollTop += r.getBoundingClientRect().top - root.getBoundingClientRect().top - root.clientHeight / 2; }, forkTitle);
     await sleep(300);
     await look('sessions-fork-narrow', { expect: `The list in the same narrow side bar. The row that read ${SLT.quiet} now has a much longer title: it shows the start of it, an ellipsis, and then (fork) whole, before the time at the right. Nothing overlaps.` },
       sidebarBox());
