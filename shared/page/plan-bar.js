@@ -448,8 +448,6 @@ var agentPlusPlanBar = (function () {
       if (list) showList();
       fitLabel();
     }
-    /* A label that does not fit leaves out the word before the lead's title, or takes the shorter forms of a
-       supervisor's own label in turn, and only then ends in an ellipsis. */
     function fitLabel() {
       if (!supText || !supText.short) return;
       var over = function () { try { return supText.el.scrollWidth > supText.el.clientWidth + 1; } catch (e) { return false; } };

@@ -117,8 +117,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([first, Object.isFrozen(first.observing[0]), asked.third, asked.codex],
     [{ lead: null, observers: [], leading: [{ sourceId: 'codex', sessionId: 'far', title: 'Far away', open: true }],
       observing: [{ sourceId: 'codex', sessionId: 'gone', title: '', open: false }], manages: 2, self: { sourceId: 'claude-code', sessionId: SUP } }, true, 0, 0],
-    'a supervisor\'s list is what the first source with \'stewardManaged\' gives, before any list pass, its titles trimmed and `open` '
-      + 'from the window entries; no other source is asked');
+    'before any list pass, a supervisor\'s list is what the first source with \'stewardManaged\' gives, with titles trimmed and `open` '
+      + 'taken from the window entries; no other source is asked');
 
   answer = { leads: [], observes: [{ sourceId: 'codex', sessionId: 'far', title: 'Far away' }] };
   for (const fn of [...heard2]) fn();

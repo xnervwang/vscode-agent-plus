@@ -557,7 +557,7 @@ function chipCounts(rows, shown, narrowed, counts) {
     if (row.title.toLowerCase().includes(s) || (row.branch && row.branch.toLowerCase().includes(s))) return true;
     return s.length >= 4 && !/\s/.test(s) && row.id.toLowerCase().includes(s);
   }
-  /* Whether a row's agent is shown and it matches the search, whatever chip is chosen. */
+  /* Whether a row is shown with the All chip: its agent is not hidden and it matches the search. */
   function inView(row) {
     if (ui.hidden[row.s]) return false;
     const q = term();
