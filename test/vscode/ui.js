@@ -2249,10 +2249,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }, forkTitle), 15000, 300);
     check(!!fork && fork.split && fork.cut && fork.end === ' (fork)' && fork.whole && fork.fits,
       'cut short in the narrow list, a fork\'s title keeps the (fork) its agent added in view after the ellipsis, so it does not read like the conversation it came from', fork);
+    await sl.evaluate((t) => { const r = [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+      if (r) r.scrollIntoView({ block: 'center' }); }, forkTitle);
+    await sleep(300);
     await look('sessions-fork-narrow', { expect: `The list in the same narrow side bar. The row that read ${SLT.quiet} now has a much longer title: it shows the start of it, an ellipsis, and then (fork) whole, before the time at the right. Nothing overlaps.` },
       sidebarBox());
     await patch('sl-quiet', { title: SLT.quiet });
     check(!!await slWait((r) => r.some((x) => x.title === SLT.quiet)), 'and its title is put back');
+    await sl.evaluate(() => { document.getElementById('root').scrollTop = 0; });
     await sideBarWidth(420);
   });
 
@@ -3125,14 +3129,22 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('sessions-search', async () => {
     needs('sessions-rows');
     await showSessions('agentPlus.sessions');
+    /* Archived starts collapsed; in a whole run sessions-actions has opened it by now, and renamed the unread
+       conversation, so the picture names that row as it reads. */
+    const archivedWasOpen = await slHead('Archived').evaluate((e) => e.parentElement.classList.contains('sl-open'));
+    await slOpen('Archived');
     await exec('agentPlus.searchSessions');
     await until(() => sl.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT'), 5000, 200);
     await page.keyboard.type('archive');
-    const found = await slWait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed'); return s.length >= 1 && s.every((x) => /archive/i.test(x.title)); });
+    const found = await slWait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed'); return s.length >= 2 && s.every((x) => /archive/i.test(x.title)); });
     check(!!found, 'Search keeps only the conversations whose title matches', found && found.filter((x) => x.shown).map((x) => x.title));
-    await look('sessions-search', { expect: 'A search box under the chips holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: Review the archive sweep in Ungrouped, and Archived long ago in ARCHIVED.' }, sidebarBox());
+    const searchChips = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-chip')].map((c) => [c.dataset.chip, Number(c.lastChild.textContent)])));
+    check(searchChips.all === 2, 'and while the search is on, the chip All counts the two conversations left', searchChips);
+    const kept = (found || []).find((x) => x.shown && x.section === 'ungrouped');
+    await look('sessions-search', { expect: `A search box under the chips holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: ${kept ? kept.title : SLT.unread} in Ungrouped, and Archived long ago in ARCHIVED, which is open. The chip All reads 2, and the other chips count only among those two.` }, sidebarBox());
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
+    if (!archivedWasOpen) await slHead('Archived').click();
     const closed = await until(() => sl.evaluate(() => { const b = document.querySelector('.sl-search'); return !!b && b.classList.contains('sl-hidden') && !b.offsetParent; }), 5000, 200);
     check(!!closed, 'the first Escape empties the search box, and the second closes it');
     await sl.locator('.sl-chip[data-chip="needs"]').click();
