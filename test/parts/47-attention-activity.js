@@ -68,6 +68,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   clock += 5000;
   await w.step(conv('x', 'stopped', true, 'Fix the build'), conv('y', 'working', true));
   eq(w.texts().slice(2), ['"Fix the build" finished.'], 'a conversation whose background work ends with a reply not seen is announced too');
+  {
+    const replied = (id, activity, unseen, title, ago) => Object.assign(conv(id, activity, unseen, title), { lastActiveAt: clock - ago });
+    const bw = win(path.join(tmp('late-background'), 'attention'), 'b');
+    const ends = async (id, title, ago) => {
+      await bw.step(replied(id, 'background', false, title, ago));
+      clock += 6000;
+      await bw.step(replied(id, 'stopped', true, title, ago + 6000));
+      clock += 5000;
+      await bw.step(replied(id, 'stopped', true, title, ago + 11000));
+    };
+    await ends('old', 'Nightly import', 3 * 3600e3);
+    eq([bw.texts(), bw.painted], [[], ['old:finished']],
+      'background work that ends hours after the reply, with no turn since, leaves the reply counted but not announced');
+    await ends('new', 'Quick lint', 60000);
+    eq(bw.texts(), ['"Quick lint" finished.'], 'one that ends a minute after its reply is announced');
+  }
 
   /* A turn a timer started, and not the user or a supervisor writing for them: its unread reply is counted but not
      announced, here or in another window that reads this window's file; the next turn the user starts is announced as

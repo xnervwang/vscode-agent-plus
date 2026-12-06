@@ -247,6 +247,14 @@ with no alarm set by the conversation.
 
 {{stopped-peek}}
 
+### Background work that ended without waking the conversation
+
+In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no
+turn has run since, so it has not seen how that work ended." Work the conversation started, such as a `claude -p` worker
+or a command it left running, ended without waking the conversation. If a plan row is in progress or waits on that work,
+send the conversation a message asking it to check how the work ended and carry on. If no row depends on the work,
+nothing needs doing.
+
 ### A conversation idle while a row waits
 
 In "Conversations you manage changed:", a line can say that a Claude Code conversation "has been idle for <N> minutes,

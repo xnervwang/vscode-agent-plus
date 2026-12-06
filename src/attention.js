@@ -77,6 +77,9 @@ const STABLE_MS = 5000;
 /* What a window reads in its first seconds was there before it started. */
 const WARMUP_MS = 10000;
 const REMEMBER_MS = 120000;
+/* A conversation whose background work ends with a reply older than this is not announced: the work went on long after
+   the turn, and no turn has run since to give it anything new to say. */
+const FRESH_MS = 10 * 60000;
 const HOLD_MS = 5000;
 const MAX_ITEMS = 200;
 const MAX_SEEN = 2000;
@@ -454,7 +457,8 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
       if (it.kind === 'waiting') {
         if (warm && !(was && was.kind === 'waiting' && t - was.at < REMEMBER_MS)) queue(k, it);
       } else if (it.kind === 'finished') {
-        const worked = (!!was && (was.activity === 'working' || was.activity === 'background')) || it.lastActiveAt > seenActive;
+        const lately = !(it.lastActiveAt > 0) || t - it.lastActiveAt <= FRESH_MS;
+        const worked = (!!was && (was.activity === 'working' || (was.activity === 'background' && lately))) || it.lastActiveAt > seenActive;
         if (was && was.stoppedAt) rec.stoppedAt = was.stoppedAt;
         else if (warm && (!was || was.kind !== 'finished') && (worked || it.legacy)) rec.stoppedAt = t;
         if (rec.stoppedAt) rec.byUser = it.lastTurnByUser !== false;
