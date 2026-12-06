@@ -47,11 +47,21 @@ function managedFromPass(pairs, stewardsOf, keyOf) {
 
 const WORDS = {
   en: { head: 'Supervisors: ', lead: 'lead', noLead: 'no lead', watch: 'observing: ', notOpen: 'not open', and: ', ', then: '; ', comma: ', ', mark: (w) => ` (${w})` },
-  'zh-cn': { head: '主管：', lead: '领头', noLead: '无领头', watch: '观察：', notOpen: '未打开', and: '、', then: '；', comma: '，', mark: (w) => `（${w}）` },
+  'zh-cn': { head: '主管：', lead: '监督', noLead: '无人监督', watch: '旁观：', notOpen: '未打开', and: '、', then: '；', comma: '，', mark: (w) => `（${w}）` },
+  'zh-tw': { head: '主管：', lead: '監督', noLead: '無人監督', watch: '旁觀：', notOpen: '未打開', and: '、', then: '；', comma: '，', mark: (w) => `（${w}）` },
 };
 
+/* The WORDS for VS Code's display language `editor`: Traditional Chinese for Taiwan, Hong Kong, Macau and zh-Hant,
+   Simplified Chinese for any other Chinese, English otherwise; the plan bar's langOf() (shared/page/plan-bar.js) picks
+   the same way. */
+function languageOf(editor) {
+  const s = String(editor || '');
+  if (!/^(zh|chinese)/i.test(s)) return 'en';
+  return /^zh[-_](tw|hk|mo|hant)\b/i.test(s) ? 'zh-tw' : 'zh-cn';
+}
+
 function hoverLine(list, lang) {
-  const w = WORDS[lang] || WORDS.en;
+  const w = WORDS[languageOf(lang)];
   const all = Array.isArray(list) ? list.filter((s) => s && s.sessionId) : [];
   if (!all.length) return '';
   /* A title and its marks in one bracket, as in "Plus supervisor (lead, not open)". */
@@ -66,4 +76,4 @@ function hoverLine(list, lang) {
   return w.head + parts.join(w.then);
 }
 
-module.exports = { summaryPart, managedFromPass, hoverLine, MAX_MANAGED };
+module.exports = { summaryPart, managedFromPass, hoverLine, languageOf, MAX_MANAGED };

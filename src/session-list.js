@@ -36,7 +36,6 @@ const { sharedHome } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const noticeTime = require('./notice-time');
 const supervisorLabel = require('./supervisor-label');
-const conversationsText = require('./conversations-text');
 /* How long ago, as Claude Code's own session list writes it: now, then whole minutes, hours, days, months of 30 days
    and years. The same rule as agentPlusKit.age in shared/page/kit.js, which the package does not carry. */
 function age(ms, now) {
@@ -1034,7 +1033,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     let list = [];
     try { list = host.stewards(r.sourceId, r.sessionId); } catch (_) { return ''; }
     if (!Array.isArray(list) || !list.length) return '';
-    return supervisorLabel.hoverLine(list, conversationsText.language(host.language ? host.language() : ''));
+    return supervisorLabel.hoverLine(list, host.language ? host.language() : '');
   };
 
   /* `per` is what buildModel works out once for the whole model: each source's caps, label and whether it starts

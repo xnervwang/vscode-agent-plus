@@ -373,8 +373,25 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a supervised row\'s hover names its supervisors, lead first, and an unsupervised row has no such line');
     lang = 'zh-cn';
     await list.refresh();
-    eq(line('Watched'), ['\u4e3b\u7ba1\uff1aThe supervisor\uff08\u9886\u5934\uff09\uff1b\u89c2\u5bdf\uff1aNight watch\uff08\u672a\u6253\u5f00\uff09'],
+    eq(line('Watched'), ['\u4e3b\u7ba1\uff1aThe supervisor\uff08\u76d1\u7763\uff09\uff1b\u65c1\u89c2\uff1aNight watch\uff08\u672a\u6253\u5f00\uff09'],
       'in VS Code\'s display language');
+    const traditional = [];
+    for (const l of ['zh-tw', 'zh-hk']) { lang = l; await list.refresh(); traditional.push(line('Watched')[0]); }
+    eq(traditional, ['\u4e3b\u7ba1\uff1aThe supervisor\uff08\u76e3\u7763\uff09\uff1b\u65c1\u89c0\uff1aNight watch\uff08\u672a\u6253\u958b\uff09', '\u4e3b\u7ba1\uff1aThe supervisor\uff08\u76e3\u7763\uff09\uff1b\u65c1\u89c0\uff1aNight watch\uff08\u672a\u6253\u958b\uff09'],
+      'in Traditional Chinese for Taiwan and Hong Kong');
+    const { languageOf } = require(path.join(root, 'src', 'supervisor-label.js'));
+    const planBar = require(path.join(root, 'shared', 'page', 'plan-bar.js'));
+    const tried = ['zh-tw', 'zh-TW', 'zh-hk', 'zh-mo', 'zh-Hant', 'zh-Hant-TW', 'zh_TW', 'zh', 'zh-cn', 'zh-Hans', 'zh-sg', 'chinese', 'en', 'ja', ''];
+    eq(tried.map((l) => languageOf(l)), tried.map((l) => ({ en: 'en', zh: 'zh-cn', 'zh-tw': 'zh-tw' })[planBar.langOf(l)]),
+      'the hover line picks Traditional or Simplified Chinese for the same display languages as the plan bar');
+    named.w = [named.w[1]];
+    lang = 'zh-tw';
+    await list.refresh();
+    eq(line('Watched'), ['\u4e3b\u7ba1\uff1a\u7121\u4eba\u76e3\u7763\uff1b\u65c1\u89c0\uff1aNight watch\uff08\u672a\u6253\u958b\uff09'], 'and with no lead, \u7121\u4eba\u76e3\u7763');
+    lang = 'zh-cn';
+    await list.refresh();
+    eq(line('Watched'), ['\u4e3b\u7ba1\uff1a\u65e0\u4eba\u76d1\u7763\uff1b\u65c1\u89c2\uff1aNight watch\uff08\u672a\u6253\u5f00\uff09'], 'or \u65e0\u4eba\u76d1\u7763 in Simplified Chinese');
+    named.w = [{ sourceId: 'claude-code', sessionId: 's1', title: 'The supervisor', open: true, lead: true }, named.w[0]];
     named.w = [named.w[1]];
     lang = 'en';
     await list.refresh();

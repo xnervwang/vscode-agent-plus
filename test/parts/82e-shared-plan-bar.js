@@ -132,16 +132,28 @@ module.exports = async ({ eq, root, wait }) => {
   {
     const css = (text.match(/var CSS = ([\s\S]*?);\n/) || [])[1] || '';
     eq([/\]\{display:flex[^}]*height:26px[^}]*overflow:hidden[^}]*white-space:nowrap[^}]*--apb-tint:' \+ TINT\.dark \+ '%;--apb-quiet:' \+ TINT\.dark \/ 2 \+ '%/.test(css),
-      /body\.vscode-light \[' \+ MARK \+ '\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\]\{--apb-tint:' \+ TINT\.light \+ '%;--apb-quiet:' \+ TINT\.light \/ 2 \+ '%\}/.test(css), bar.TINT.light > bar.TINT.dark,
+      /body\.vscode-light \[' \+ MARK \+ '\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\]\{--apb-tint:' \+ TINT\.light \+ '%;--apb-quiet:' \+ TINT\.light \/ 2 \+ '%;'\s*\+ '--apb-sup:' \+ SUP_FILL\.light \+ '\}/.test(css), bar.TINT.light > bar.TINT.dark,
       /\.apb-q\{' \+ pill \+ '[^}]*color:' \+ ASK_TEXT \+ ';background:' \+ ASK \+ '\}/.test(css), /'body\.vscode-high-contrast-light \.apb-q\{color:#fff\}'/.test(css),
       /body\.vscode-high-contrast \.apb-q/.test(css)],
     [true, true, true, true, true, false],
     'one line of one height; bubbles tinted more in light themes; "to decide" a solid fill with dark text, white text only in the light high contrast theme');
     eq([bar.DEEP, /body\.vscode-light \[' \+ MARK \+ '\],body\.vscode-light \[' \+ MARK \+ '-list\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\],'\s*\+ 'body\.vscode-high-contrast-light \[' \+ MARK \+ '-list\]\{--apb-deep-doing:' \+ DEEP\.doing \+ '%;--apb-deep-discussing:' \+ DEEP\.discussing \+ '%\}'/.test(css),
-      /'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-b,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-b\{border:1px solid var\(--vscode-contrastBorder, transparent\)\}'/.test(css)],
+      /'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-b,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-b,'\s*\+ 'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-sup,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-sup\{border:1px solid var\(--vscode-contrastBorder, transparent\)\}'/.test(css)],
     [{ doing: 25, discussing: 30 }, true, true],
-    'the style darkens the doing and discussing icons in light themes and outlines the bubbles in high contrast ones');
+    'the style darkens the doing and discussing icons in light themes and outlines the bubbles and the supervisor label in high contrast ones');
+    eq([bar.SUP_FILL, /--apb-quiet:' \+ TINT\.dark \/ 2 \+ '%;--apb-sup:' \+ SUP_FILL\.dark \+ '\}'/.test(css),
+      /'\.apb-sup\{' \+ pill \+ 'flex:0 1 auto;min-width:0;overflow:hidden;padding:0 8px 0 5px;background:var\(--apb-sup\)\}'/.test(css),
+      /'\.apb-q\{' \+ pill \+ 'padding:0 8px 0 5px;/.test(css), /\.apb-sup\{[^}]*color:/.test(css)],
+    [{ dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' }, true, true, true, false],
+    'the supervisor label is a capsule of the same height, corners and padding as "to decide", filled with a light grey, darker in light themes, its words in the bar\'s text colour');
   }
+  eq(['zh-TW', 'zh-tw', 'zh-HK', 'zh-mo', 'zh-Hant', 'zh-Hant-TW', 'zh_TW', 'zh', 'zh-cn', 'zh-CN', 'zh-Hans', 'zh-sg', 'chinese', 'en', 'ja', '', undefined].map((l) => bar.langOf(l)),
+    ['zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh', 'zh', 'zh', 'zh', 'zh', 'zh', 'en', 'en', 'en', 'en'],
+    'a page\'s language for Taiwan, Hong Kong, Macau or zh-Hant gets Traditional Chinese, any other Chinese Simplified Chinese, and the rest English');
+  eq([bar.model(busy, wide, false, 'zh-cn').questions, bar.model(busy, wide, false, 'zh-TW').questions, bar.model(busy, wide, false, 'en').questions,
+    bar.model(busy, narrow, false, 'zh-cn').questions, bar.model(busy, wide, false, 'zh-cn').label],
+  ['3 \u5f85\u4f60\u5b9a', '3 \u5f85\u4f60\u5b9a', '3 to decide', '3', 'Work plan: 2 doing, 2 waiting, 1 discussing, 2 to do; 3 questions wait for your answer'],
+  '"to decide" is \u5f85\u4f60\u5b9a in either Chinese, and a compact bar keeps only the number; the spoken label stays English');
 
   const doc = stand();
   const clicks = [];
@@ -271,11 +283,20 @@ module.exports = async ({ eq, root, wait }) => {
     s.language('zh-cn');
     eq(words(), '\u7ba1\u7740 1 \u4e2a\u5bf9\u8bdd', 'language() switches it to Chinese right away');
     s.update(withSup({ lead: Object.assign({}, lead, { open: false }), observers: [watcher], manages: 0 }));
-    eq([words(), dim(), s.model().lists.sup.rows.map((r) => r.text)],
-      ['\u4e3b\u7ba1\uff1aPlus supervisor', '\u672a\u6253\u5f00', ['Plus supervisor\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'Night watch\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09']],
-      'the label, "not open" and the hover list in Chinese');
+    eq([words(), dim(), s.model().lists.sup.rows.map((r) => r.text), label().lang, s.el.find('apb-q').textContent, s.el.find('apb-q').lang],
+      ['\u4e3b\u7ba1\uff1aPlus supervisor', '\u672a\u6253\u5f00', ['Plus supervisor\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09', 'Night watch\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09'], 'zh-CN', '3 \u5f85\u4f60\u5b9a', 'zh-CN'],
+      'the label, "not open", the hover list and "to decide" in Chinese, marked as Simplified Chinese');
     s.update(withSup({ lead: null, observers: [watcher], manages: 0 }));
-    eq(words(), '\u65e0\u4e3b\u7ba1\u9886\u5934', 'and no lead in Chinese');
+    eq(words(), '\u65e0\u4eba\u76d1\u7763', 'and no lead in Chinese');
+    s.language('zh-TW');
+    const twNone = words();
+    s.update(withSup({ lead: Object.assign({}, lead, { open: false }), observers: [watcher], manages: 0 }));
+    eq([twNone, words(), dim(), s.model().lists.sup.head, s.model().lists.sup.rows.map((r) => r.text), label().lang, s.el.find('apb-q').textContent, s.el.find('apb-q').lang],
+      ['\u7121\u4eba\u76e3\u7763', '\u4e3b\u7ba1\uff1aPlus supervisor', '\u672a\u6253\u958b', '\u9019\u500b\u5c0d\u8a71\u7684\u4e3b\u7ba1', ['Plus supervisor\uff08\u76e3\u7763\uff0c\u672a\u6253\u958b\uff09', 'Night watch\uff08\u65c1\u89c0\uff0c\u672a\u6253\u958b\uff09'], 'zh-TW', '3 \u5f85\u4f60\u5b9a', 'zh-TW'],
+      'in Traditional Chinese, every word of the label and its hover is Traditional, and the label is marked so');
+    s.update(withSup({ lead: null, observers: [], manages: 2 }));
+    eq(words(), '\u7ba1\u8457 2 \u500b\u5c0d\u8a71', 'and an older core\'s count too');
+    s.language('zh-cn');
     s.fit(300);
     s.update(withSup({ lead, observers: [], manages: 0 }));
     eq(words(), 'Plus supervisor', 'a compact bar shows only the title');
@@ -354,14 +375,25 @@ module.exports = async ({ eq, root, wait }) => {
     const zhCut = m.model().lists.sup.tail;
     m.update(mine(leads, watches));
     eq([words(), m.model().supervisor.short, m.model().supervisor.tiny, m.model().lists.sup.head, m.model().lists.sup.rows.map((r) => r.text), zhCut],
-      ['\u9886\u5934 3 \u00b7 \u89c2\u5bdf 2', '\u9886 3 \u00b7 \u89c2 2', '\u98863 \u00b7 \u89c22', '\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd',
-        ['Export\uff08\u9886\u5934\uff09', 'Import\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09', 'c\uff08\u9886\u5934\uff09', 'Docs\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09', 'Tests\uff08\u89c2\u5bdf\uff09'],
+      ['\u76d1\u7763 3 \u00b7 \u65c1\u89c2 2', '\u76d1 3 \u00b7 \u65c1 2', '\u76d13 \u00b7 \u65c12', '\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd',
+        ['Export\uff08\u76d1\u7763\uff09', 'Import\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09', 'c\uff08\u76d1\u7763\uff09', 'Docs\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09', 'Tests\uff08\u65c1\u89c2\uff09'],
         '\u8fd8\u6709 7 \u6761'],
       'in Chinese the label and its hover use the Chinese words');
+    m.language('zh-hk');
+    m.update(mine(many('l', 33), many('o', 4)));
+    const twCut = m.model().lists.sup.tail;
+    m.update(mine(leads, watches));
+    eq([words(), m.model().supervisor.short, m.model().supervisor.tiny, m.model().lists.sup.head, m.model().lists.sup.rows.map((r) => r.text), twCut,
+      label().getAttribute('aria-label')],
+      ['\u76e3\u7763 3 \u00b7 \u65c1\u89c0 2', '\u76e3 3 \u00b7 \u65c1 2', '\u76e33 \u00b7 \u65c12', '\u9019\u500b\u4e3b\u7ba1\u7ba1\u8457\u7684\u5c0d\u8a71',
+        ['Export\uff08\u76e3\u7763\uff09', 'Import\uff08\u76e3\u7763\uff0c\u672a\u6253\u958b\uff09', 'c\uff08\u76e3\u7763\uff09', 'Docs\uff08\u65c1\u89c0\uff0c\u672a\u6253\u958b\uff09', 'Tests\uff08\u65c1\u89c0\uff09'],
+        '\u9084\u6709 7 \u689d', '\u9078\u64c7\u9019\u500b\u4e3b\u7ba1\u7ba1\u8457\u7684\u5c0d\u8a71'],
+      'in Traditional Chinese they use the Traditional words');
+    m.language('zh-cn');
     m.fit(300);
     const zhCompact = words();
     m.language('en');
-    eq([zhCompact, words(), m.model().supervisor.short, m.model().supervisor.tiny], ['\u9886 3 \u00b7 \u89c2 2', 'Lead 3 \u00b7 Obs 2', 'L3 \u00b7 O2', ''],
+    eq([zhCompact, words(), m.model().supervisor.short, m.model().supervisor.tiny], ['\u76d1 3 \u00b7 \u65c1 2', 'Lead 3 \u00b7 Obs 2', 'L3 \u00b7 O2', ''],
       'a compact bar shows the short form, in either language, and has only the shortest to fall back on');
     m.destroy();
     const d2 = stand();
