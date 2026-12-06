@@ -415,8 +415,8 @@ function create(host, opts = {}) {
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
   /* A source's page stops reporting in both when this window has nothing on the screen and when its user closed the
      page, so a window whose page has been silent still takes another window's request for an answer, unless another
-     window whose session list has the conversation heard from its page later: then that window is the one on the
-     screen, as after the computer slept and a new window took over. */
+     window whose session list has the conversation heard from its page later, or has written no `pageAt` yet: then
+     that window is the one on the screen, as after the computer slept and a new window took over. */
   const leavesAnswer = (sourceId, sessionId) => {
     const source = registry.get(sourceId);
     if (!source || !listed || drawnHere(sourceId, source)) return false;
