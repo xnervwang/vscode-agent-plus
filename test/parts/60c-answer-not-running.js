@@ -90,7 +90,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
      takes a message. */
   const ids = ['here', 'slow', 'there', 'gone', 'listed', 'taken'];
   for (const id of ids) ask(id, `Merge ${id}?`);
-  const inList = ['here', 'slow', 'taken'];
+  const inList = ['here', 'slow', 'taken', 'left', 'later', 'kept', 'older'];
   const opened = new Set(), calls = [], typed = [];
   const changed = new vscode.EventEmitter();
   b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['sessions'], planPath: (id) => path.join(plans, id + '.json'), planDir: () => plans,
@@ -220,6 +220,52 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const r = await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'taken', title: 'Task taken', cwd: ws });
     eq([r, calls.filter((c) => c[1].includes('taken'))], [{ taken: true, ready: true, reason: '' }, [['open', ['taken'], { where: 'tab' }]]],
       'a request from another window for a conversation in this window\'s session list is taken here: opened as its row would be, and answered once it can take a message');
+    asker.dispose();
+  }
+
+  /* This window's page of the source has not reported in for NO_PAGE_MS, as with an extension host left running after
+     its computer slept while a new window took over. The new window writes its own session list and window entry. */
+  {
+    const windows = require(path.join(root, 'src', 'session-windows.js'));
+    const entry = (pid, pageAt) => {
+      const f = path.join(plans, windows.WINDOWS_DIR, `${pid}.json`);
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, JSON.stringify(Object.assign({ pid, at: Date.now(), name: 'w', sessions: [] }, pageAt === undefined ? {} : { pageAt })));
+      return f;
+    };
+    const lists = (id) => {
+      const f = path.join(b.home, 'session-list', 'windows', `${process.ppid}.json`);
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, JSON.stringify({ format: 1, at: Date.now(), project: 'reloaded-key', label: 'reloaded', keys: [['codex', id]] }));
+      return f;
+    };
+    const silent = Date.now() - windows.NO_PAGE_MS - 60000;
+    const own = entry(process.pid, silent);
+    /* This window reads its own entry again at most every 2 seconds. */
+    await wait(2100);
+    const asker = wo.createWindowOpen({ dir: path.join(b.home, 'open'), windowId: 'asker-00000000', waitMs: 300, every: 10, readyMs: 2000,
+      here: () => false, reveal: async () => false });
+    const opens = (id) => calls.filter((c) => c[1].includes(id));
+    const ask = (id) => asker.prepareElsewhere({ sourceId: 'codex', sessionId: id, title: `Task ${id}`, cwd: ws });
+    const theirs = entry(process.ppid);
+    const listing = lists('left');
+    const left = await ask('left');
+    entry(process.ppid, Date.now());
+    lists('later');
+    const later = await ask('later');
+    eq([left, opens('left'), later, opens('later')], [{ taken: false }, [], { taken: false }, []],
+      'it leaves another window\'s request for an answer to a window whose session list has the conversation and whose entry has no pageAt or a later one, and opens nothing');
+    fs.unlinkSync(listing);
+    fs.unlinkSync(theirs);
+    const kept = await ask('kept');
+    eq([kept, opens('kept')], [{ taken: true, ready: true, reason: '' }, [['open', ['kept'], { where: 'tab' }]]],
+      'with no other window listing the conversation it takes the request and opens the conversation, since its page may only have been closed');
+    entry(process.ppid, silent - 60000);
+    lists('older');
+    const older = await ask('older');
+    eq([older, opens('older')], [{ taken: true, ready: true, reason: '' }, [['open', ['older'], { where: 'tab' }]]],
+      'and it takes one that only a window whose page reported in before its own lists');
+    for (const f of [own, theirs, listing]) { try { fs.unlinkSync(f); } catch (_) { /* removed above */ } }
     asker.dispose();
   }
 
