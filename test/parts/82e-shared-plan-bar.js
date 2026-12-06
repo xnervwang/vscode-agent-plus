@@ -234,7 +234,18 @@ module.exports = async ({ eq, root, wait }) => {
     const target = { sourceId: 'claude-code', sessionId: 'aaaa', title: 'Plus supervisor' };
     eq([opened, plain], [[target, target], []], 'a click or Enter on it opens the lead\'s conversation, and not the plan');
     s.update(withSup({ lead: Object.assign({}, lead, { open: false }), observers: [], manages: 0 }));
-    eq([words(), dim()], ['Supervisor: Plus supervisor', 'not open'], 'a lead whose window is not open gets not open after its title');
+    eq([words(), dim(), s.model().supervisor.short], ['Supervisor: Plus supervisor', 'not open', 'Plus supervisor'], 'a lead whose window is not open gets not open after its title');
+    {
+      const t = label().find('apb-text');
+      t.scrollWidth = 180; t.clientWidth = 90;
+      s.fit(620);
+      const crowded = words();
+      t.scrollWidth = 60;
+      s.fit(640);
+      eq([crowded, words()], ['Plus supervisor', 'Supervisor: Plus supervisor'],
+        'a label its text overflows leaves out the word before the title, and gets it back once there is room');
+      s.fit(600);
+    }
     s.update(withSup({ lead: null, observers: [watcher], manages: 0 }));
     label().fire('click');
     eq([words(), label().getAttribute('role'), plain], ['No lead supervisor', null, ['open']],
