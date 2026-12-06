@@ -795,6 +795,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const lr = L.createSessionList(tr.host, { now, since: now0 - 300 * DAY });
     await lr.refresh();
     lr.listedElsewhere('codex', 'x');
+    const restrictedBy = lr.listingWindows('codex', 'x');
     await lr.archiveFor('codex', ['x']);
     const restricted = left();
     lr.dispose();
@@ -805,6 +806,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const listed = list.listedElsewhere('codex', 'x');
     eq([restricted.length, left(), listed], [5, [`${process.ppid}.json`, '999992.json', '999994.json'], ['P']],
       'a window that may write removes the entries not written for ten minutes, judging one it cannot read by its modification time, and leaves the newer ones; one in Restricted Mode removes none');
+    eq([list.listingWindows('codex', 'x'), list.listingWindows('codex', 'y'), restrictedBy], [[process.ppid], [], []],
+      'listingWindows() gives the process of each other open window whose list has the conversation, none for a conversation no list has, and none in Restricted Mode');
     list.dispose();
   }
 };

@@ -468,10 +468,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   const shownTimer = setInterval(() => publishShown(true), SHOWN_EVERY_MS);
   if (shownTimer.unref) shownTimer.unref();
-  /* project key -> Set of row keys; `labels`: project key -> name. */
+  /* project key -> Set of row keys; `labels`: project key -> name; `pids`: row key -> the process ids of the windows
+     whose list has it. */
   function shownElsewhere() {
     const out = new Map();
     out.labels = new Map();
+    out.pids = new Map();
     const dir = path.dirname(shownFile());
     const mayDrop = !(host.trusted && !host.trusted());
     let names = [];
@@ -491,7 +493,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; }
       if (!out.has(d.project)) out.set(d.project, new Set());
       if (typeof d.label === 'string' && d.label) out.labels.set(d.project, d.label.slice(0, 120));
-      for (const k of d.keys) if (Array.isArray(k) && k.length === 2) out.get(d.project).add(keyOf(k[0], k[1]));
+      for (const k of d.keys) {
+        if (!Array.isArray(k) || k.length !== 2) continue;
+        const key = keyOf(k[0], k[1]);
+        out.get(d.project).add(key);
+        if (!out.pids.has(key)) out.pids.set(key, []);
+        if (!out.pids.get(key).includes(other)) out.pids.get(key).push(other);
+      }
     }
     return out;
   }
@@ -1295,6 +1303,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (host.trusted && !host.trusted()) return [];
       const k = keyOf(sourceId, sessionId), others = shownElsewhere();
       return [...others].filter(([, keys]) => keys.has(k)).map(([pk]) => others.labels.get(pk) || pk);
+    },
+    /* The process ids of the other open windows on this machine whose session list has that conversation. */
+    listingWindows: (sourceId, sessionId) => {
+      if (host.trusted && !host.trusted()) return [];
+      return (shownElsewhere().pids.get(keyOf(sourceId, sessionId)) || []).slice();
     },
     manages: () => !closed && (host.trusted ? host.trusted() : true),
     deletionDue: dueOf,

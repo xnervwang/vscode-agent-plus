@@ -23,11 +23,32 @@ const NO_PAGE_MS = 5 * 60000;
 const alivePid = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const drawn = (d, now) => !(typeof d.pageAt === 'number' && now - d.pageAt > NO_PAGE_MS);
 
+const readEntry = (planDir, pid) => {
+  try { const d = JSON.parse(fs.readFileSync(path.join(planDir, WINDOWS_DIR, `${pid}.json`), 'utf8')); return d && typeof d === 'object' ? d : null; } catch (_) { return null; }
+};
+
 function drawnHere(planDir, { pid = process.pid, now = Date.now() } = {}) {
   if (!planDir) return true;
-  let d;
-  try { d = JSON.parse(fs.readFileSync(path.join(planDir, WINDOWS_DIR, `${pid}.json`), 'utf8')); } catch (_) { return true; }
-  return !d || typeof d !== 'object' || drawn(d, now);
+  const d = readEntry(planDir, pid);
+  return !d || drawn(d, now);
+}
+
+/*
+ * Whether a page of the source reported in to one of the windows of `pids` after it last did to this window: that
+ * window's entry is current and has a later `pageAt`, or none. An entry is written without `pageAt` by older builds
+ * and before any page of the source has reported in, as in a window that has just taken over.
+ */
+function seenLater(planDir, pids, { pid = process.pid, now = Date.now(), alive = alivePid } = {}) {
+  if (!planDir || !Array.isArray(pids) || !pids.length) return false;
+  const own = readEntry(planDir, pid);
+  const mine = own && typeof own.pageAt === 'number' ? own.pageAt : Infinity;
+  for (const p of pids) {
+    if (p === pid) continue;
+    const d = readEntry(planDir, p);
+    if (!d || !(now - d.at < STALE_MS) || !alive(p)) continue;
+    if (typeof d.pageAt !== 'number' || d.pageAt > mine) return true;
+  }
+  return false;
 }
 
 /*
@@ -62,4 +83,4 @@ function elsewhere(dirs, { self = process.pid, now = Date.now(), alive = alivePi
 /* 'the VS Code window "proj [SSH: host]"', for the hover and a refusal. */
 const windowLabel = (w) => `the VS Code window ${w.name ? `"${w.name}"` : `(process ${w.pid})`}`;
 
-module.exports = { elsewhere, drawnHere, windowLabel, WINDOWS_DIR, STALE_MS, NO_PAGE_MS };
+module.exports = { elsewhere, drawnHere, seenLater, windowLabel, WINDOWS_DIR, STALE_MS, NO_PAGE_MS };
