@@ -57,7 +57,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   const relay = async (as, args, { input = '', answer } = {}) => {
     const dir = path.join(data, 'relay');
-    // A file, as a shell gives a here-document: the script takes no message from a socket.
+    // Node's own pipe is a socket, which the script does not read.
     const f = path.join(tmp('titles-input'), 'input.txt');
     fs.writeFileSync(f, input);
     const fd = fs.openSync(f, 'r');

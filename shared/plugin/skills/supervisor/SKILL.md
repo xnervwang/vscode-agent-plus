@@ -250,10 +250,10 @@ with no alarm set by the conversation.
 ### Background work that ended without waking the conversation
 
 In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no
-turn has run since, so it has not seen how that work ended." Work the conversation started, such as a `claude -p` worker
-or a command it left running, ended without waking the conversation. If a plan row is in progress or waits on that work,
-send the conversation a message asking it to check how the work ended and carry on. If no row depends on the work,
-nothing needs doing.
+turn has run since, so it has not seen how that work ended." The conversation started the work and left it running
+after its turn ended, such as a `claude -p` worker or a background command. If one of the conversation's plan rows is
+in progress or waits on that work, send the conversation a message asking it to review the result and continue its
+task. Otherwise, nothing needs doing.
 
 ### A conversation idle while a row waits
 

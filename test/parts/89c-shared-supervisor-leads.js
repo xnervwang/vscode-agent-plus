@@ -58,7 +58,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     fs.mkdirSync(path.join(d, 'relay'), { recursive: true });
     return d;
   };
-  /* Standard input read from a file, as a shell gives a here-document: the script takes no message from a socket. */
+  /* Input from a file, like a here-document. Node's own pipe is a socket, which the script does not read. */
   const fromFile = (input) => {
     const f = path.join(tmp('leads-input'), 'input.txt');
     fs.writeFileSync(f, input);
@@ -406,27 +406,26 @@ module.exports = async ({ eq, note, tmp, root }) => {
       '  m.resume_said({"outcome": "submitted"}, "Main", "Go on.")[0]]))',
     ].join('\n'));
     const notTicked = (why) => ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
-      + 'To manage it, untick another with --drop, then run --take for this one.';
+      + 'Untick another with --drop, then run --take for this one.';
     eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs],
       [0, `Opened: a new conversation was started and its first message sent.${notTicked('your list has 100 conversations')}`,
         'Opened: a new conversation was started and its first message sent.',
         [`Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was typed into its input and sent as the user's message.${notTicked('the window did not say why')}`,
           'Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was typed into its input and sent as the user\'s message.']],
-      'when the window did not tick the conversation, the answer says so, why, and how to manage it; when the answer does not say, '
-        + 'the script does not claim the lead');
+      'an answer with ticked false gives the reason and the commands to take the conversation; one without ticked names no lead');
   }
 
-  /* Standard input that never ends, as a command gets when another command on the same command line has a here-document.
-     On Linux and macOS it is a socket, which the script does not read; Windows gives a named pipe, which it cannot tell
-     from a here-document, so there only --take with a conversation named is checked. */
+  /* Input that never ends, as the agent's own is when another command on the line has a here-document. On Linux and
+     macOS that is a socket, which the script leaves unread. On Windows it is a named pipe, which looks like a
+     here-document, so only --take with a conversation named is checked there. */
   {
     const socket = process.platform !== 'win32';
     const runs = await Promise.all([relay(world(), LEAD, ['--take', M], { open: true }),
       ...(socket ? [relay(world(), LEAD, ['--take'], { open: true }), relay(world(), LEAD, [M], { open: true })] : [])]);
     eq([[runs[0].stuck, runs[0].code, runs[0].asked.map((r) => [r.action, r.to])], ...runs.slice(1).map((r) => [r.stuck, r.code, r.out.trim(), r.asked.length])],
       [[false, 0, [['take', M]]], ...(socket ? [[false, 1, 'Not done: no conversation was named.', 0], [false, 1, 'Not done: nothing on standard input.', 0]] : [])],
-      '--take with a conversation named does not read standard input; with none named, or for a message, a socket is not read and '
-        + 'the script says what is missing');
+      'with input that never ends, --take naming a conversation goes ahead, and --take naming none or a message stops at once '
+        + 'and says what is missing');
   }
 
   /* A temporary conversation: --temp goes with --open only, the request carries it, and the answer says whether the window

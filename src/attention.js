@@ -77,8 +77,8 @@ const STABLE_MS = 5000;
 /* What a window reads in its first seconds was there before it started. */
 const WARMUP_MS = 10000;
 const REMEMBER_MS = 120000;
-/* A conversation whose background work ends with a reply older than this is not announced: the work went on long after
-   the turn, and no turn has run since to give it anything new to say. */
+/* No "finished" notice when background work ends more than this long after the last reply: no turn has run since that
+   reply. */
 const FRESH_MS = 10 * 60000;
 const HOLD_MS = 5000;
 const MAX_ITEMS = 200;

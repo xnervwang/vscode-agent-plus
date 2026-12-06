@@ -261,7 +261,7 @@ print(json.dumps(out))`, [data, cxPlan, JSON.stringify({
     fs.writeFileSync(path.join(data, 'windows', `${process.pid}.json`), JSON.stringify({ pid: process.pid, at: Date.now(), name: 'Main', folders: [], sessions: [LEAD, OBS, M] }));
     const relay = async (as, args, input = '') => {
       const dir = path.join(data, 'relay');
-      // A file, as a shell gives a here-document: the script takes no message from a socket.
+      // Node's own pipe is a socket, which the script does not read.
       const f = path.join(tmp('requests-input'), 'input.txt');
       fs.writeFileSync(f, input);
       const fd = fs.openSync(f, 'r');

@@ -207,9 +207,9 @@ SHARED = {"": "relay", "--rename": "relay", "--take": "manage", "--drop": "manag
 TEMPORARY = " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
 NOT_TEMPORARY = " It could not be made temporary (%s)."
 LEADS = " You are its lead supervisor."
-# Printed when the window opened the conversation but did not tick it, so this steward does not manage it.
-NOT_TICKED = (" It was not ticked for you in the Supervisor panel (%s), so you do not manage it. To manage it, "
-              "untick another with --drop, then run --take for this one.")
+# For a conversation the window opened without ticking it.
+NOT_TICKED = (" It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Untick another with "
+              "--drop, then run --take for this one.")
 DONE = {
     "--close": "Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.",
     "--open": "Opened: a new conversation was started and its first message sent.",
@@ -340,8 +340,6 @@ def taken_by(directory, rid):
 
 
 def ticked_said(r):
-    """What an answer for --open or --resume says of the tick: the steward leads the conversation only once it is
-    ticked for it."""
     if r.get("ticked") is True:
         return TICKED + LEADS
     if r.get("ticked") is False:
@@ -350,9 +348,8 @@ def ticked_said(r):
 
 
 def input_given():
-    """Whether standard input may hold a here-document. A terminal does not, and neither does a socket: a command
-    gets the agent's own input, which never ends, when another command in the same command line has a here-document
-    and the shell therefore does not give it an empty input."""
+    """Whether standard input may hold a here-document. A terminal cannot, and neither can a socket: when one command
+    on a line has a here-document, the others read the agent's own input, a socket that never ends."""
     try:
         return not sys.stdin.isatty() and not stat.S_ISSOCK(os.fstat(sys.stdin.fileno()).st_mode)
     except (OSError, ValueError):
@@ -712,11 +709,10 @@ def main(argv):
     giving = action == "--hand-over"
     drafting = action == "--draft"
     row = rest.pop(1) if drafting and len(rest) > 1 else ""
-    # The conversation comes from a here-document only when the command line names none.
+    # A here-document names the conversation only when no argument does.
     unnamed = naming and all(os.path.isabs(a) for a in rest)
     named = " ".join(read_input().split()) if unnamed and input_given() else ""
-    # With --handoff, --all, --new, or --take or --drop naming no conversation on the command line, the first argument,
-    # if any, is the plugin data directory.
+    # For these the first argument, if any, is the plugin data directory.
     if handing or switching or unnamed:
         rest = [""] + rest
     target = named or (rest[0] if rest else "")
