@@ -257,8 +257,8 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-act[data-act="unpin"] { color: var(--vscode-charts-purple, #b180d7); }
 .sl-meta { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
 /* The time keeps the width of its longest form (11mo) and sits at the right, so the pin and the envelope before it stay
-   in one column whatever the time says. In Recently closed the word before it, the same on every row, adds the same
-   width to each. */
+   in one column whatever the time says. In Recently closed the word "closed" before it adds the same width to every
+   row. */
 .sl-time { opacity: .7; font-size: .9em; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
 .sl-time-n { display: inline-block; min-width: 2.8em; }
 /* The icon at the end of a row for where else it is open: another VS Code window or a terminal. */

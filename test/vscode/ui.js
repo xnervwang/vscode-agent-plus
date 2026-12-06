@@ -2057,7 +2057,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     .filter({ has: sl.locator('.sl-title', { hasText: new RegExp(`^${escapeRe(title)}$`) }) }).first();
   const slHead = (label) => sl.locator('.sl-head').filter({ has: sl.locator('.sl-head-label', { hasText: new RegExp(`^${escapeRe(label)}$`, 'i') }) }).first();
   const slOpen = async (label) => { const h = slHead(label); if (!await h.evaluate((e) => e.parentElement.classList.contains('sl-open'))) await h.click(); };
-  /* Each section header drawn: its section, whether it has an icon after the chevron, and where its label starts. */
+  /* Where the label of each section header in view starts, and whether the header has an icon besides its chevron. */
   const slLabelEdges = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section:not(.sl-hidden) > .sl-head')].filter((h) => h.offsetParent)
     .map((h) => ({ key: h.parentElement.dataset.key, icon: h.querySelectorAll('svg.sl-icon').length > 1,
       left: Math.round(h.querySelector('.sl-head-label').getBoundingClientRect().left * 10) / 10 })));
@@ -2310,10 +2310,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         times: spread(rows.map((r) => box(r.querySelector('.sl-time')).right)), aways: aways.length, awaySpread: aways.length ? spread(aways.map((a) => box(a).left)) : null };
     }), 15000, 300);
     check(!!mails && sameList(mails.titles.slice().sort(), [SLT.other, SLT.unread, SLT.bg].sort()) && mails.spread <= 1 && mails.beforeTime && mails.times <= 1,
-      'the envelopes of rows with a reply not read stand in one column right before the times, whatever the title, and the times of all rows in a column of their own at the right', mails);
+      'the envelopes of unread rows stand in one column right before the times, whatever the title, and the times of all rows end at the same place at the right', mails);
     check(!!mails && mails.aways === 2 && mails.awaySpread <= 1,
       'and the icons of the two rows open somewhere else stay in one column, one of them with an envelope after its icon and the other without', mails);
-    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the chips out of view or partly so. No row is highlighted. ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small envelope right before the time at the right of the row, and the three envelopes are in one column, though the titles differ in length. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal, which has no envelope, stands right above that two-windows icon, in the same column. Every row's time ends at the same place at the right.` },
+    await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the chips out of view or partly so. No row is highlighted. ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small envelope just before the time, and the three envelopes are in one column, though the titles differ in length. ${SLT.other} has its two-windows icon before its envelope, and the terminal icon of OpenCode in a terminal, a row with no envelope, is right above that two-windows icon. Every row's time ends at the same place at the right.` },
       sidebarBox());
     await Promise.all([patch('sl-other', { unseen: false }), patch('sl-bg', { unseen: false })]);
     await sl.evaluate(() => { document.getElementById('root').scrollTop = 0; });
@@ -2537,7 +2537,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(d.css.cursorTerm === 'not-allowed' && d.css.cursorWindow === 'pointer',
       'over a row open in a terminal the pointer is the not-allowed cursor; over one open in another VS Code window it is the usual hand', d.css);
     let dim = dimmed(d);
-    check(readable(dim), 'dark: the title and the time of a row open somewhere else are dimmed, plainly fainter than a title that is not, and keep at least 4.5:1 against the list', dim);
+    check(readable(dim), 'dark: the title and the time of a row open somewhere else are dimmed, plainly fainter than an undimmed title, and keep at least 4.5:1 against the list', dim);
     check(/charts-purple/.test(d.css.termColor || '') && Number(d.css.termOpacity) === 0.75, 'a row open somewhere else keeps its title colour, faded a little', d.css);
     check(Number(d.css.termLogo) === 0.45, 'and its logo is faded as on any row open somewhere else', d.css);
     let tinted = await tints('dark');
@@ -2553,7 +2553,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     d = await drawn();
     judge('light', d);
     dim = dimmed(d);
-    check(readable(dim), 'light: the title and the time of a row open somewhere else are dimmed, plainly fainter than a title that is not, and keep at least 4.5:1 against the list', dim);
+    check(readable(dim), 'light: the title and the time of a row open somewhere else are dimmed, plainly fainter than an undimmed title, and keep at least 4.5:1 against the list', dim);
     check(Number(d.css.termLogo) === 0.6 && Number(d.css.termOpacity) === 1,
       'in a light theme the logo of a row open somewhere else is faded a little less, and a title colour on it not at all', d.css);
     tinted = await tints('light');
@@ -3369,7 +3369,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }), 5000, 200) || await page.evaluate(() => [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')].map((r) => r.innerHTML.slice(0, 600)));
     check(Array.isArray(lit) && lit.length >= 1 && lit.every((x) => x && /sl-ask/.test(x.detail || '') && x.lit === 'sl-ask'),
       'and the typed part is highlighted in the id under each conversation found', lit);
-    await look('sessions-find-id', { expect: 'The Find Conversation box at the top of the window holding sl-ask. Under it, Asked which branch to release and Asked a question, still working, in either order, each with Codex beside its title and its id on the line under it, sl-ask and sl-askrun. In each id the letters sl-ask are highlighted in VS Code\'s colour for matches.' },
+    await look('sessions-find-id', { expect: 'The Find Conversation box at the top of the window holding sl-ask. Under it, Asked which branch to release and Asked a question, still working, in either order, each with Codex beside its title and its id, sl-ask or sl-askrun, on the line under it. In each id the letters sl-ask are highlighted in VS Code\'s colour for matches.' },
       page.locator('.quick-input-widget'));
     await pick(SLT.ask);
     check(!!await frontIs(SLT.ask), 'and picking one opens it');
@@ -3753,8 +3753,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('sessions-search-reload', async () => {
     needs('sessions-rows');
     await showSessions('agentPlus.sessions');
-    /* The folds of the sections, which a reload keeps: Account & usage collapsed after it was open, and Ungrouped, which
-       starts open, collapsed. */
+    /* A reload keeps each section folded or open: Account & usage is opened and collapsed again, and Ungrouped, which
+       starts open, is collapsed. */
     const ACCOUNT = { rows: [{ label: 'Signed in with', value: 'API key' }] };
     const folds = () => sl.evaluate(() => Object.fromEntries(['account', 'ungrouped'].map((k) => {
       const s = document.querySelector(`.sl-section[data-key="${k}"]`);
@@ -3788,14 +3788,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await src('return src.addOther(arg);', []);
     await showSessions('agentPlus.sessions');
     /* The stand-in agent's conversations and its part of Account & usage are gone with the reload, as its extension
-       started again; the list would drop the rows it kept as soon as the agent next lists its conversations. */
+       started again; the list would drop the rows it kept the next time the agent reports its conversations. */
     await conversations(slConvs(slAt));
     await src('return src.configure(arg);', { account: ACCOUNT });
     const foldedAfter = await until(async () => { const f = await folds(); return f.account !== 'none' && f.ungrouped !== 'none' && f; }, 15000, 300);
     check(!!foldedAfter && foldedAfter.account === 'collapsed' && foldedAfter.ungrouped === 'collapsed',
       'after a reload Account & usage and Ungrouped are still collapsed, though Ungrouped starts open', foldedAfter || await folds());
     await slAway();
-    await look('sessions-folds-reload', { expect: 'The list after a reload of the window. Under the chips, with no search box, the ACCOUNT & USAGE band is collapsed, its chevron pointing right with nothing under it, as it was before the reload, and the UNGROUPED band is collapsed too, with no rows under it. Any other section is a band of its own.' }, sidebarBox());
+    await look('sessions-folds-reload', { expect: 'The list after a reload of the window. Under the chips, with no search box, the ACCOUNT & USAGE band is collapsed, its chevron pointing right, as it was before the reload, and the UNGROUPED band is collapsed too, with no rows under it. Any other section is a band of its own.' }, sidebarBox());
     await slHead('Ungrouped').click();
     await slWait((r) => r.some((x) => x.shown && /archive/i.test(x.title)) && r.some((x) => x.shown && !/archive/i.test(x.title)));
     const after = await searchNow();

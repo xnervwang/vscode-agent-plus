@@ -103,7 +103,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       };
       eq([dimmed('cccccc', '181818', 45), dimmed('3b3b3b', 'f8f8f8', 60), dimmed('ffffff', '000000', 70), dimmed('292929', 'ffffff', 70), dimmed('8a8a8a', '202020', 45)],
         [[59, 4.62], [72, 4.66], [70, 10.02], [70, 5.49], [99, 4.66]],
-      'a dimmed title keeps 4.5:1 against the list, keeping more of the text colour only where the share for the kind of theme falls short');
+      'a dimmed title keeps 4.5:1 against the list');
       eq([Math.round(page.contrastOf([255, 255, 255], [0, 0, 0]) * 100) / 100, page.contrastOf([24, 24, 24], [24, 24, 24])], [21, 1], 'contrastOf() gives 21 for white on black and 1 for a colour on itself');
     }
     view.say({ kind: 'ready' });

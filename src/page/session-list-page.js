@@ -197,7 +197,7 @@ function dimShare(fg, bg, least) {
    * stays as readable.
    */
   const HOVER_MIN_RATIO = 1.3;
-  /* The theme colours named, each as [r, g, b], or null for one the theme does not set. */
+  /* Each named theme colour as [r, g, b], or null where the theme does not set it. */
   function themeColors(...names) {
     const css = getComputedStyle(document.documentElement);
     const probe = el('span');
