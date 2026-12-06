@@ -13,7 +13,7 @@
 const path = require('path');
 const { boot } = require('../boot');
 const fake = require('../fake-vscode');
-/* The status bar entry's Markdown tooltip as the lines a reader sees. */
+/* The text of the status bar entry's Markdown tooltip, without the Markdown. */
 const plainOf = (t) => (t && typeof t.value === 'string' ? t.value.replace(/\*\*/g, '').replace(/ {2}\n|\n\n/g, '\n').replace(/\\([!-/:-@[-`{-~])/g, '$1') : t);
 
 const waiting = (id, title, waitingFor) => ({ sessionId: id, title, cwd: '/w', state: 'prompt', activity: 'waiting', running: true, waitingFor });

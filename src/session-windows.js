@@ -34,9 +34,9 @@ function drawnHere(planDir, { pid = process.pid, now = Date.now() } = {}) {
 }
 
 /*
- * Whether a page of the source reported in to one of the windows of `pids` after it last did to this window: that
- * window's entry is current and has a later `pageAt`, or none. An entry is written without `pageAt` by older builds
- * and before any page of the source has reported in, as in a window that has just taken over.
+ * Whether one of the windows of `pids` heard from a page of the source after this window last did: that window's
+ * entry is current and has a later `pageAt`, or none. An entry has no `pageAt` when an older build wrote it, and
+ * before any page of the source has reported in, as in a window that has just taken over.
  */
 function seenLater(planDir, pids, { pid = process.pid, now = Date.now(), alive = alivePid } = {}) {
   if (!planDir || !Array.isArray(pids) || !pids.length) return false;

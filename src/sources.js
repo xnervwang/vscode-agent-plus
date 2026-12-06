@@ -232,8 +232,8 @@ function stewardsOf(source, sourceId, sessionId, max = MAX_STEWARDS) {
   return [lead].concat(out.filter((s) => s.sourceId !== lead.sourceId || s.sessionId !== lead.sessionId)).slice(0, max);
 }
 
-/* The conversations the source says are on the list of the supervisor (sourceId, sessionId), as a frozen
-   { leads, observes } of frozen { sourceId, sessionId, title }, or null when its answer is not an object. Each array
+/* The source's managedBy() answer for the supervisor (sourceId, sessionId), as a frozen { leads, observes } of frozen
+   { sourceId, sessionId, title }, or null when the answer is not an object. Each array
    is read up to MAX_MANAGED entries, leaving out entries without two usable ids and any conversation already taken;
    one in both arrays stays with the leads. */
 function managedBy(source, sourceId, sessionId) {

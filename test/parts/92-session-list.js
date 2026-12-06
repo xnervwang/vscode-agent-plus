@@ -807,7 +807,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([restricted.length, left(), listed], [5, [`${process.ppid}.json`, '999992.json', '999994.json'], ['P']],
       'a window that may write removes the entries not written for ten minutes, judging one it cannot read by its modification time, and leaves the newer ones; one in Restricted Mode removes none');
     eq([list.listingWindows('codex', 'x'), list.listingWindows('codex', 'y'), restrictedBy], [[process.ppid], [], []],
-      'listingWindows() gives the process of each other open window whose list has the conversation, none for a conversation no list has, and none in Restricted Mode');
+      'listingWindows() gives the process ids of the other open windows whose list has the conversation, and nothing for a conversation no list has or in Restricted Mode');
     list.dispose();
   }
 };

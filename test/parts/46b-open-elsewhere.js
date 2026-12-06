@@ -95,6 +95,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const later = (pids, alive = () => true) => windows.seenLater(plan, pids, { pid: process.pid, alive });
     eq([later([424201]), later([424202]), later([424203]), later([424204]), later([424205]), later([424201], () => false), later([424203, 424202]), later([])],
       [true, true, false, false, false, false, true, false],
-      'seenLater() is true for another window whose current entry has no pageAt or a later one than this window\'s, and false for an earlier one, an entry too old, no entry, or a process that is gone');
+      'seenLater() is true only for another live window whose recent entry has no pageAt, or a later one than this window\'s');
   }
 };

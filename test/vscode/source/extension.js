@@ -47,7 +47,7 @@ function activate(context) {
     /* Conversations whose tab gets '' from sessionForTab, as a source answers before it knows which
        conversation a tab shows. */
     unknownTabs: [],
-    /* stewards: what stewardsOf() returns, and managed what managedBy() returns, keyed by "<sourceId>:<sessionId>". */
+    /* stewardsOf() and managedBy() answer from `stewards` and `managed`, keyed by "<sourceId>:<sessionId>". */
     stewards: {}, managed: {}, supervisorClicks: [], managedClicks: [] };
   const stewardsEv = new vscode.EventEmitter();
   context.subscriptions.push(stewardsEv);
@@ -320,8 +320,8 @@ function activate(context) {
     setNotice(notice) { state.notice = notice; noticeChanged.fire(); return true; },
     setStewards(map) { state.stewards = map || {}; stewardsEv.fire(); return true; },
     setManaged(map) { state.managed = map || {}; stewardsEv.fire(); return true; },
-    /* This window's entry in the plan folder (src/session-windows.js), as an agent's extension writes the
-       conversations it shows; an empty list removes it. */
+    /* Writes this window's entry in the plan folder (src/session-windows.js) with `ids` as the conversations it shows,
+       as an agent's extension does, or removes the entry for an empty list. */
     setShown(ids) {
       const file = path.join(plans, 'windows', `${process.pid}.json`);
       if (!Array.isArray(ids) || !ids.length) { try { fs.unlinkSync(file); } catch (_) { /* none */ } return true; }

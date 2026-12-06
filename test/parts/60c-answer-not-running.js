@@ -264,7 +264,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     lists('older');
     const older = await ask('older');
     eq([older, opens('older')], [{ taken: true, ready: true, reason: '' }, [['open', ['older'], { where: 'tab' }]]],
-      'and it takes one that only a window whose page reported in before its own lists');
+      'and it takes one listed only by a window whose page last reported in before its own did');
     for (const f of [own, theirs, listing]) { try { fs.unlinkSync(f); } catch (_) { /* removed above */ } }
     asker.dispose();
   }

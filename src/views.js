@@ -70,9 +70,9 @@ const MAX_COUNTED = 2000;
 const EMPTY_LIST = { list: [], problem: '' };
 const NO_CONVERSATIONS = { running: [], stopped: [] };
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
-/* `s` as one line of Markdown that reads as the text itself: runs of white space made one space, and every ASCII
-   punctuation mark escaped, as CommonMark lets any of them be, so that no title starts a list, a heading, a link, an
-   emphasis or HTML. */
+/* `s` as one line of Markdown that reads as the text itself: runs of white space become one space, and every ASCII
+   punctuation mark gets a backslash, which CommonMark allows before any of them, so that no title starts a list, a
+   heading, a link, an emphasis or HTML. */
 const mdText = (s) => String(s).replace(/\s+/g, ' ').replace(/[!-/:-@[-`{-~]/g, '\\$&');
 
 /*
@@ -320,9 +320,9 @@ function create(host, opts = {}) {
     const waiting = all.filter((it) => it.dialog || !(it.questions > 0));
     const groups = count ? [group(t.statusAsking, plain, (it) => `${it.title} · ${t.questions(it.questions)}${where(it)}`),
       group(t.statusWaits, waiting, (it) => `${it.title}${why(it)}${asked(it)}${where(it)}`)].filter((g) => g.length) : [];
-    /* The hover is Markdown so that each group's heading is bold; every line in it is text, with each ASCII punctuation
-       mark escaped, so that a title never reads as Markdown. A screen reader gets the same lines as plain text, as it
-       would from a plain tooltip, rather than the Markdown source VS Code would read out. */
+    /* The hover is Markdown so that each group's heading is bold, and every line goes through mdText(). A screen reader
+       gets the same lines as plain text, as from a plain tooltip, rather than the Markdown source VS Code would read
+       out. */
     give('tooltip', count ? [mdText(t.statusWho(count)), ...groups.map(([head, ...lines]) => [`**${mdText(head)}**`, ...lines.map(mdText)].join('  \n'))].join('\n\n')
       : mdText(t.statusTip), (v) => { statusEntry.tooltip = new vscode.MarkdownString(v); });
     give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip}`,
@@ -423,9 +423,9 @@ function create(host, opts = {}) {
   const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
   /* A source's page stops reporting in both when this window has nothing on the screen and when its user closed the
-     page, so a window whose page has been silent still takes another window's request for an answer, unless another
-     window whose session list has the conversation heard from its page later, or has written no `pageAt` yet: then
-     that window is the one on the screen, as after the computer slept and a new window took over. */
+     page. So a window whose page has been silent still takes another window's request for an answer, unless a window
+     that lists the conversation in its session list got a message from its page more recently, or has written no
+     `pageAt` yet: that window is then the one on the screen, as after the computer slept and a new window took over. */
   const leavesAnswer = (sourceId, sessionId) => {
     const source = registry.get(sourceId);
     if (!source || !listed || drawnHere(sourceId, source)) return false;
@@ -820,7 +820,7 @@ function create(host, opts = {}) {
     try { return typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId) === true; } catch (_) { return false; }
   };
   /* `managed` holds, for each supervisor, the conversations of the last list pass whose stewardsOf() names it, split
-     by whether it leads them: the list of a supervisor no source gives one for. */
+     by whether it leads them. It stands in for managedBy() for a supervisor that no source answers for. */
   let managed = new Map(), countedPairs = [];
   const passManaged = () => {
     const next = supervisorLabel.managedFromPass(countedPairs, stewardsFor, summaryKey);

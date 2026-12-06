@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const { boot } = require('../boot');
-/* The status bar entry's Markdown tooltip as the lines a reader sees. */
+/* The text of the status bar entry's Markdown tooltip, without the Markdown. */
 const plainOf = (t) => (t && typeof t.value === 'string' ? t.value.replace(/\*\*/g, '').replace(/ {2}\n|\n\n/g, '\n').replace(/\\([!-/:-@[-`{-~])/g, '$1') : t);
 
 module.exports = async ({ eq, tmp, root, wait }) => {

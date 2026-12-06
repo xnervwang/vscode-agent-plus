@@ -405,9 +405,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     ].join('\n'));
     const tail = 'It is now ticked for you in the Supervisor panel.';
     eq([roomed.out.split('\n')[0], roomedResume.map((l) => l.slice(l.indexOf(tail)))],
-      [`Opened: a new conversation was started and its first message sent. ${tail} To make room, "Old notes" (${NOBODY}), the `
-        + 'conversation on your list idle longest, was unticked. You are its lead supervisor.',
-      [`${tail} To make room, ${NOBODY}, the conversation on your list idle longest, was unticked. You are its lead supervisor.`,
+      [`Opened: a new conversation was started and its first message sent. ${tail} To make room, the window unticked "Old notes" `
+        + `(${NOBODY}), the conversation on your list that had been idle longest. You are its lead supervisor.`,
+      [`${tail} To make room, the window unticked ${NOBODY}, the conversation on your list that had been idle longest. You are its lead supervisor.`,
         `${tail} You are its lead supervisor.`, `${tail} You are its lead supervisor.`]],
       'when the window unticked another conversation to make room, the answer names it, by its key alone when it has no title; '
         + 'a madeRoom without a string key adds nothing');
