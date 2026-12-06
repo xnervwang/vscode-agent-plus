@@ -88,7 +88,7 @@ function listedIn(root) {
   return m ? m[1].trim().split(/\s+/) : [];
 }
 
-/* The failed checks in the output of test/check.js, each after the part it is in: "<part>: FAIL <check>". */
+/* The FAIL lines of test/check.js's output, each prefixed with "<part>: " for the part it is in. */
 function failedChecks(text) {
   const out = [];
   let part = '';
@@ -105,7 +105,7 @@ module.exports = { globRe, ignoreRules, ignored, stage, listedIn, failedChecks }
 if (require.main === module) {
   const [root, ...paths] = process.argv.slice(2).map((a, i) => (i ? a : path.resolve(a)));
   if (!root || !paths.length) { console.error('usage: node pack-vsix.js <repository> <path>...'); process.exit(2); }
-  /* Only the checks that failed reach the log, so that a failed build says which they were. */
+  /* stdout is read, not shown, so that a failed build lists only the checks that failed. */
   const check = cp.spawnSync(process.execPath, [path.join(root, 'test', 'check.js')], { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 256 << 20 });
   if (check.status !== 0) {
     const failed = failedChecks(check.stdout);

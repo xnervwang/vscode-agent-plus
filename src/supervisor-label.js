@@ -5,11 +5,12 @@
 'use strict';
 /*
  * Who supervises a conversation, from the core's stewardsOf() (src/host.js): the `supervisors` of its plan summary,
- * which the plan bar draws as a label (shared/page/plan-bar.js), and the line in its session list row's hover.
+ * which the plan bar draws as a label (shared/page/plan-bar.js), and a line in the hover of its row in the
+ * session list.
  */
 
-/* `{ lead, observers, manages }`, or null when the conversation has no supervisor and manages none. `list` is a
-   stewardsOf() answer, `manages` how many conversations name this one. */
+/* `{ lead, observers, manages }` for a plan summary. `list` is a stewardsOf() answer, `manages` how many
+   conversations name this one. */
 function summaryPart(list, manages) {
   const all = Array.isArray(list) ? list : [];
   const pick = (s) => ({ sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, open: s.open === true });
@@ -20,8 +21,7 @@ function summaryPart(list, manages) {
   return { lead: lead ? pick(lead) : null, observers, manages: n };
 }
 
-/* How many conversations each supervisor looks after: `pairs` are [sourceId, sessionId] of the conversations, and
-   the map's keys are keyOf(sourceId, sessionId) of the supervisors. */
+/* How many of the conversations in `pairs` name each supervisor, keyed by keyOf() of the supervisor. */
 function countManaged(pairs, stewardsOf, keyOf) {
   const out = new Map();
   for (const [sourceId, sessionId] of pairs) {
@@ -38,12 +38,12 @@ const WORDS = {
   'zh-cn': { head: '主管：', lead: '领头', noLead: '无领头', watch: '观察：', notOpen: '未打开', and: '、', then: '；', comma: '，', mark: (w) => `（${w}）` },
 };
 
-/* The hover line naming a conversation's supervisors in `lang` ('zh-cn' or 'en'), or '' when it has none. */
+/* The line of a row's hover that names the conversation's supervisors, in `lang` ('zh-cn' or 'en'). */
 function hoverLine(list, lang) {
   const w = WORDS[lang] || WORDS.en;
   const all = Array.isArray(list) ? list.filter((s) => s && s.sessionId) : [];
   if (!all.length) return '';
-  /* A title, with its marks in one bracket: lead, and not open when no window shows it. */
+  /* A title and its marks in one bracket, as in "Plus supervisor (lead, not open)". */
   const name = (s, ...marks) => {
     const all = marks.concat(s.open === false ? [w.notOpen] : []);
     return (String(s.title || '').trim() || String(s.sessionId)) + (all.length ? w.mark(all.join(w.comma)) : '');

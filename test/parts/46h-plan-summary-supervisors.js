@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The supervisors in planSummary() (src/views.js, src/supervisor-label.js): the lead and the observers stewardsOf()
- * names, how many conversations a supervisor's own conversation manages, and onDidChangePlanSummary when they change.
+ * The supervisors in planSummary() (src/views.js, src/supervisor-label.js): the lead and observers from stewardsOf(),
+ * the count in a supervisor's own summary, and onDidChangePlanSummary firing when either changes.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,7 +22,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [{ lead: { sourceId: 'claude-code', sessionId: SUP, title: 'The supervisor', open: false },
       observers: [{ sourceId: 'claude-code', sessionId: OBS, title: 'Night watch', open: false }], manages: 0 },
     null, { lead: null, observers: [], manages: 2 }, null],
-    'the part of a summary: the lead and the observers without their lead mark, and nothing at all for a conversation that has no supervisor and manages none');
+    'summaryPart() drops the lead mark, and gives null when there is no supervisor and nothing managed');
   eq([...countManaged([['a', '1'], ['a', '2'], ['a', '3']], (s, id) => (id === '3' ? [] : id === '1' ? [lead, obs] : [lead]), (s, id) => s + '/' + id)],
     [['claude-code/' + SUP, 2], ['claude-code/' + OBS, 1]], 'each supervisor is counted once for every conversation that names it');
 
@@ -57,7 +57,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   b.control.state.handlers['agentPlus.refreshWorkPlan']();
   await until(() => told.includes(SUP));
   eq(b.api.planSummary('claude-code', SUP).supervisors, { lead: null, observers: [], manages: 2 },
-    'after a pass over the lists, a supervisor\'s own summary says how many conversations name it, and the change fires for it');
+    'after a list pass, a supervisor\'s summary counts the conversations that name it, and the change event fires for it');
   eq(b.api.planSummary('claude-code', E).supervisors.observers, [], 'one with only a lead has no observers');
 
   told.length = 0;
@@ -65,7 +65,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   for (const fn of [...heard]) fn();
   await until(() => told.includes(C) && told.includes(SUP));
   eq([b.api.planSummary('claude-code', C).supervisors, b.api.planSummary('claude-code', SUP).supervisors.manages], [undefined, 1],
-    'when the source says its supervisors changed, a conversation no longer looked after loses the field, the supervisor\'s count drops, and both fire');
+    'when the source reports a change, a conversation left without supervisors loses the field, the supervisor\'s count drops, and both fire');
   eq(b.api.planSummary('claude-code', OBS), null, 'a conversation without a plan has no summary, so no supervisors either');
   sub.dispose();
   b.close();

@@ -1019,7 +1019,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     green: 'A turn is running', greenRing: 'Background work is running', '': '' };
   const dotWords = (r, dot) => (dot === 'red' && rules.dialogOf(r) ? 'A dialog waits for you' : DOT_WORDS[dot] || '');
 
-  /* The hover's line naming the row's supervisors, in VS Code's display language (src/supervisor-label.js). */
   const supervisorsLine = (r) => {
     if (typeof host.stewards !== 'function') return '';
     let list = [];

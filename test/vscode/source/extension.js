@@ -47,7 +47,8 @@ function activate(context) {
     /* Conversations whose tab gets '' from sessionForTab, as a source answers before it knows which
        conversation a tab shows. */
     unknownTabs: [],
-    /* The supervisors stewardsOf() gives, by "<sourceId>:<sessionId>", and the leads the plan bar's label opened. */
+    /* stewards: what stewardsOf() returns, keyed by "<sourceId>:<sessionId>". supervisorClicks: the leads that clicks
+       on the plan bar's label asked to open. */
     stewards: {}, supervisorClicks: [] };
   const stewardsEv = new vscode.EventEmitter();
   context.subscriptions.push(stewardsEv);
@@ -313,7 +314,7 @@ function activate(context) {
     closeAll() { for (const p of [...panels.values()]) p.dispose(); return true; },
     tabs: () => [...panels.keys()],
     setNotice(notice) { state.notice = notice; noticeChanged.fire(); return true; },
-    /* The supervisors stewardsOf() answers with from now on, by "<sourceId>:<sessionId>". */
+    /* Replaces what stewardsOf() returns and fires onDidChangeStewards. */
     setStewards(map) { state.stewards = map || {}; stewardsEv.fire(); return true; },
     setProblem(text) { state.problem = text || ''; changed.fire(); return true; },
     configure(fields) { Object.assign(state, fields); accountEv.fire(); sessionsNoticeEv.fire(); changed.fire(); return true; },

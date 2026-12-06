@@ -228,13 +228,13 @@ module.exports = async ({ eq, root, wait }) => {
       s.model().lists.sup.rows.map((r) => r.text), s.model().lists.sup.head, /; Supervisor: Plus supervisor$/.test(s.el.getAttribute('aria-label'))],
     ['Supervisor: Plus supervisor', null, 'button', true, 'apb-chev', ['Plus supervisor (lead)', 'Night watch (observing, not open)'],
       'Supervisors of this conversation', true],
-    'with a lead, the label names it just before the arrow; its hover lists the lead and then the observers, marking one whose window is not open');
+    'the label names the lead just before the arrow, and its hover lists every supervisor, lead first');
     label().fire('click');
     label().fire('keydown', { key: 'Enter' });
     const target = { sourceId: 'claude-code', sessionId: 'aaaa', title: 'Plus supervisor' };
     eq([opened, plain], [[target, target], []], 'a click or Enter on it opens the lead\'s conversation, and not the plan');
     s.update(withSup({ lead: Object.assign({}, lead, { open: false }), observers: [], manages: 0 }));
-    eq([words(), dim(), s.model().supervisor.short], ['Supervisor: Plus supervisor', 'not open', 'Plus supervisor'], 'a lead whose window is not open gets not open after its title');
+    eq([words(), dim(), s.model().supervisor.short], ['Supervisor: Plus supervisor', 'not open', 'Plus supervisor'], 'a lead with no window open is marked "not open"');
     {
       const t = label().find('apb-text');
       t.scrollWidth = 180; t.clientWidth = 90;
@@ -243,7 +243,7 @@ module.exports = async ({ eq, root, wait }) => {
       t.scrollWidth = 60;
       s.fit(640);
       eq([crowded, words()], ['Plus supervisor', 'Supervisor: Plus supervisor'],
-        'a label its text overflows leaves out the word before the title, and gets it back once there is room');
+        'an overflowing label drops "Supervisor: " and gets it back once it fits');
       s.fit(600);
     }
     s.update(withSup({ lead: null, observers: [watcher], manages: 0 }));
@@ -265,7 +265,7 @@ module.exports = async ({ eq, root, wait }) => {
     eq(words(), '\u65e0\u4e3b\u7ba1\u9886\u5934', 'and no lead in Chinese');
     s.fit(300);
     s.update(withSup({ lead, observers: [], manages: 0 }));
-    eq(words(), 'Plus supervisor', 'a compact bar keeps the title and leaves out the word before it');
+    eq(words(), 'Plus supervisor', 'a compact bar shows only the title');
     s.update(busy);
     eq([label(), s.model().lists.sup], [null, undefined], 'a summary without supervisors draws no label');
     s.destroy();

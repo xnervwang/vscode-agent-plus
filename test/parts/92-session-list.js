@@ -343,7 +343,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
-  /* ── The supervisors of a conversation, in its row's hover ── */
+  /* ── Supervisors in a row's hover ── */
   {
     const t = setup();
     t.entries.push({ id: 'codex', source: source('codex', [conv('w', { title: 'Watched' }), conv('u', { title: 'Unwatched' })]) });
@@ -357,7 +357,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const line = (title) => list.model().sections.flatMap((x) => x.rows).find((r) => r.title === title).hover.split('\n')
       .filter((l) => /^(Supervisors: |\u4e3b\u7ba1\uff1a)/.test(l));
     eq([line('Watched'), line('Unwatched')], [['Supervisors: The supervisor (lead); observing: Night watch (not open)'], []],
-      'a row the supervisors look after names them in its hover, the lead first, and a row without supervisors has no such line');
+      'a supervised row\'s hover names its supervisors, lead first, and an unsupervised row has no such line');
     lang = 'zh-cn';
     await list.refresh();
     eq(line('Watched'), ['\u4e3b\u7ba1\uff1aThe supervisor\uff08\u9886\u5934\uff09\uff1b\u89c2\u5bdf\uff1aNight watch\uff08\u672a\u6253\u5f00\uff09'],

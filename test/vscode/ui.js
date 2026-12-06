@@ -1410,14 +1410,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const named = (l, word) => l.text === 'Plus supervisor' || (!l.compact && l.text === word + 'Plus supervisor');
       let got = await drawIn('en', (l) => /Plus supervisor$/.test(l.text));
       check(!!got && named(got.l, 'Supervisor: ') && got.l.dim === 'not open' && got.l.role === 'button' && (got.l.compact || got.l.next === 'apb-chev'),
-        'with a lead, the bar ends with Supervisor: and its title (the title alone where there is no room for the word), not open after it while no window shows it, just before the arrow', got && got.l);
+        'with a lead, the bar ends with "Supervisor: Plus supervisor" and "not open", just before the arrow', got && got.l);
       const clicks = (await src('return src.state.supervisorClicks;')).length;
       if (got) await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').click();
       const clicked = await until(async () => { const c = await src('return src.state.supervisorClicks;'); return c.length > clicks && c[c.length - 1]; }, 5000, 200);
       check(!!clicked && clicked.sourceId === 'claude-code' && clicked.sessionId === 'sup-lead' && clicked.title === 'Plus supervisor',
         'a click on the label hands the page the lead to open', clicked);
       got = await drawIn('zh-cn', (l) => l.dim === '\u672a\u6253\u5f00');
-      check(!!got && named(got.l, '\u4e3b\u7ba1\uff1a'), 'in Chinese it reads \u4e3b\u7ba1\uff1a and the title (the title alone where there is no room for the word), then \u672a\u6253\u5f00', got && got.l);
+      check(!!got && named(got.l, '\u4e3b\u7ba1\uff1a'), 'in Chinese it reads \u4e3b\u7ba1\uff1a and the title, then \u672a\u6253\u5f00', got && got.l);
       if (got) {
         await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').hover();
         await until(() => got.f.evaluate(() => !!document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
@@ -1425,7 +1425,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const list = await got.f.locator('[data-agent-plus-plan-bar-list]').boundingBox().catch(() => null);
         const box = bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
           height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
-        await look('plan-bar-supervisor', { pointer: true, expect: 'The plan bar in the dark theme. After its bubbles and the amber question pill, at its right end before the arrow, a compass and \u4e3b\u7ba1\uff1aPlus supervisor, or only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a, followed by \u672a\u6253\u5f00 in grey; the title may end in an ellipsis. Above or below the bar, its hover list: \u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1, then Plus supervisor\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09 and Night watch\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, box);
+        await look('plan-bar-supervisor', { pointer: true, expect: 'The plan bar in the dark theme, with its bubbles and the amber question pill. At its right end, before the arrow, a compass and \u4e3b\u7ba1\uff1aPlus supervisor, or only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a, followed by \u672a\u6253\u5f00 in grey; the title may end in an ellipsis. Above or below the bar, its hover list: \u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1, then Plus supervisor\uff08\u9886\u5934\uff0c\u672a\u6253\u5f00\uff09 and Night watch\uff08\u89c2\u5bdf\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, box);
         await unhover();
       }
       await src('return src.setStewards(arg);', { 'codex:bar': [WATCH] });
@@ -2499,7 +2499,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await slRowLoc(SLT.quiet).hover();
       const sups = await until(async () => { const t = await slHover(); return /Session ID: sl-quiet/.test(t || '') && t; }, 5000, 200);
       check(!!sups && sups.split('\n').includes('Supervisors: Plus supervisor (lead, not open); observing: Night watch (not open)'),
-        'the hover box of a row its supervisors look after names them on one line, the lead first, each marked not open when no window shows it', sups || await slHover());
+        'a supervised row\'s hover box names its supervisors on one line, lead first, each marked "not open" when no window shows it', sups || await slHover());
     } finally {
       await src('return src.setStewards(arg);', {});
       await page.mouse.move(5, 5);
