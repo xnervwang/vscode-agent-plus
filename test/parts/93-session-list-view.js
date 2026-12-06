@@ -52,6 +52,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([!!nonce && html.includes(`<script nonce="${nonce}" src="webview:/ext/src/page/session-list-page.js">`), html.includes('href="webview:/ext/src/page/session-list-page.css"'),
       view.webview.options.enableScripts, view.webview.options.localResourceRoots.map((u) => u.path)], [true, true, true, ['/ext/src/page']],
     'the page loads its script, with a nonce, and its style from this extension\'s page folder, and nothing else');
+    const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
+    eq(/^html \{ scrollbar-color: auto; \}$/m.test(css), true,
+      'the page takes back the scrollbar-color VS Code gives html, so the list scrolls with the thin bar of VS Code\'s views rather than one with arrows');
     {
       const again = viewOf(vscode);
       new V.SessionListView(vscode, { list, extensionUri: vscode.Uri.file('/ext') }).resolveWebviewView(again);
