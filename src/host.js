@@ -269,7 +269,7 @@ function start(context, log, opts = {}) {
     })));
   };
   const anyStewards = () => registry.list().some((entry) => sources.keepsStewards(entry.source));
-  /* For the views: the plan summaries and the session list's hover name a conversation's supervisors. */
+  /* For the views: the plan summaries and the session list's hovers show who supervises a conversation. */
   host.stewardsOf = stewardsOf;
   host.onStewards = (fn) => stewardChanges.event(fn);
 

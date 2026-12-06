@@ -66,7 +66,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await until(() => told.includes(C) && told.includes(SUP));
   eq([b.api.planSummary('claude-code', C).supervisors, b.api.planSummary('claude-code', SUP).supervisors.manages], [undefined, 1],
     'when the source reports a change, a conversation left without supervisors loses the field, the supervisor\'s count drops, and both fire');
-  eq(b.api.planSummary('claude-code', OBS), null, 'a conversation without a plan has no summary, so no supervisors either');
+  eq(b.api.planSummary('claude-code', OBS), null, 'a conversation without a plan has no summary and no supervisors');
   sub.dispose();
   b.close();
 };

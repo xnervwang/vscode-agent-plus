@@ -88,7 +88,6 @@ function listedIn(root) {
   return m ? m[1].trim().split(/\s+/) : [];
 }
 
-/* The FAIL lines of test/check.js's output, each prefixed with "<part>: " for the part it is in. */
 function failedChecks(text) {
   const out = [];
   let part = '';

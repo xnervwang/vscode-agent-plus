@@ -1406,7 +1406,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await src('return src.setStewards(arg);', { 'codex:bar': [LEAD, WATCH] });
       await openConv('bar');
       await frontIs('Plan bar colours');
-      /* A narrow bar, or a label without room for it, leaves out the word before the title. */
+      /* On a narrow bar, or when the label has no room, the title appears without the word before it. */
       const named = (l, word) => l.text === 'Plus supervisor' || (!l.compact && l.text === word + 'Plus supervisor');
       let got = await drawIn('en', (l) => /Plus supervisor$/.test(l.text));
       check(!!got && named(got.l, 'Supervisor: ') && got.l.dim === 'not open' && got.l.role === 'button' && (got.l.compact || got.l.next === 'apb-chev'),
@@ -1415,7 +1415,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       if (got) await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').click();
       const clicked = await until(async () => { const c = await src('return src.state.supervisorClicks;'); return c.length > clicks && c[c.length - 1]; }, 5000, 200);
       check(!!clicked && clicked.sourceId === 'claude-code' && clicked.sessionId === 'sup-lead' && clicked.title === 'Plus supervisor',
-        'a click on the label hands the page the lead to open', clicked);
+        'clicking the label asks the page to open the lead', clicked);
       got = await drawIn('zh-cn', (l) => l.dim === '\u672a\u6253\u5f00');
       check(!!got && named(got.l, '\u4e3b\u7ba1\uff1a'), 'in Chinese it reads \u4e3b\u7ba1\uff1a and the title, then \u672a\u6253\u5f00', got && got.l);
       if (got) {
@@ -1430,7 +1430,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       }
       await src('return src.setStewards(arg);', { 'codex:bar': [WATCH] });
       got = await drawIn('en', (l) => l.text === 'No lead supervisor');
-      check(!!got && got.l.text === 'No lead supervisor' && got.l.role === null, 'with only an observer it says no supervisor leads, and the label is not a button of its own', got && got.l);
+      check(!!got && got.l.text === 'No lead supervisor' && got.l.role === null, 'with only an observer it says "No lead supervisor" and is not a button', got && got.l);
       await src('return src.setStewards(arg);', {});
       check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['bar', 'en']), 15000, 500), 'the bar is drawn again with no supervisors');
       const bare = await until(async () => {

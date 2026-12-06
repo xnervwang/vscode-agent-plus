@@ -66,7 +66,6 @@ const PREFILL_WAIT_MS = 10000;
 const ROW_TITLE_CHARS = 80;
 /* A window shows a few conversations at a time, so the limit is far above what is ever in use. */
 const MAX_SUMMARIES = 200;
-/* A list pass counts at most this many conversations toward the supervisors' `manages`. */
 const MAX_COUNTED = 2000;
 const EMPTY_LIST = { list: [], problem: '' };
 const NO_CONVERSATIONS = { running: [], stopped: [] };
@@ -793,11 +792,10 @@ function create(host, opts = {}) {
   const summaries = new Map();
   const summaryKey = (sourceId, sessionId) => keyOf(sourceId) + '/' + keyOf(sessionId);
   const keyOf = (v) => sources.keyPart(v);
-  /* stewardsFor() is the core's stewardsOf(). `managed` holds, for each supervisor (keyed by summaryKey), how many
-     conversations of the last list pass name it. */
   const stewardsFor = (sourceId, sessionId) => {
     try { return typeof host.stewardsOf === 'function' ? host.stewardsOf(sourceId, sessionId) : []; } catch (e) { say('supervisors: ' + ((e && e.message) || e)); return []; }
   };
+  /* `managed` holds, for each supervisor, how many conversations of the last list pass name it. */
   let managed = new Map(), countedPairs = [];
   const countManaged = () => {
     const next = supervisorLabel.countManaged(countedPairs, stewardsFor, summaryKey);
@@ -824,7 +822,6 @@ function create(host, opts = {}) {
     while (summaries.size > MAX_SUMMARIES) summaries.delete(summaries.keys().next().value);
     return now ? freeze(JSON.parse(JSON.stringify(now))) : null;
   };
-  /* The session list is built again too: its hovers name the supervisors. */
   if (typeof host.onStewards === 'function') {
     keep(host.onStewards(() => {
       if (closing) return;

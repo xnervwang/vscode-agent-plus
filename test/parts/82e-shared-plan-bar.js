@@ -209,7 +209,7 @@ module.exports = async ({ eq, root, wait }) => {
   b.destroy();
   eq(doc.body.childNodes.length, 0, 'destroy() takes the bar out of the page');
 
-  /* ── The supervisor label at the right end (supervisors in the summary) ── */
+  /* ── The supervisor label at the right end ── */
   {
     const lead = { sourceId: 'claude-code', sessionId: 'aaaa', title: 'Plus supervisor', open: true };
     const watcher = { sourceId: 'codex', sessionId: 'bbbb', title: 'Night watch', open: false };
@@ -249,7 +249,7 @@ module.exports = async ({ eq, root, wait }) => {
     s.update(withSup({ lead: null, observers: [watcher], manages: 0 }));
     label().fire('click');
     eq([words(), label().getAttribute('role'), plain], ['No lead supervisor', null, ['open']],
-      'with only observers it says no supervisor leads, and a click on it opens the plan');
+      'with only observers it says "No lead supervisor", and a click on it opens the plan');
     s.update(withSup({ lead, observers: [], manages: 3 }));
     eq([words(), s.model().lists.sup.head, s.model().lists.sup.rows], ['Manages 3 conversations', 'Manages 3 conversations', []],
       'a supervisor\'s own conversation says how many it manages instead');

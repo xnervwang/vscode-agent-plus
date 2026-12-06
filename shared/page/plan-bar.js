@@ -75,7 +75,6 @@ var agentPlusPlanBar = (function () {
       + '<path fill="currentColor" d="M10.9 5.1L8.9 8.9 5.1 10.9 7.1 7.1z"/>')
   };
 
-  /* The supervisor label's words in each language; langOf() picks one for the page's `lang`. */
   var SAY = {
     en: {
       lead: function (t) { return 'Supervisor: ' + t; },
@@ -460,7 +459,6 @@ var agentPlusPlanBar = (function () {
         width = next;
         paint();
       },
-      /* Draws the supervisor label in language `next`, read as opts.lang is. */
       language: function (next) {
         if (next === lang) return;
         lang = next;

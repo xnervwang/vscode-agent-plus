@@ -47,8 +47,7 @@ function activate(context) {
     /* Conversations whose tab gets '' from sessionForTab, as a source answers before it knows which
        conversation a tab shows. */
     unknownTabs: [],
-    /* stewards: what stewardsOf() returns, keyed by "<sourceId>:<sessionId>". supervisorClicks: the leads that clicks
-       on the plan bar's label asked to open. */
+    /* stewards: what stewardsOf() returns, keyed by "<sourceId>:<sessionId>". */
     stewards: {}, supervisorClicks: [] };
   const stewardsEv = new vscode.EventEmitter();
   context.subscriptions.push(stewardsEv);
@@ -294,8 +293,8 @@ function activate(context) {
       return true;
     },
     conversations: () => [...list.values()].map((c) => Object.assign({}, c)),
-    /* Draws the plan bar in the open tab of conversation `id`, its supervisor label in `lang`; false when it has no tab or
-       no plan summary. */
+    /* Draws the plan bar, its supervisor label in language `lang`, in the open tab of conversation `id`; false when it
+       has no tab or no plan summary. */
     showPlanBar(id, lang) {
       const p = panels.get(id), c = list.get(id);
       const summary = core && typeof core.planSummary === 'function' ? core.planSummary('codex', id) : null;
@@ -314,7 +313,6 @@ function activate(context) {
     closeAll() { for (const p of [...panels.values()]) p.dispose(); return true; },
     tabs: () => [...panels.keys()],
     setNotice(notice) { state.notice = notice; noticeChanged.fire(); return true; },
-    /* Replaces what stewardsOf() returns and fires onDidChangeStewards. */
     setStewards(map) { state.stewards = map || {}; stewardsEv.fire(); return true; },
     setProblem(text) { state.problem = text || ''; changed.fire(); return true; },
     configure(fields) { Object.assign(state, fields); accountEv.fire(); sessionsNoticeEv.fire(); changed.fire(); return true; },
