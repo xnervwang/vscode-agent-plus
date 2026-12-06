@@ -820,7 +820,7 @@ function create(host, opts = {}) {
     try { return typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId) === true; } catch (_) { return false; }
   };
   /* `managed` holds, for each supervisor, the conversations of the last list pass that name it in stewardsOf(), split
-     by whether it leads them. It stands in for managedBy() for a supervisor that no source answers for. */
+     by whether it leads them. */
   let managed = new Map(), countedPairs = [];
   const passManaged = () => {
     const next = supervisorLabel.managedFromPass(countedPairs, stewardsFor, summaryKey);

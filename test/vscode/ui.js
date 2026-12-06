@@ -3181,7 +3181,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     needs('sessions-rows');
     await showSessions('agentPlus.sessions');
     /* Archived starts collapsed; in a whole run sessions-actions has opened it by now, and renamed the unread
-       conversation, so the expected picture gives that row's title as it is by then. */
+       conversation. */
     const archivedWasOpen = await slHead('Archived').evaluate((e) => e.parentElement.classList.contains('sl-open'));
     await slOpen('Archived');
     await exec('agentPlus.searchSessions');
@@ -3241,7 +3241,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await slClose();
     check(!!await slWait((r) => r.some((x) => x.shown && x.title === SLT.oc)), 'ticking it again shows them again');
     const backChips = await chipsNow();
-    check(JSON.stringify(backChips) === JSON.stringify(allChips), 'and the chips count them again', { allChips, backChips });
+    check(JSON.stringify(backChips) === JSON.stringify(allChips), 'with OpenCode shown again, the chips have their first counts back', { allChips, backChips });
     await viaUi('agentPlus.findConversation', () => start('agentPlus.findConversation'));
     await until(() => page.evaluate(() => !!(document.activeElement && document.activeElement.closest('.quick-input-widget'))), 10000, 100);
     await page.keyboard.type('sl-ask');

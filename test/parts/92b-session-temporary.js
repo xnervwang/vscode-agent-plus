@@ -233,7 +233,7 @@ module.exports = async ({ eq, tmp, root }) => {
     codex.sessions.push(conv('used', { title: 'Written to long ago', lastUserAt: now0 - 10 * 60e3 }));
     await list.refresh({ relist: true });
     eq([list.isTemporary('codex', 'warm2'), list.addTemporary('codex', 'used', { by: 'source' }).ok], [true, false],
-      'and it stays temporary once listed; one the user last wrote to more than two minutes ago is refused');
+      'once listed, the one not shown before stays temporary; one the user last wrote to more than two minutes ago is refused');
     list.dispose();
   }
 

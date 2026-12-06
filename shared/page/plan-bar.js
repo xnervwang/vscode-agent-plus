@@ -300,8 +300,7 @@ var agentPlusPlanBar = (function () {
     e.innerHTML = ICON[name] || ICON.todo;
     return e;
   };
-  /* The colour of a state's icon in a bubble or the hover list ('question' for a row waiting for the user's answer),
-     darkened in a light theme as DEEP says. */
+  /* The colour of a state's icon in a bubble or the hover list ('question' for a row waiting for the user's answer). */
   var ink = function (state) {
     var deep = state === 'question' ? 'discussing' : state, c = state === 'question' ? ASK : COLOR[state];
     return DEEP[deep] ? 'color-mix(in srgb, ' + c + ', black var(--apb-deep-' + deep + ', 0%))' : c;

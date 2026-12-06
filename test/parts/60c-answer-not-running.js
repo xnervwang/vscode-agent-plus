@@ -259,7 +259,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fs.unlinkSync(theirs);
     const kept = await ask('kept');
     eq([kept, opens('kept')], [{ taken: true, ready: true, reason: '' }, [['open', ['kept'], { where: 'tab' }]]],
-      'with no other window listing the conversation it takes the request and opens the conversation');
+      'when no other window lists the conversation, this window takes the request and opens it');
     entry(process.ppid, silent - 60000);
     lists('older');
     const older = await ask('older');

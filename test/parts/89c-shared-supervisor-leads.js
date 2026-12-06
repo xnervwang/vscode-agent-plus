@@ -409,7 +409,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
         + `(${NOBODY}), the conversation on your list that had been idle longest. You are its lead supervisor.`,
       [`${tail} To make room, the window unticked ${NOBODY}, the conversation on your list that had been idle longest. You are its lead supervisor.`,
         `${tail} You are its lead supervisor.`, `${tail} You are its lead supervisor.`]],
-      'when the window unticked another conversation to make room, the answer names it, by its key alone when it has no title; '
+      'the answer names the conversation the window unticked to make room, by its key alone when it has no title; '
         + 'a madeRoom without a string key adds nothing');
 
     const full = await relay(d, LEAD, ['--open', folder], { input: 'Port the reader.',

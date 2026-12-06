@@ -262,7 +262,7 @@ module.exports = async ({ eq, root, wait }) => {
       'with only observers it says "No lead supervisor", and a click on it opens the plan');
     s.update(withSup({ lead, observers: [], leading: [watcher], observing: [], manages: 1, self: { sourceId: 'claude-code', sessionId: 'sup' } }));
     eq([words(), s.model().lists.sup.head], ['Leads 1', 'Conversations this supervisor manages'],
-      'a supervisor\'s own conversation says what it manages instead, even when it has a lead of its own');
+      'with leading and observing, the label counts what the conversation manages, though it also has a lead');
     s.update(withSup({ lead, observers: [], manages: 3 }));
     eq([words(), s.model().lists.sup.head, s.model().lists.sup.rows], ['Manages 3 conversations', 'Manages 3 conversations', []],
       'with only `manages` from an older core, it says Manages 3 conversations');

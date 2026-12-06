@@ -56,7 +56,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(/^html \{ scrollbar-color: auto; \}$/m.test(css), true,
       'the list\'s page gets the thin scroll bar of VS Code\'s views');
     eq(/^\.vscode-high-contrast \.sl-new-temp:focus-visible, \.vscode-high-contrast-light \.sl-new-temp:focus-visible \{ outline-offset: 2px; \}$/m.test(css), true,
-      'in a high contrast theme the temporary toggle\'s focus ring goes outside its border, which is the same colour when the toggle is on');
+      'in a high contrast theme the temporary toggle\'s focus ring goes outside its border');
     {
       const again = viewOf(vscode);
       new V.SessionListView(vscode, { list, extensionUri: vscode.Uri.file('/ext') }).resolveWebviewView(again);

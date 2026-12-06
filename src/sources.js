@@ -31,7 +31,7 @@ const ACCEPTS = [1];
    takes the requests that conversations write to message each other and reads a source's `messaging` and
    `madeRequest` (src/messages.js). With 'supervise' an allConversations() entry carries `supervises: true` when its
    source lists 'supervise', and 'confirmRequest' adds confirmRequest() (src/confirm-request.js). With 'stewardManaged'
-   a supervisor's own plan summary lists the conversations it leads and observes, from a source's managedBy(). */
+   a supervisor's own plan summary takes the conversations it leads and observes from a source's managedBy(). */
 const FEATURES = ['allConversations', 'waitingFor', 'planSummary', 'deliver', 'planPathOf', 'stewards', 'stewardList', 'stewardLead', 'prefill', 'heldMessage',
   'messages', 'supervise', 'confirmRequest', 'stewardManaged'];
 /* A source never reports `needs`; the host derives it from the questions in the plan. */
@@ -46,7 +46,7 @@ const MAX_CONVERSATIONS = 2000;
 const MAX_STEWARDS = 20;
 const MAX_STEWARD_ENTRIES = 200;
 const MAX_STEWARD_TITLE = 200;
-/* Entries read from each of the two arrays of a source's managedBy() answer. */
+/* How many entries are read from each array of a managedBy() answer. */
 const MAX_MANAGED = 100;
 
 /* Why a registration was refused, as `code` in the result of registerSource(). */

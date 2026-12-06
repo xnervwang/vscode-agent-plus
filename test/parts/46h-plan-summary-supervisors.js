@@ -60,7 +60,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [{ lead: { sourceId: 'claude-code', sessionId: SUP, title: 'The supervisor', open: false },
       observers: [{ sourceId: 'claude-code', sessionId: OBS, title: 'Night watch', open: false }], leading: [], observing: [], manages: 0,
       self: { sourceId: 'claude-code', sessionId: C } }, true, true, true],
-    'a supervised conversation\'s summary names its lead and its observers and its own ids, frozen like the rest');
+    'a supervised conversation\'s summary names its lead, its observers and its own ids, frozen like the rest');
   b.api.planSummary('claude-code', SUP);
   b.control.state.handlers['agentPlus.refreshWorkPlan']();
   await until(() => told.includes(SUP));
@@ -124,7 +124,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   for (const fn of [...heard2]) fn();
   await until(() => told2.includes(SUP));
   eq([sup().leading, sup().observing.map((x) => x.sessionId), sup().manages], [[], ['far'], 1],
-    'a source that lists only \'stewardManaged\' is listened to: when it reports a change the list follows and the event fires');
+    'the core listens to a source that lists only \'stewardManaged\': a change it reports updates the list and fires the event');
 
   answer = 'not an object';
   third = { leads: [{ sourceId: 'codex', sessionId: 'c3', title: 'From the third' }] };
@@ -153,7 +153,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   for (const fn of [...heard2]) fn();
   await until(() => sup() && sup().leading.length === 100);
   eq([sup().leading.length, sup().observing.length, sup().observing[0].sessionId, sup().manages], [100, 99, 'o0', 199],
-    'each array is read up to 100 entries, and a conversation among the leads is not observed as well');
+    'each array is read up to 100 entries, and a conversation in both arrays counts only as a lead');
 
   told2.length = 0;
   answer = { leads: [], observes: [] };
