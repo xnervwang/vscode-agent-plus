@@ -58,15 +58,24 @@ module.exports = async ({ eq, note, tmp, root }) => {
     fs.mkdirSync(path.join(d, 'relay'), { recursive: true });
     return d;
   };
-  /* Runs steward-relay.py as `as`; `answer(request)` plays the window and answers each request it writes. */
-  const relay = async (data, as, args, { input = '', answer, skip = [] } = {}) => {
+  /* Standard input read from a file, as a shell gives a here-document: the script takes no message from a socket. */
+  const fromFile = (input) => {
+    const f = path.join(tmp('leads-input'), 'input.txt');
+    fs.writeFileSync(f, input);
+    return fs.openSync(f, 'r');
+  };
+  /* Runs steward-relay.py as `as`; `answer(request)` plays the window and answers each request it writes. With `open`,
+     standard input is a socket that never ends, like the agent's own input, and the run is stopped after 20 seconds. */
+  const relay = async (data, as, args, { input = '', answer, skip = [], open = false } = {}) => {
     const dir = path.join(data, 'relay');
+    const fd = open ? null : fromFile(input);
     const kid = cp.spawn(python, ['-B', path.join(hooks, 'steward-relay.py'), ...args, data],
-      { env: { ...env, CLAUDE_CODE_SESSION_ID: as } });
-    let out = '', err = '';
+      { env: { ...env, CLAUDE_CODE_SESSION_ID: as }, stdio: [open ? 'pipe' : fd, 'pipe', 'pipe'] });
+    if (fd !== null) fs.closeSync(fd);
+    let out = '', err = '', stuck = false;
     kid.stdout.on('data', (d) => { out += d; });
     kid.stderr.on('data', (d) => { err += d; });
-    kid.stdin.end(input);
+    const stop = open ? setTimeout(() => { stuck = true; kid.kill(); }, 20000) : null;
     const asked = [];
     const timer = setInterval(() => {
       let names = [];
@@ -83,7 +92,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
     }, 40);
     const code = await new Promise((r) => kid.on('close', r));
     clearInterval(timer);
-    return { code, out, err, asked };
+    clearTimeout(stop);
+    return { code, out, err, asked, stuck };
   };
 
   /* The skill describes taking over and handing over, and no longer mentions --anyway, --to or the 30-minute hold. */
@@ -339,17 +349,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
      Each run waits out its second, so the four run at once. */
   {
     const quick = (data, as, argv, input) => new Promise((resolve) => {
+      const fd = fromFile(input);
       const kid = cp.spawn(python, ['-B', '-c', [
         'import importlib.util, sys',
         'spec = importlib.util.spec_from_file_location("relay", sys.argv[1])',
         'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
         'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = 1',
         'sys.exit(m.main(["steward-relay.py"] + sys.argv[2:]))'].join('\n'), path.join(hooks, 'steward-relay.py'), ...argv, data],
-      { env: { ...env, CLAUDE_CODE_SESSION_ID: as } });
+      { env: { ...env, CLAUDE_CODE_SESSION_ID: as }, stdio: [fd, 'pipe', 'pipe'] });
+      fs.closeSync(fd);
       let out = '', err = '';
       kid.stdout.on('data', (d) => { out += d; });
       kid.stderr.on('data', (d) => { err += d; });
-      kid.stdin.end(input);
       kid.on('close', (status) => resolve([status, (out || err).trim(), fs.readdirSync(path.join(data, 'relay')).length]));
     });
     const reload = ' The VS Code window "Main" shows it but took no request; it may run an older build of Claude Code Plus, which does '
@@ -382,6 +393,40 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([opened.code, opened.out.split('\n')[0], resumed[0].endsWith('It is now ticked for you in the Supervisor panel. You are its lead supervisor.')],
       [0, 'Opened: a new conversation was started and its first message sent. It is now ticked for you in the Supervisor panel. You are its lead supervisor.', true],
       'after --open or --resume the script says this supervisor now leads the conversation');
+
+    const full = await relay(d, LEAD, ['--open', folder], { input: 'Port the reader.',
+      answer: () => ({ outcome: 'submitted', ticked: false, tickedReason: 'your list has 100 conversations.', sessionId: S(7) }) });
+    const unsaid = await relay(d, LEAD, ['--open', folder], { input: 'Port the reader.',
+      answer: () => ({ outcome: 'submitted', sessionId: S(8) }) });
+    const resumedAs = py([
+      'import importlib.util',
+      `spec = importlib.util.spec_from_file_location("relay", ${JSON.stringify(path.join(hooks, 'steward-relay.py'))})`,
+      'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+      'print(json.dumps([m.resume_said({"outcome": "submitted", "ticked": False}, "Main", "Go on.")[0],',
+      '  m.resume_said({"outcome": "submitted"}, "Main", "Go on.")[0]]))',
+    ].join('\n'));
+    const notTicked = (why) => ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
+      + 'To manage it, untick another with --drop, then run --take for this one.';
+    eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs],
+      [0, `Opened: a new conversation was started and its first message sent.${notTicked('your list has 100 conversations')}`,
+        'Opened: a new conversation was started and its first message sent.',
+        [`Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was typed into its input and sent as the user's message.${notTicked('the window did not say why')}`,
+          'Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was typed into its input and sent as the user\'s message.']],
+      'when the window did not tick the conversation, the answer says so, why, and how to manage it; when the answer does not say, '
+        + 'the script does not claim the lead');
+  }
+
+  /* Standard input that never ends, as a command gets when another command on the same command line has a here-document.
+     On Linux and macOS it is a socket, which the script does not read; Windows gives a named pipe, which it cannot tell
+     from a here-document, so there only --take with a conversation named is checked. */
+  {
+    const socket = process.platform !== 'win32';
+    const runs = await Promise.all([relay(world(), LEAD, ['--take', M], { open: true }),
+      ...(socket ? [relay(world(), LEAD, ['--take'], { open: true }), relay(world(), LEAD, [M], { open: true })] : [])]);
+    eq([[runs[0].stuck, runs[0].code, runs[0].asked.map((r) => [r.action, r.to])], ...runs.slice(1).map((r) => [r.stuck, r.code, r.out.trim(), r.asked.length])],
+      [[false, 0, [['take', M]]], ...(socket ? [[false, 1, 'Not done: no conversation was named.', 0], [false, 1, 'Not done: nothing on standard input.', 0]] : [])],
+      '--take with a conversation named does not read standard input; with none named, or for a message, a socket is not read and '
+        + 'the script says what is missing');
   }
 
   /* A temporary conversation: --temp goes with --open only, the request carries it, and the answer says whether the window
