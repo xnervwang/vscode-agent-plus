@@ -167,7 +167,7 @@ When it is required:
 `session`, write `{"session": KEY, "title": TITLE}`. The key is the session id for Claude Code
 (`claude-code:<session id>` also works), `codex:<thread id>` for Codex, or `opencode-plus:<session id>` for OpenCode.
 Use the conversation's title at the time you write the row. The Work plan tree view and the plan bar above the input box
-show that title when the window no longer lists the conversation.
+show that title when this VS Code window no longer lists the conversation.
 
 Copy the key as it appears in the first line of a message that conversation sent you
 (`Message from "<title>" (<key>), not from the user:`), in the list of conversations you get with the `messages` skill,
@@ -189,7 +189,7 @@ also opens that row's dialog. The plan bar shows the same words as links in its 
 
 If the row you are waiting for is done, dropped, or missing from the plan, the plan shown to you at the start of each
 turn says so for as long as that holds. Carry on with the waiting row, or update what it waits for. Changing the waiting
-row's state or who it waits on drops `awaits` unless you give it again in the same change.
+row's state or `waitingOn` drops `awaits` unless you give it again in the same change.
 
 ## The three times
 

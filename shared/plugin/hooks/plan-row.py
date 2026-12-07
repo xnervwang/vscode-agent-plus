@@ -194,10 +194,9 @@ def awaited(target, title):
 def aim(node, plan, path, number, changed, was_on, target, title):
     """Record the row's `awaits` from --awaits and --awaits-title, once hold() has set waitingOn.
 
-    Like waitingOn and the question, `awaits` describes why the row is held where it is, so a change of state drops it,
-    and so does a change of who the row waits on, unless the same command gives --awaits again; --awaits "" removes
-    it. `number` is the row's own number. Returns the words for the output, or "". Raises Refused before anything is
-    written.
+    Like waitingOn and the question, `awaits` says why the row is held, so a change of state or of waitingOn drops it
+    unless the same command gives --awaits again; --awaits "" removes it. Returns the words for the output, or "".
+    Raises Refused before anything is written.
     """
     if (changed or node.get("waitingOn") != was_on) and target is None:
         node.pop("awaits", None)

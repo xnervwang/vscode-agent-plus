@@ -189,8 +189,8 @@ function hasOpen(node) {
 class WorkPlanProvider {
   /*
    * `read(session, source)` gives a conversation's plan as src/workplan.js reads it. `waitedFor(sourceId, sessionId)`
-   * gives another conversation as this window knows it now, { title, doing } with the titles of its `doing` rows, or null
-   * when no source lists it; `text()` gives the strings of src/conversations-text.js in VS Code's display language.
+   * gives another conversation's { title, doing } as this window's sources list it, or null; `text()` gives the strings
+   * of src/conversations-text.js in VS Code's display language.
    */
   constructor({ read, waitedFor, text } = {}) {
     this._emitter = new vscode.EventEmitter();
@@ -299,7 +299,6 @@ class WorkPlanProvider {
     return { kind: 'session', sourceId: a.sourceId, sessionId: a.sessionId, key: a.key, title: live || a.title || a.key, gone: !now, doing };
   }
 
-  /* targetOf() for every row in `nodes` of `plan` that has a target, in file order. */
   targetsAll(nodes, plan, out = []) {
     for (const n of nodes || []) {
       if (n.awaits) out.push(this.targetOf(n, plan));
@@ -321,7 +320,7 @@ class WorkPlanProvider {
     return el;
   }
 
-  /* So that TreeView.reveal() can open the rows above one it is asked to show. */
+  /* TreeView.reveal() uses this to expand a row's ancestors. */
   getParent(element) {
     if (!element || element.kind !== 'node' || !element.num.includes('.')) return undefined;
     return this.elementAt(element.num.slice(0, element.num.lastIndexOf('.'))) || undefined;
