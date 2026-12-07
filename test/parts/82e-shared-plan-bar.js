@@ -138,14 +138,22 @@ module.exports = async ({ eq, root, wait }) => {
     [true, true, true, true, true, false],
     'one line of one height; bubbles tinted more in light themes; "to decide" a solid fill with dark text, white text only in the light high contrast theme');
     eq([bar.DEEP, /body\.vscode-light \[' \+ MARK \+ '\],body\.vscode-light \[' \+ MARK \+ '-list\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\],'\s*\+ 'body\.vscode-high-contrast-light \[' \+ MARK \+ '-list\]\{--apb-deep-doing:' \+ DEEP\.doing \+ '%;--apb-deep-discussing:' \+ DEEP\.discussing \+ '%\}'/.test(css),
-      /'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-b,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-b,'\s*\+ 'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-sup,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-sup\{border:1px solid var\(--vscode-contrastBorder, transparent\)\}'/.test(css)],
+      /'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-b,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-b,'\s*\+ 'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-sup,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-sup\{border:var\(--apb-edge\) solid var\(--vscode-contrastBorder, transparent\)\}'/.test(css)],
     [{ doing: 25, discussing: 30 }, true, true],
     'light themes darken two of the icons, and high contrast themes outline the bubbles and the supervisor label');
-    eq([bar.SUP_FILL, /--apb-quiet:' \+ TINT\.dark \/ 2 \+ '%;--apb-sup:' \+ SUP_FILL\.dark \+ '\}'/.test(css),
-      /'\.apb-sup\{' \+ pill \+ 'flex:0 1 auto;min-width:0;overflow:hidden;padding:0 8px 0 5px;background:var\(--apb-sup\)\}'/.test(css),
+    eq([/'body\.vscode-high-contrast \[' \+ MARK \+ '\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\]\{--apb-edge:1px\}'/.test(css),
+      /--apb-sup:' \+ SUP_FILL\.dark \+ ';--apb-edge:0px\}'/.test(css),
+      /'\.apb-b\{' \+ pill \+ 'padding:0 calc\(7px - var\(--apb-edge\)\) 0 calc\(5px - var\(--apb-edge\)\)\}'/.test(css)],
+    [true, true, true],
+    'that outline is 1 pixel in a high contrast theme and none elsewhere, and comes out of the bubbles\' padding, so it takes no width from the label\'s title');
+    eq([bar.SUP_FILL, /--apb-quiet:' \+ TINT\.dark \/ 2 \+ '%;--apb-sup:' \+ SUP_FILL\.dark \+ ';/.test(css),
+      /'\.apb-sup\{' \+ pill \+ 'flex:0 1 auto;min-width:0;overflow:hidden;padding:0 calc\(8px - var\(--apb-edge\)\) 0 calc\(5px - var\(--apb-edge\)\);background:var\(--apb-sup\)\}'/.test(css),
       /'\.apb-q\{' \+ pill \+ 'padding:0 8px 0 5px;/.test(css), /\.apb-sup\{[^}]*color:/.test(css)],
     [{ dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' }, true, true, true, false],
-    'the supervisor label has the height, corners and padding of "to decide"');
+    'the supervisor label has the height, corners and padding of "to decide", its outline too coming out of the padding');
+    eq([/'\.apb-sup\[data-fit=words\] \.apb-sup-dim,\.apb-sup\[data-fit=icon\] \.apb-sup-dim,\.apb-sup\[data-fit=icon\] \.apb-text\{display:none\}'/.test(css),
+      /'\.apb-sup\[data-fit=icon\]\{padding:0 calc\(5px - var\(--apb-edge\)\)\}'/.test(css), /'\.apb-sup\[data-fit=none\]\{display:none\}'/.test(css)],
+    [true, true, true], 'data-fit hides "not open", then the words, leaving the compass evenly padded, then the whole label');
   }
   eq(['zh-TW', 'zh-tw', 'zh-HK', 'zh-mo', 'zh-Hant', 'zh-Hant-TW', 'zh_TW', 'zh', 'zh-cn', 'zh-CN', 'zh-Hans', 'zh-sg', 'chinese', 'en', 'ja', '', undefined].map((l) => bar.langOf(l)),
     ['zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh', 'zh', 'zh', 'zh', 'zh', 'zh', 'en', 'en', 'en', 'en'],
@@ -311,6 +319,54 @@ module.exports = async ({ eq, root, wait }) => {
     t.el.find('apb-sup').fire('click');
     eq([t.el.find('apb-sup').getAttribute('role'), plain.length], [null, 2], 'on a page without onSupervisor, the label is part of the bar');
     t.destroy();
+  }
+
+  /* \u2500\u2500 How the supervisor label gives way on a narrow bar \u2500\u2500 */
+  {
+    const d = stand();
+    const s = bar.create(d, { onSupervisor: () => {} });
+    d.body.appendChild(s.el);
+    const shut = (title) => ({ sourceId: 'claude-code', sessionId: 'aaaa', title, open: false });
+    const withSup = (sup) => Object.assign({}, busy, { supervisors: Object.assign({ observers: [], manages: 0 }, sup) });
+    /* A stand-in layout: 7 pixels a character, a 14-pixel compass, 4-pixel gaps, 5 and 8 pixels of padding (5 each
+       around the compass alone) and "not open" 45 pixels wide. `room` is the width the bar leaves the capsule. */
+    let room = 0, w = 300, writes = 0;
+    const label = () => s.el.find('apb-sup');
+    const fitOf = () => label().getAttribute('data-fit');
+    const measure = () => {
+      const l = label(), t = l.find('apb-text'), proto = Object.getPrototypeOf(t), text = Object.getOwnPropertyDescriptor(proto, 'textContent');
+      const words = () => fitOf() === 'all' || fitOf() === 'words', dim = () => fitOf() === 'all' && !!l.find('apb-sup-dim');
+      const own = (e, k, get) => Object.defineProperty(e, k, { configurable: true, get });
+      own(t, 'scrollWidth', () => (words() ? text.get.call(t).length * 7 : 0));
+      own(t, 'clientWidth', () => (words() ? Math.min(text.get.call(t).length * 7, Math.max(0, room - 13 - 14 - 4 - (dim() ? 4 + 45 : 0))) : 0));
+      own(l, 'scrollWidth', () => 24);
+      own(l, 'clientWidth', () => Math.min(room, 24));
+      Object.defineProperty(t, 'textContent', { configurable: true, get() { return text.get.call(this); }, set(v) { writes++; text.set.call(this, v); } });
+      const set = l.setAttribute;
+      l.setAttribute = function (k, v) { writes++; return set.call(this, k, v); };
+    };
+    /* Draws the bar at `width`, first with no measures and then with the stand-in layout, so that fitLabel() reads it. */
+    const draw = (summary, width) => { s.fit(width); s.update(summary); measure(); w = width; };
+    const at = (r) => { room = r; s.fit(w += 2); const t = label().find('apb-text'); return [fitOf(), t.textContent, t.clientWidth]; };
+    draw(withSup({ lead: shut('Plus supervisor') }), 300);
+    const steps = [at(185), at(120), at(110), at(61), at(20), at(185)];
+    eq(steps, [['all', 'Plus supervisor', 105], ['all', 'Plus supervisor', 40], ['words', 'Plus supervisor', 79], ['icon', 'Plus supervisor', 0],
+      ['none', 'Plus supervisor', 0], ['all', 'Plus supervisor', 105]],
+    'a compact bar\'s label keeps "not open" while its title shows at least READABLE ems, then drops "not open", then its words, leaving the compass, then itself, and comes back whole once there is room');
+    eq([bar.READABLE, /; Supervisor: Plus supervisor not open$/.test(s.el.getAttribute('aria-label')), s.model().lists.sup.rows[0].text],
+      [3, true, 'Plus supervisor (lead, not open)'], 'the bar\'s spoken label and the hover list still say "not open" when the label has no room for it');
+    writes = 0;
+    at(185);
+    eq(writes, 0, 'a label that fits whole is only measured, not written, on a new width');
+    draw(withSup({ lead: shut('QA') }), 302);
+    eq([at(94), at(80)], [['all', 'QA', 14], ['words', 'QA', 14]], 'a title shorter than READABLE that is shown whole keeps "not open" until "not open" itself has no room');
+    draw(withSup({ lead: shut('Plus supervisor') }), 600);
+    eq([at(120), at(110)], [['all', 'Plus supervisor', 40], ['words', 'Plus supervisor', 79]],
+      'on a full bar "Supervisor: " goes first, and does not come back when "not open" goes');
+    draw(withSup({ lead: null, leading: [shut('Export'), shut('Import'), shut('Docs')], observing: [shut('Tests'), shut('Fonts')], self: { sourceId: 'claude-code', sessionId: 'sup' } }), 300);
+    eq([at(129), at(80), at(71), at(61)], [['all', 'Lead 3 \u00b7 Obs 2', 98], ['all', 'L3 \u00b7 O2', 49], ['all', 'L3 \u00b7 O2', 40], ['icon', 'L3 \u00b7 O2', 0]],
+      'a supervisor\'s own label has no "not open", so after its shortest form it goes straight to the compass');
+    s.destroy();
   }
 
   /* \u2500\u2500 A supervisor's own label: the conversations it leads and observes \u2500\u2500 */

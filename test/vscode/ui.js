@@ -1525,6 +1525,69 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         await look('plan-bar-supervisor-hc-light', capsuleLook(THEMES.hcLight), await inTheme(THEMES.hcLight));
         await theme(THEMES.dark);
         await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[THEMES.dark]), 10000, 200);
+        /* A narrow page, with the lead not open. What the label shows stays inside its capsule, right padding and all:
+           "not open" whole or gone, the title whole or at least READABLE ems wide, else the compass alone, else no
+           capsule. Each theme draws the bar again at that width, so the high contrast one can be held to the room the
+           dark one gives the title. */
+        const fitted = (f) => f.evaluate(async () => {
+          /* The bar fits its label in its ResizeObserver, which runs with the next frame. */
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const bar = document.querySelector('[data-agent-plus-plan-bar]'), sup = bar && bar.querySelector('.apb-sup');
+          if (!bar) return null;
+          const cs = (e) => getComputedStyle(e), at = (e) => e.getBoundingClientRect(), b = at(bar);
+          const end = b.right - parseFloat(cs(bar).borderRightWidth) - parseFloat(cs(bar).paddingRight), q = bar.querySelector('.apb-q');
+          const out = { width: Math.round(b.width), compact: bar.getAttribute('data-compact') === '1', fit: sup ? sup.getAttribute('data-fit') : null,
+            askInBar: !!q && at(q).right <= end + 0.5 };
+          if (!sup || cs(sup).display === 'none') return Object.assign(out, { hidden: true });
+          const on = (e) => !!e && cs(e).display !== 'none' && at(e).width > 0;
+          const text = sup.querySelector('.apb-text'), dim = sup.querySelector('.apb-sup-dim'), compass = sup.querySelector('.apb-icon');
+          const s = at(sup), inner = s.right - parseFloat(cs(sup).borderRightWidth) - parseFloat(cs(sup).paddingRight);
+          const shown = [compass, text, dim].filter(on);
+          return Object.assign(out, { hidden: false, pad: parseFloat(cs(sup).paddingRight), inBar: s.right <= end + 0.5, compass: on(compass),
+            room: shown.length ? +(inner - Math.max.apply(null, shown.map((e) => at(e).right))).toFixed(2) : null,
+            title: on(text) ? { text: text.textContent, cw: text.clientWidth, sw: text.scrollWidth, least: window.agentPlusPlanBar.READABLE * parseFloat(cs(text).fontSize) } : null,
+            dim: on(dim) ? { text: dim.textContent, whole: dim.scrollWidth <= dim.clientWidth + 1 } : null });
+        });
+        const tidy = (l) => !!l && l.compact && (l.hidden || (l.inBar && l.room >= -0.5 && l.compass && (!l.dim || (l.dim.whole && l.dim.text === 'not open'))
+          && (l.title ? l.title.text === 'Plus supervisor' && (l.title.sw <= l.title.cw + 1 || l.title.cw >= l.title.least - 0.5) : l.fit === 'icon')));
+        const whole = (l) => l.title.sw <= l.title.cw + 1;
+        const holds = (l) => (l.hidden ? 'no supervisor capsule at all, the bar having no room for it'
+          : !l.title ? 'the light grey capsule holding only the compass, with as much room on its right as on its left, and no words or not open'
+          : `the light grey capsule holding a compass and Plus supervisor${whole(l) ? '' : ' cut short with an ellipsis, still a few letters long'}, `
+            + (l.dim ? 'then not open in grey, whole' : 'with no not open after it'));
+        const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
+          + `its four bubbles and a solid amber pill with a question mark and 1${l.askInBar ? '' : ', the pill cut off at the bar\'s right edge where the bar runs out of room'}, and no arrow; `
+          + `then ${holds(l)}.${l.hidden ? '' : ' Nothing in the capsule reaches its rounded right end or is cut off by it.'}`
+          + `${name === THEMES.hcDark ? ' The bubbles and the capsule are outlined in the theme\'s contrast border.' : ''}` });
+        /* Each name written out, as test/parts/77-ui-features.js finds a feature's pictures by look('<name>'. */
+        const picture = (name, width, at, box) => (width === 280
+          ? (name === THEMES.dark ? look('plan-bar-supervisor-narrow-280-dark', at, box) : name === THEMES.light ? look('plan-bar-supervisor-narrow-280-light', at, box)
+            : look('plan-bar-supervisor-narrow-280-hc-dark', at, box))
+          : (name === THEMES.dark ? look('plan-bar-supervisor-narrow-240-dark', at, box) : name === THEMES.light ? look('plan-bar-supervisor-narrow-240-light', at, box)
+            : look('plan-bar-supervisor-narrow-240-hc-dark', at, box)));
+        const hostWidth = (w) => got.f.evaluate((px) => { document.getElementById('plan-bar-host').style.maxWidth = px + 'px'; }, w);
+        for (const width of [280, 240]) {
+          const seen = {};
+          for (const name of [THEMES.dark, THEMES.light, THEMES.hcDark]) {
+            await theme(name);
+            await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
+            await hostWidth(width + 1);
+            await until(() => fitted(got.f).then((x) => x && x.width === width + 1), 5000, 100).catch(() => null);
+            await hostWidth(width);
+            const l = await until(() => fitted(got.f).then((x) => x && x.width === width && x), 5000, 100).catch(() => null);
+            seen[name] = l;
+            check(tidy(l), `${name}, ${width} pixels wide, the lead not open: the label stays inside its capsule with its right padding, "not open" is whole or gone, and the title is whole or a few letters long, else the compass is alone or the capsule gone`, l);
+            const box = await barBox(got.f, false);
+            await pointerAbove(box);
+            if (l) await picture(name, width, narrowLook(name, width, l), box);
+          }
+          const a = seen[THEMES.dark], h = seen[THEMES.hcDark];
+          check(!!a && !!h && a.fit === h.fit && (!a.title || (!!h.title && Math.abs(a.title.cw - h.title.cw) <= 1)),
+            `${width} pixels wide, the high contrast outline leaves the label as much room as the dark theme does`, { dark: a, hc: h });
+        }
+        await hostWidth(680);
+        await theme(THEMES.dark);
+        await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[THEMES.dark]), 10000, 200);
       }
       await src('return src.setStewards(arg);', { 'codex:bar': [WATCH] });
       got = await drawIn('zh-cn', (l) => l.dim === '' && !/^No/.test(l.text) && !/\uff1a/.test(l.text));
