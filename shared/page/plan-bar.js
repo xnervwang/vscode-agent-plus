@@ -16,7 +16,7 @@
  *
  * At the right end, before the arrow, the supervisor label names the conversation's lead supervisor or says it has
  * none. In a supervisor's own conversation it says how many conversations it leads and how many it observes instead.
- * It is a light grey capsule, as tall and as round as "to decide". The page's `lang` picks English, Simplified
+ * It is a light grey capsule of the same shape as "to decide". The page's `lang` picks English, Simplified
  * Chinese or Traditional Chinese for the label and for "to decide".
  */
 var agentPlusPlanBar = (function () {
@@ -167,7 +167,7 @@ var agentPlusPlanBar = (function () {
     + '.apb-q:hover{background:color-mix(in srgb, ' + ASK + ' 82%, white)}'
     + '.apb-q:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:1px}'
     + '.apb-q .apb-icon{color:inherit}'
-    /* A capsule like "to decide", but one that shrinks before anything else on the bar. */
+    /* Shrinks before anything else on the bar. */
     + '.apb-sup{' + pill + 'flex:0 1 auto;min-width:0;overflow:hidden;padding:0 8px 0 5px;background:var(--apb-sup)}'
     + '.apb-sup .apb-text{flex:0 1 auto}'
     + '.apb-sup-dim{flex:none;color:' + MUTED + '}'
