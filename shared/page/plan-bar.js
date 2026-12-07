@@ -65,8 +65,8 @@ var agentPlusPlanBar = (function () {
   /* The supervisor label's fill: a faint grey, so that the capsule shows on the bar but catches the eye less than
      the amber of "to decide". */
   var SUP_FILL = { dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' };
-  /* In ems of the label's text, the narrowest its title may be cut to, ellipsis included, while "not open" stays: two
-     Chinese characters, or four Latin letters. */
+  /* The narrowest the label's title may get, ellipsis included, in ems of its text: about two Chinese characters or
+     four Latin letters. Narrower, the label gives up "not open", then its words. */
   var READABLE = 3;
 
   /* 16 by 16 shapes in the spirit of the work plan view's icons; each takes the colour of the text around it. */
@@ -173,7 +173,7 @@ var agentPlusPlanBar = (function () {
     + '.apb-q:hover{background:color-mix(in srgb, ' + ASK + ' 82%, white)}'
     + '.apb-q:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:1px}'
     + '.apb-q .apb-icon{color:inherit}'
-    /* Shrinks before anything else on the bar; its data-fit, set by fitLabel(), says how much of it has room. */
+    /* data-fit, which fitLabel() sets, says how much of the label has room. */
     + '.apb-sup{' + pill + 'flex:0 1 auto;min-width:0;overflow:hidden;padding:0 calc(8px - var(--apb-edge)) 0 calc(5px - var(--apb-edge));background:var(--apb-sup)}'
     + '.apb-sup .apb-text{flex:0 1 auto}'
     + '.apb-sup-dim{flex:none;color:' + MUTED + '}'
@@ -490,10 +490,10 @@ var agentPlusPlanBar = (function () {
       if (list) showList();
       fitLabel();
     }
-    /* Gives the supervisor label the most of itself that has room, in the order the header comment gives. A step is
+    /* Shows as much of the supervisor label as has room, giving way in the order the header comment lists. A step is
        taken only while the words still overflow: a shorter form at once, and the rest only once the title's room is
-       under READABLE. Runs on each paint, so after each change of the bar's width; when the whole label fits, it only
-       reads one width. */
+       under READABLE. Runs on each paint, so after each change of the bar's width; when the whole label fits, it
+       measures the words and writes nothing. */
     function fitLabel() {
       if (!supText) return;
       var t = supText.el, box = supText.box;

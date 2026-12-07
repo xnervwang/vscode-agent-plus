@@ -1525,10 +1525,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         await look('plan-bar-supervisor-hc-light', capsuleLook(THEMES.hcLight), await inTheme(THEMES.hcLight));
         await theme(THEMES.dark);
         await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[THEMES.dark]), 10000, 200);
-        /* A narrow page, with the lead not open. What the label shows stays inside its capsule, right padding and all:
-           "not open" whole or gone, the title whole or at least READABLE ems wide, else the compass alone, else no
-           capsule. Each theme draws the bar again at that width, so the high contrast one can be held to the room the
-           dark one gives the title. */
+        /* A narrow page, with the lead not open. Each theme draws the bar again at that width, so that the room the
+           high contrast theme leaves the title can be compared with the dark theme's. */
         const fitted = (f) => f.evaluate(async () => {
           /* The bar fits its label in its ResizeObserver, which runs with the next frame. */
           await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -1551,13 +1549,13 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const tidy = (l) => !!l && l.compact && (l.hidden || (l.inBar && l.room >= -0.5 && l.compass && (!l.dim || (l.dim.whole && l.dim.text === 'not open'))
           && (l.title ? l.title.text === 'Plus supervisor' && (l.title.sw <= l.title.cw + 1 || l.title.cw >= l.title.least - 0.5) : l.fit === 'icon')));
         const whole = (l) => l.title.sw <= l.title.cw + 1;
-        const holds = (l) => (l.hidden ? 'no supervisor capsule at all, the bar having no room for it'
+        const holds = (l) => (l.hidden ? 'no supervisor capsule'
           : !l.title ? 'the light grey capsule holding only the compass, with as much room on its right as on its left, and no words or not open'
           : `the light grey capsule holding a compass and Plus supervisor${whole(l) ? '' : ' cut short with an ellipsis, still a few letters long'}, `
-            + (l.dim ? 'then not open in grey, whole' : 'with no not open after it'));
+            + (l.dim ? 'then not open in grey, whole' : 'and nothing else'));
         const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
           + `its four bubbles and a solid amber pill with a question mark and 1${l.askInBar ? '' : ', the pill cut off at the bar\'s right edge where the bar runs out of room'}, and no arrow; `
-          + `then ${holds(l)}.${l.hidden ? '' : ' Nothing in the capsule reaches its rounded right end or is cut off by it.'}`
+          + `then ${holds(l)}.${l.hidden ? '' : ' Everything in the capsule stays clear of its rounded right end.'}`
           + `${name === THEMES.hcDark ? ` The bubbles${l.hidden ? ' are' : ' and the capsule are'} outlined in the theme's contrast border.` : ''}` });
         /* Each name written out, as test/parts/77-ui-features.js finds a feature's pictures by look('<name>'. */
         const picture = (name, width, at, box) => (width === 280
@@ -1585,10 +1583,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           check(!!a && !!h && a.fit === h.fit && (!a.title || (!!h.title && Math.abs(a.title.cw - h.title.cw) <= 1)),
             `${width} pixels wide, the high contrast outline leaves the label as much room as the dark theme does`, { dark: a, hc: h });
         }
-        /* The compact bar narrowed 4 pixels at a time: the label goes through its forms in order and never back, shows
-           its title at some width, and the high contrast theme gives it the same form and title width as the dark one
-           at every width. Then a picture in each of the two themes at the widest width that shows the title without
-           "not open", and at the widest that shows the compass alone. */
+        /* Narrows the compact bar 4 pixels at a time in the dark and the high contrast theme, then takes a picture in
+           each at the widest width that shows the title without "not open", and at the widest that shows only the
+           compass. */
         const form = (l) => (!l ? -1 : l.hidden ? 3 : !l.title ? 2 : l.dim ? 0 : 1);
         const sweep = async (name) => {
           await theme(name);
@@ -1604,10 +1601,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         for (const name of [THEMES.dark, THEMES.hcDark]) {
           const seen = swept[name] = await sweep(name);
           const forms = seen.map((x) => form(x.l));
-          check(seen.every((x) => tidy(x.l)), `${name}, from 396 down to 240 pixels wide: at every width the label stays inside its capsule, as above`,
+          check(seen.every((x) => tidy(x.l)), `${name}, from 396 down to 240 pixels wide: at every width the label stays inside its capsule`,
             seen.filter((x) => !tidy(x.l)));
           check(forms.every((f, i) => f >= 0 && (!i || f >= forms[i - 1])) && forms.some((f) => f <= 1),
-            `${name}: narrowing, the label goes from its title (with "not open" while that has room) to the compass alone to no capsule, never back, and shows the title at some width`,
+            `${name}: the label shows its title at 396 pixels, and each narrower width shows the same form or a smaller one`,
             seen.map((x) => `${x.w}:${form(x.l)}${x.l && x.l.title ? '/' + x.l.title.cw : ''}`).join(' '));
         }
         const differ = swept[THEMES.dark].filter((x, i) => { const h = swept[THEMES.hcDark][i].l;
