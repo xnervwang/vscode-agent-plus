@@ -424,9 +424,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
       '  m.resume_said({"outcome": "submitted"}, "Main", "Go on.")[0]]))',
     ].join('\n'));
     const notTicked = (why) => (why ? ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
-      + 'Once that is dealt with, run --take for this one; if your list is full, untick another with --drop first.'
-      : ' It was not ticked for you in the Supervisor panel, and the window did not say why, so you do not manage it. '
-        + 'If your list is full, untick another with --drop; then run --take for this one.');
+      + 'Act on the reason in brackets, then run --take for this one; for a full list, untick another with --drop first.'
+      : ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. '
+        + 'If your list is full, untick another with --drop, then run --take for this one.');
     eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs],
       [0, `Opened: a new conversation was started and its first message sent.${notTicked('your list has 100 conversations')}`,
         'Opened: a new conversation was started and its first message sent.',
