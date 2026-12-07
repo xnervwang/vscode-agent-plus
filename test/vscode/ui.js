@@ -1409,8 +1409,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     /* "to decide" in the bar's language: only the number on a compact bar. */
     const askIs = (l, words) => !!l && l.ask === (l.compact ? '1' : '1' + words);
     const BODY = { [THEMES.dark]: 'vscode-dark', [THEMES.light]: 'vscode-light', [THEMES.hcDark]: 'vscode-high-contrast', [THEMES.hcLight]: 'vscode-high-contrast-light' };
-    /* The box, corners, fill and outline of the supervisor label, of "to decide" and of the first bubble, the colour of
-       the label's words and of the bar's text, and what lies under the bar. */
+    /* What capsuleIn compares: the label against "to decide" and a bubble, and its fill against what lies under the bar. */
     const pillsOf = (f) => f.evaluate(() => {
       const bar = document.querySelector('[data-agent-plus-plan-bar]'), cs = (e) => getComputedStyle(e);
       const sup = bar && bar.querySelector('.apb-sup'), q = bar && bar.querySelector('.apb-q'), b = bar && bar.querySelector('.apb-b');
@@ -1420,9 +1419,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return { sup: part(sup), ask: part(q), bubble: part(b), words: cs(sup.querySelector('.apb-text')).color, text: cs(bar).color,
         under: [cs(bar).backgroundColor, cs(document.body).backgroundColor] };
     });
-    /* Checks in theme `name` that the label is a capsule like "to decide": as tall, as round and on the same line, a light
-       grey fill that shows against the bar, the text colour for its words, and in a high contrast theme the bubbles'
-       outline. */
+    /* Checks, in theme `name`, that the label is a capsule like "to decide". */
     const capsuleIn = async (f, name) => {
       await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
       await sleep(500);
@@ -1433,7 +1430,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         `${name}: the supervisor label is a capsule as tall and as round as "to decide", on the same line`, p);
       const shows = p && fill ? apart(over(p.sup.fill, p.under), over(p.under[0], p.under.slice(1))) : 0;
       check(!!fill && want.slice(0, 3).every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - want[3]) <= 0.01 && shows >= 15 && p.words === p.text,
-        `${name}: it is filled with ${light ? 'black at 6%' : 'grey at 18%'}, which shows against the bar, and its words are in the text colour`, p && { fill: p.sup.fill, shows, words: p.words, text: p.text });
+        `${name}: its fill, ${light ? 'black at 6%' : 'grey at 18%'}, stands out from the bar, and its text has the bar's colour`, p && { fill: p.sup.fill, shows, words: p.words, text: p.text });
       check(!!p && (hc ? p.sup.edgeWidth === '1px' && p.sup.edge === p.bubble.edge : p.sup.edgeWidth === '0px'),
         hc ? `${name}: it is outlined in the theme's contrast border, like the bubbles` : `${name}: it has no outline`, p && { sup: p.sup, bubble: p.bubble });
     };
@@ -1493,7 +1490,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       got = await drawIn('en', (l) => l.dim === 'not open');
       if (got) {
         await hoverLabel(got.f);
-        await look('plan-bar-supervisor-wide', { pointer: true, expect: 'The plan bar in the dark theme, wider: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a light grey capsule as tall and as round as that pill, holding a compass and Supervisor: Plus supervisor, underlined while the pointer is on it (only Plus supervisor where the bar has no room for Supervisor:), followed by not open in grey, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Plus supervisor (lead, not open) and Night watch (observing, not open), each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor-wide', { pointer: true, expect: 'The plan bar in the dark theme, wider: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a light grey capsule holding a compass and Supervisor: Plus supervisor, underlined while the pointer is on it (only Plus supervisor where the bar has no room for Supervisor:), followed by not open in grey, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Plus supervisor (lead, not open) and Night watch (observing, not open), each with a compass.' }, await barBox(got.f, true));
         await unhover();
       }
       /* A newly drawn page applies :hover from where the pointer last was in its frame, even with the pointer now outside
@@ -1503,7 +1500,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       if (got) {
         const box = await barBox(got.f, false);
         await pointerAbove(box);
-        await look('plan-bar-supervisor-wide-zh', { expect: 'The same wide bar in Chinese, with no hover list: the amber pill reads 1 \u5f85\u4f60\u5b9a; at the right end a light grey capsule as tall and as round as that pill, holding a compass and \u4e3b\u7ba1\uff1aPlus supervisor, not underlined (only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a), followed by \u672a\u6253\u5f00 in grey, and the arrow last.' }, box);
+        await look('plan-bar-supervisor-wide-zh', { expect: 'The same wide bar in Chinese, with no hover list: the amber pill reads 1 \u5f85\u4f60\u5b9a; at the right end a light grey capsule holding a compass and \u4e3b\u7ba1\uff1aPlus supervisor, not underlined (only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a), followed by \u672a\u6253\u5f00 in grey, and the arrow last.' }, box);
       }
       /* Traditional Chinese for a page in zh-TW, zh-HK or zh-Hant. */
       got = await drawIn('zh-tw', (l) => l.dim === '\u672a\u6253\u958b');
@@ -1521,7 +1518,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       if (got) {
         const capsuleLook = (name) => {
           const light = name === THEMES.light || name === THEMES.hcLight, hc = name === THEMES.hcDark || name === THEMES.hcLight;
-          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, filled with a light grey that is a little ${light ? 'darker' : 'lighter'} than the bar${hc ? ' and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in the bar's text colour (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last. The capsule sits quietly beside the amber pill: it does not compete with it and does not look like a bubble of a state.` };
+          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, filled with a light grey that is a little ${light ? 'darker' : 'lighter'} than the bar${hc ? ' and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in the bar's text colour (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last. It draws less attention than the amber pill and cannot be taken for one of the state bubbles.` };
         };
         const inTheme = async (name) => { await theme(name); await capsuleIn(got.f, name); const box = await barBox(got.f, false); await pointerAbove(box); return box; };
         await look('plan-bar-supervisor-dark', capsuleLook(THEMES.dark), await inTheme(THEMES.dark));
@@ -1561,7 +1558,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const rows = await listOf(got.f);
         check(JSON.stringify(rows) === JSON.stringify(['Conversations this supervisor manages', 'Export the ledger (lead)', 'Port to Windows (lead, not open)', 'Write the docs (observing, not open)']),
           'its hover lists the conversations it leads, then the one it observes, with "not open" on those no window shows', rows);
-        await look('plan-bar-supervisor-manages', { pointer: true, expect: 'The wide plan bar of a supervisor\'s own conversation in the dark theme: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a light grey capsule as tall and as round as that pill, holding a compass and Leads 2 · Observes 1, underlined while the pointer is on it (Lead 2 · Obs 1, or L2 · O1, where the bar has no room for the whole label), with nothing in grey after it, and the arrow last. Above or below the bar, its hover list: Conversations this supervisor manages, then Export the ledger (lead), Port to Windows (lead, not open) and Write the docs (observing, not open), each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor-manages', { pointer: true, expect: 'The wide plan bar of a supervisor\'s own conversation in the dark theme: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a light grey capsule holding a compass and Leads 2 · Observes 1, underlined while the pointer is on it (Lead 2 · Obs 1, or L2 · O1, where the bar has no room for the whole label), with nothing in grey after it, and the arrow last. Above or below the bar, its hover list: Conversations this supervisor manages, then Export the ledger (lead), Port to Windows (lead, not open) and Write the docs (observing, not open), each with a compass.' }, await barBox(got.f, true));
         const before = (await src('return src.state.managedClicks;')).length;
         await got.f.locator('[data-agent-plus-plan-bar] .apb-sup').click();
         const clicked = await until(async () => { const c = await src('return src.state.managedClicks;'); return c.length > before && c[c.length - 1]; }, 5000, 200);
@@ -1569,11 +1566,11 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           'clicking it gives the page the supervisor\'s own ids, for it to open the Supervisor panel', clicked);
         await unhover();
       }
-      /* Any label that is not the English one: a supervisor's own label in Chinese. */
+      /* A supervisor's own label in Chinese: one with a number that does not start with the L of the English forms. */
       const mineZh = (l) => /\d/.test(l.text) && !/^L/.test(l.text);
       const zhLabel = ['\u76d1\u7763 2 · \u65c1\u89c2 1', '\u76d1 2 · \u65c1 1', '\u76d12 · \u65c11'];
       const zhRows = ['\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd', 'Export the ledger\uff08\u76d1\u7763\uff09', 'Port to Windows\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09', 'Write the docs\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09'];
-      const zhLook = (where) => `${where}: the amber pill reads 1 \u5f85\u4f60\u5b9a; at the right end a light grey capsule as tall and as round as that pill, holding a compass and \u76d1\u7763 2 · \u65c1\u89c2 1, underlined while the pointer is on it (\u76d1 2 · \u65c1 1, or \u76d12 · \u65c11, where the bar has no room for the whole label), and the arrow last. Above or below the bar, its hover list: \u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd, then Export the ledger\uff08\u76d1\u7763\uff09, Port to Windows\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09 and Write the docs\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09, each with a compass.`;
+      const zhLook = (where) => `${where}: the amber pill reads 1 \u5f85\u4f60\u5b9a; at the right end a light grey capsule holding a compass and \u76d1\u7763 2 · \u65c1\u89c2 1, underlined while the pointer is on it (\u76d1 2 · \u65c1 1, or \u76d12 · \u65c11, where the bar has no room for the whole label), and the arrow last. Above or below the bar, its hover list: \u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd, then Export the ledger\uff08\u76d1\u7763\uff09, Port to Windows\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09 and Write the docs\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09, each with a compass.`;
       got = await drawIn('zh-cn', mineZh);
       check(!!got && zhLabel.includes(got.l.text) && askIs(got.l, ' \u5f85\u4f60\u5b9a'), 'in Chinese it reads \u76d1\u7763 2 · \u65c1\u89c2 1, and "to decide" \u5f85\u4f60\u5b9a', got && got.l);
       if (got) {
@@ -1599,7 +1596,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const rows = await listOf(got.f);
         check(JSON.stringify(rows) === JSON.stringify(['\u9019\u500b\u4e3b\u7ba1\u7ba1\u8457\u7684\u5c0d\u8a71', 'Export the ledger\uff08\u76e3\u7763\uff09', 'Port to Windows\uff08\u76e3\u7763\uff0c\u672a\u6253\u958b\uff09', 'Write the docs\uff08\u65c1\u89c0\uff0c\u672a\u6253\u958b\uff09']),
           'and its hover list in Traditional Chinese', rows);
-        await look('plan-bar-supervisor-manages-zh-tw', { pointer: true, expect: 'The same wide bar in Traditional Chinese: the amber pill reads 1 \u5f85\u4f60\u5b9a; at the right end a light grey capsule holding a compass and \u76e3\u7763 2 · \u65c1\u89c0 1 (\u76e3 2 · \u65c1 1, or \u76e32 · \u65c11, where the bar has no room for the whole label), and the arrow last. Above or below the bar, its hover list: \u9019\u500b\u4e3b\u7ba1\u7ba1\u8457\u7684\u5c0d\u8a71, then Export the ledger\uff08\u76e3\u7763\uff09, Port to Windows\uff08\u76e3\u7763\uff0c\u672a\u6253\u958b\uff09 and Write the docs\uff08\u65c1\u89c0\uff0c\u672a\u6253\u958b\uff09, each with a compass. Every character is a Traditional one.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor-manages-zh-tw', { pointer: true, expect: 'The same wide bar in Traditional Chinese: the amber pill reads 1 \u5f85\u4f60\u5b9a; at the right end a light grey capsule holding a compass and \u76e3\u7763 2 · \u65c1\u89c0 1 (\u76e3 2 · \u65c1 1, or \u76e32 · \u65c11, where the bar has no room for the whole label), and the arrow last. Above or below the bar, its hover list: \u9019\u500b\u4e3b\u7ba1\u7ba1\u8457\u7684\u5c0d\u8a71, then Export the ledger\uff08\u76e3\u7763\uff09, Port to Windows\uff08\u76e3\u7763\uff0c\u672a\u6253\u958b\uff09 and Write the docs\uff08\u65c1\u89c0\uff0c\u672a\u6253\u958b\uff09, each with a compass.' }, await barBox(got.f, true));
         await unhover();
       }
       got = await drawIn('en', (l) => /^Lead/.test(l.text));
@@ -1612,7 +1609,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           'a compact bar shows "Lead 2 · Obs 1", or "L2 · O1" when that does not fit, without cutting it', Object.assign({ whole }, narrowed));
         const box = await barBox(got.f, false);
         if (box) { await page.mouse.move(box.x + 20, Math.max(0, box.y - 80)); await sleep(200); }
-        await look('plan-bar-supervisor-manages-narrow', { expect: 'A narrow plan bar of a supervisor\'s own conversation, with no hover list: a list icon without the word Plan, its bubbles and a solid amber pill with a question mark and 1, then at its right end a light grey capsule as tall and as round as that pill, holding a compass and Lead 2 · Obs 1, or L2 · O1 where the bar has no room for that, shown whole with no ellipsis, and no arrow.' }, box);
+        await look('plan-bar-supervisor-manages-narrow', { expect: 'A narrow plan bar of a supervisor\'s own conversation, with no hover list: a list icon without the word Plan, its bubbles and a solid amber pill with a question mark and 1, then at its right end a light grey capsule holding a compass and Lead 2 · Obs 1, or L2 · O1 where the bar has no room for that, shown whole with no ellipsis, and no arrow.' }, box);
         /* A little wider and still under the compact width, where the short form has room again. */
         await got.f.evaluate(() => { document.getElementById('plan-bar-host').style.maxWidth = '396px'; });
         const roomier = await until(() => got.f.evaluate(() => {

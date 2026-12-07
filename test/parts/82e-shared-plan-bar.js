@@ -140,12 +140,12 @@ module.exports = async ({ eq, root, wait }) => {
     eq([bar.DEEP, /body\.vscode-light \[' \+ MARK \+ '\],body\.vscode-light \[' \+ MARK \+ '-list\],body\.vscode-high-contrast-light \[' \+ MARK \+ '\],'\s*\+ 'body\.vscode-high-contrast-light \[' \+ MARK \+ '-list\]\{--apb-deep-doing:' \+ DEEP\.doing \+ '%;--apb-deep-discussing:' \+ DEEP\.discussing \+ '%\}'/.test(css),
       /'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-b,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-b,'\s*\+ 'body\.vscode-high-contrast \[' \+ MARK \+ '\] \.apb-sup,body\.vscode-high-contrast-light \[' \+ MARK \+ '\] \.apb-sup\{border:1px solid var\(--vscode-contrastBorder, transparent\)\}'/.test(css)],
     [{ doing: 25, discussing: 30 }, true, true],
-    'the style darkens the doing and discussing icons in light themes and outlines the bubbles and the supervisor label in high contrast ones');
+    'light themes darken two of the icons, and high contrast themes outline the bubbles and the supervisor label');
     eq([bar.SUP_FILL, /--apb-quiet:' \+ TINT\.dark \/ 2 \+ '%;--apb-sup:' \+ SUP_FILL\.dark \+ '\}'/.test(css),
       /'\.apb-sup\{' \+ pill \+ 'flex:0 1 auto;min-width:0;overflow:hidden;padding:0 8px 0 5px;background:var\(--apb-sup\)\}'/.test(css),
       /'\.apb-q\{' \+ pill \+ 'padding:0 8px 0 5px;/.test(css), /\.apb-sup\{[^}]*color:/.test(css)],
     [{ dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' }, true, true, true, false],
-    'the supervisor label is a capsule of the same height, corners and padding as "to decide", filled with a light grey, darker in light themes, its words in the bar\'s text colour');
+    'the supervisor label has the height, corners and padding of "to decide", a grey fill and no text colour of its own');
   }
   eq(['zh-TW', 'zh-tw', 'zh-HK', 'zh-mo', 'zh-Hant', 'zh-Hant-TW', 'zh_TW', 'zh', 'zh-cn', 'zh-CN', 'zh-Hans', 'zh-sg', 'chinese', 'en', 'ja', '', undefined].map((l) => bar.langOf(l)),
     ['zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh', 'zh', 'zh', 'zh', 'zh', 'zh', 'en', 'en', 'en', 'en'],
@@ -388,7 +388,7 @@ module.exports = async ({ eq, root, wait }) => {
       ['\u76e3\u7763 3 \u00b7 \u65c1\u89c0 2', '\u76e3 3 \u00b7 \u65c1 2', '\u76e33 \u00b7 \u65c12', '\u9019\u500b\u4e3b\u7ba1\u7ba1\u8457\u7684\u5c0d\u8a71',
         ['Export\uff08\u76e3\u7763\uff09', 'Import\uff08\u76e3\u7763\uff0c\u672a\u6253\u958b\uff09', 'c\uff08\u76e3\u7763\uff09', 'Docs\uff08\u65c1\u89c0\uff0c\u672a\u6253\u958b\uff09', 'Tests\uff08\u65c1\u89c0\uff09'],
         '\u9084\u6709 7 \u689d', '\u9078\u64c7\u9019\u500b\u4e3b\u7ba1\u7ba1\u8457\u7684\u5c0d\u8a71'],
-      'in Traditional Chinese they use the Traditional words');
+      'for zh-hk the label, its hover and its aria-label are in Traditional Chinese');
     m.language('zh-cn');
     m.fit(300);
     const zhCompact = words();

@@ -16,8 +16,8 @@
  *
  * At the right end, before the arrow, the supervisor label names the conversation's lead supervisor or says it has
  * none. In a supervisor's own conversation it says how many conversations it leads and how many it observes instead.
- * It is a light grey capsule, as tall and as round as "to decide". Its words and those of "to decide" are English,
- * Simplified Chinese or Traditional Chinese, as the page's `lang` says.
+ * It is a light grey capsule, as tall and as round as "to decide". The page's `lang` picks English, Simplified
+ * Chinese or Traditional Chinese for the label and for "to decide".
  */
 var agentPlusPlanBar = (function () {
   'use strict';
@@ -61,7 +61,7 @@ var agentPlusPlanBar = (function () {
   var ASK_TEXT = '#1f1f1f';
   var MUTED = 'var(--vscode-descriptionForeground, #8c8c8c)';
   /* The supervisor label's fill: a grey that only marks the capsule off from the bar, so it stays quiet beside the
-     amber of "to decide". Light themes, the light high contrast one too, get the darker one. */
+     amber of "to decide". Light themes, light high contrast included, get the darker grey. */
   var SUP_FILL = { dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' };
 
   /* 16 by 16 shapes in the spirit of the work plan view's icons; each takes the colour of the text around it. */
@@ -85,7 +85,7 @@ var agentPlusPlanBar = (function () {
   };
 
   /* `leads`, `observes` and their shorter forms make a supervisor's own label; `mine` heads its hover list and `more`
-     ends a list cut at MAX_LIST. `decide` is the words of "to decide" on a bar that is not compact. */
+     ends a list cut at MAX_LIST. `decide` makes "N to decide" on a bar that is not compact. */
   var SAY = {
     en: {
       decide: function (n) { return n + ' to decide'; },
@@ -135,7 +135,7 @@ var agentPlusPlanBar = (function () {
     if (!/^(zh|chinese)/i.test(s)) return 'en';
     return /^zh[-_](tw|hk|mo|hant)\b/i.test(s) ? 'zh-tw' : 'zh';
   };
-  /* The `lang` attribute of words in each language, so that a page in English draws Chinese with Chinese glyphs. */
+  /* The `lang` attribute for each key of SAY, so that an English page still draws Chinese with Chinese glyphs. */
   var TAG = { en: 'en', zh: 'zh-CN', 'zh-tw': 'zh-TW' };
 
   var pill = 'display:flex;align-items:center;gap:4px;flex:none;box-sizing:border-box;height:18px;border-radius:9px;font-variant-numeric:tabular-nums;';
