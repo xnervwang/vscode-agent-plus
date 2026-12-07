@@ -32,7 +32,7 @@ module.exports = {
   awaitsSession: (title) => `在等「${title}」`,
   awaitsRow: (row, title, state) => `在等第 ${row} 行${title ? `「${title}」` : ''}${state === null ? '（没有这一行）' : state === 'done' ? '（已完成）' : state === 'dropped' ? '（已放弃）' : state ? `（${state}）` : ''}`,
   awaitsDoing: (titles) => `它在做：${titles.join('；')}`,
-  awaitsGone: '现在不在列表里；这是写下这一行时它的标题。',
+  awaitsGone: '现在不在列表里；标题是这一行记下的。',
   openRow: (row) => `打开第 ${row} 行`,
   openConversation: (title) => `打开「${title}」`,
   prefillCopied: (why) => `Agent Plus 没能放进对话的输入框：${why}。已改为复制到剪贴板。`,

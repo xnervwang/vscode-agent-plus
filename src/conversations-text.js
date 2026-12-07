@@ -42,7 +42,7 @@ const TEXT = {
     awaitsSession: (title) => `waiting for "${title}"`,
     awaitsRow: (row, title, state) => `waiting for row ${row}${title ? ` "${title}"` : ''}${state === null ? ' (no such row)' : state ? ` (${state})` : ''}`,
     awaitsDoing: (titles) => `It is doing: ${titles.join('; ')}`,
-    awaitsGone: 'Not listed now; this is its title when the row was written.',
+    awaitsGone: 'Not listed now; the title is the one the row recorded.',
     openRow: (row) => `Open row ${row}`,
     openConversation: (title) => `Open "${title}"`,
     prefillCopied: (why) => `Agent Plus could not put it in the conversation's message box: ${why}. It is on the clipboard instead.`,

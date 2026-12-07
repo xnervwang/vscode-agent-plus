@@ -272,8 +272,8 @@ class WorkPlanProvider {
        so this redraws at most once a minute. The time zone is part of it for the same reason: every row's time changes
        when the reader's zone is reported, and the file does not. */
     const now = Date.now();
-    /* What another conversation is called and is doing changes with nothing in this plan changing, and so does the
-       language, so both are part of it too. */
+    /* Another conversation's title and `doing` rows, and the display language, can change while this plan does not,
+       so they are part of it too. */
     const waited = plan ? this.targetsAll(plan.nodes, plan) : [];
     const signature = JSON.stringify([this.source, this.focus, this.scoped, this.timeZone, this.text().openRow(''),
       plan && [plan.session, plan.file, plan.title, plan.error, plan.format, plan.nodes, heldAll(plan.nodes, now), waited]]);
@@ -309,7 +309,7 @@ class WorkPlanProvider {
     return out;
   }
 
-  /* The element of row `num` (2.1), the same as getChildren() gives for it, or null. */
+  /* The element getChildren() gives for row `num` (such as 2.1), or null. */
   elementAt(num) {
     if (!this.plan || this.plan.error) return null;
     let rows = this.rowsFor(this.plan), el = null;
@@ -479,7 +479,7 @@ class WorkPlanProvider {
   /*
    * The argument of agentPlus.showWorkPlanDetail for a row element: what the row's dialog shows. `word` and `times` are
    * getTreeItem()'s, worked out here when not given. `awaits` carries the words for the row's target and what the
-   * dialog's button opens: that conversation, or that row of this plan.
+   * dialog's button opens.
    */
   detailOf(element, word, times) {
     if (!element || element.kind !== 'node') return null;

@@ -166,13 +166,13 @@ When it is required:
 **On a `waiting` row, fill in `awaits` when you know which conversation or row it waits for.** For `session`, write
 `{"session": KEY, "title": TITLE}`. The key is the session id for Claude Code (`claude-code:<session id>` also works),
 `codex:<thread id>` for Codex, or `opencode-plus:<session id>` for OpenCode. Use the conversation's title at the time
-you write the row. The Work plan view and the plan bar show that title when the conversation is no longer listed
-anywhere.
+you write the row. The Work plan view and the plan bar above the input box show that title when the conversation is no
+longer listed anywhere.
 
-Copy the key as it appears in the first line of a message that conversation sent you
-(`Message from "<title>" (<key>), not from the user:`), in the messages skill's list of conversations, or as the user
-gave it to you. Never work out a key from a title. Titles repeat and change, and a wrong key sends the user to the
-wrong conversation. If you do not know which conversation it is, leave `awaits` out and keep `waitingOn` at `session`.
+Copy the key as it appears in the first line of a message that conversation sent you (`Message from "<title>" (<key>),
+not from the user:`), in the `messages` skill's list of conversations, or as the user gave it to you. Never work out a
+key from a title. Titles repeat and change, and a wrong key sends the user to the wrong conversation. If you do not know
+which conversation it is, leave `awaits` out and keep `waitingOn` at `session`.
 
 For `other`, use `{"row": "NUMBER"}` to name another row in this plan, usually a shared prerequisite for several rows.
 Use the number in front of the row, such as `4` or `2.1`. Row numbers never change: closed rows keep their place, so the
@@ -183,7 +183,7 @@ the conversation. This conversation does not know the row numbers in the other c
 The Work plan view shows `waiting for "<title>"` or `waiting for row N "<title>"` on the waiting row, in Chinese in a
 Chinese editor. The row's hover has a link, and clicking the row opens a dialog with a button. Either control opens the
 conversation the row waits for or selects the row it waits for in the Work plan view. When the button selects a row, it
-also opens that row's dialog. The plan bar above the input box shows the same words as links in its hover list.
+also opens that row's dialog. The plan bar shows the same words as links in its hover list.
 
 If the row you are waiting for is done, dropped, or missing from the plan, the plan at the start of each turn says so
 for as long as that holds. Carry on with the waiting row, or update what it waits for. Changing the waiting row's state

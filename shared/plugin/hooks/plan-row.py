@@ -216,7 +216,7 @@ def aim(node, plan, path, number, changed, was_on, target, title):
                                                               else "row %s, which it is under" % value))
             row = find(plan["nodes"], value)
             if row is None:
-                raise Refused("There is no row %s in this plan for row %s to wait for." % (value, number))
+                raise Refused("%s %s: this plan has no such row." % (AWAITS_WORD, value))
             node["awaits"] = {"row": value}
             said = awaited(target_of(value), " ".join(str(row.get("title", "")).split()))
         else:
@@ -439,7 +439,7 @@ AWAITS_HINT = ("When you know which conversation it waits for, name it with %s a
 
 def edit(plan, args, told):
     """Make the change `args` asks for. `told` gets "session", whether this command named the conversation the row
-    waits for, and "named", whether the row names a conversation or a row it waits for once the command is done."""
+    waits for, and "named", whether the row has an `awaits` afterwards."""
     now = now_stamp()
     if args.action in ("summary", "status"):
         said = brief(plan, args, now)
