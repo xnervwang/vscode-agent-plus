@@ -157,7 +157,7 @@ var agentPlusPlanBar = (function () {
     + 'body.vscode-high-contrast-light [' + MARK + '-list]{--apb-deep-doing:' + DEEP.doing + '%;--apb-deep-discussing:' + DEEP.discussing + '%}'
     /* On the black or white of a high contrast theme a bubble's tint barely shows, and waiting's half-strength tint
        least of all, so each bubble there is outlined in the theme's contrast border, and so is the supervisor label's
-       grey. The outline, --apb-edge wide, comes out of their padding, so it takes no room from the label's text. */
+       grey. The outline comes out of their padding, so it takes no room from the label's text. */
     + 'body.vscode-high-contrast [' + MARK + '],body.vscode-high-contrast-light [' + MARK + ']{--apb-edge:1px}'
     + 'body.vscode-high-contrast [' + MARK + '] .apb-b,body.vscode-high-contrast-light [' + MARK + '] .apb-b,'
     + 'body.vscode-high-contrast [' + MARK + '] .apb-sup,body.vscode-high-contrast-light [' + MARK + '] .apb-sup{border:var(--apb-edge) solid var(--vscode-contrastBorder, transparent)}'
