@@ -1525,7 +1525,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         await look('plan-bar-supervisor-hc-light', capsuleLook(THEMES.hcLight), await inTheme(THEMES.hcLight));
         await theme(THEMES.dark);
         await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[THEMES.dark]), 10000, 200);
-        /* A narrow page, for a conversation whose lead is not open. Each theme draws the bar again at that width. */
+        /* A narrow page, for a conversation whose lead is not open. Each theme draws the bar again at the same
+           width. */
         const fitted = (f) => f.evaluate(async () => {
           /* The bar fits its label in its ResizeObserver, which runs with the next frame. */
           await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -1549,10 +1550,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           && (l.title ? l.title.text === 'Plus supervisor' && (l.title.sw <= l.title.cw + 1 || l.title.cw >= l.title.least - 0.5) : l.fit === 'icon')));
         const whole = (l) => l.title.sw <= l.title.cw + 1;
         const holds = (l) => (l.hidden ? 'no supervisor capsule'
-          : !l.title ? 'the light grey capsule holding only the compass, with as much room on its right as on its left'
+          : !l.title ? 'the light grey capsule holding only the compass, centred in it'
           : `the light grey capsule holding a compass and Plus supervisor${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
             + (l.dim ? 'then not open in grey' : 'and nothing else'));
-        const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
+        const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} CSS pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
           + `its four bubbles and a solid amber pill with a question mark and 1${l.askInBar ? '' : ', the pill cut off at the bar\'s right edge'}, and no arrow; `
           + `then ${holds(l)}.${l.hidden ? '' : ' Everything in the capsule stays clear of its rounded right end.'}`
           + `${name === THEMES.hcDark ? ` The bubbles${l.hidden ? ' are' : ' and the capsule are'} outlined in the theme's contrast border.` : ''}` });
@@ -1568,6 +1569,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           for (const name of [THEMES.dark, THEMES.light, THEMES.hcDark]) {
             await theme(name);
             await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
+            /* A pixel wider first: the bar fits its label again only when its width changes, not when the theme
+               does. */
             await hostWidth(width + 1);
             await until(() => fitted(got.f).then((x) => x && x.width === width + 1), 5000, 100).catch(() => null);
             await hostWidth(width);
@@ -1629,6 +1632,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
             else await look('plan-bar-supervisor-narrow-compass-hc-dark', at, box);
           }
         }
+        /* Back to the test page's own width. */
         await hostWidth(680);
         await theme(THEMES.dark);
         await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[THEMES.dark]), 10000, 200);

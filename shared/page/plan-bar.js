@@ -19,7 +19,7 @@
  * It is a light grey capsule of the same shape as "to decide". The page's `lang` picks English, Simplified
  * Chinese or Traditional Chinese for the label and for "to decide". The label gives way before anything else on the
  * bar, in this order: its shorter words from SAY, then its text down to READABLE (3 ems) with an ellipsis, then the
- * "not open" after a lead with no open window (the label's hover list still says it), then all its words, leaving its
+ * "not open" after a lead with no open window (hovering the label still shows it), then all its words, leaving its
  * compass icon, and last the whole capsule.
  */
 var agentPlusPlanBar = (function () {

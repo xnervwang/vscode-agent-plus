@@ -328,8 +328,9 @@ module.exports = async ({ eq, root, wait }) => {
     d.body.appendChild(s.el);
     const shut = (title) => ({ sourceId: 'claude-code', sessionId: 'aaaa', title, open: false });
     const withSup = (sup) => Object.assign({}, busy, { supervisors: Object.assign({ observers: [], manages: 0 }, sup) });
-    /* A stand-in layout: 7 pixels a character, a 14-pixel compass, 4-pixel gaps, 5 and 8 pixels of padding (5 each
-       around the compass alone) and "not open" 45 pixels wide. `room` is the width the bar leaves the capsule. */
+    /* A stand-in layout: 7 pixels a character, a 14-pixel compass icon, 4-pixel gaps, 5 and 8 pixels of padding (5 each
+       around the compass alone) and "not open" 45 pixels wide. `room` is the width the bar leaves the supervisor
+       label. */
     let room = 0, w = 300, writes = 0;
     const label = () => s.el.find('apb-sup');
     const fitOf = () => label().getAttribute('data-fit');
@@ -345,7 +346,8 @@ module.exports = async ({ eq, root, wait }) => {
       const set = l.setAttribute;
       l.setAttribute = function (k, v) { writes++; return set.call(this, k, v); };
     };
-    /* Draws the bar at `width`, then puts in the stand-in layout, which fitLabel() reads from the next fit() on. */
+    /* Draws the bar at `width`, then puts in the stand-in layout, which fitLabel() reads from the next fit() on. fit()
+       repaints only on a new width, so each step widens the bar 2 pixels. */
     const draw = (summary, width) => { s.fit(width); s.update(summary); measure(); w = width; };
     const at = (r) => { room = r; s.fit(w += 2); const t = label().find('apb-text'); return [fitOf(), t.textContent, t.clientWidth]; };
     draw(withSup({ lead: shut('Plus supervisor') }), 300);
