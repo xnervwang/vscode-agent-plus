@@ -1582,8 +1582,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           check(!!a && !!h && a.fit === h.fit && (!a.title || (!!h.title && Math.abs(a.title.cw - h.title.cw) <= 1)),
             `${width} pixels wide, the high contrast outline leaves the label as much room as the dark theme does`, { dark: a, hc: h });
         }
-        /* Narrows the compact bar 4 pixels at a time in the dark and the high contrast theme, then takes a picture in
-           each at the widest that shows the title without "not open", and at the widest that shows only the compass. */
+        /* Narrows the compact bar 4 pixels at a time in the dark and the high contrast theme, then takes pictures in
+           each. */
         const form = (l) => (!l ? -1 : l.hidden ? 3 : !l.title ? 2 : l.dim ? 0 : 1);
         const sweep = async (name) => {
           await theme(name);
