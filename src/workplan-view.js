@@ -106,7 +106,6 @@ const cutTitle = (s, max = AWAITED_CHARS) => (String(s).length > max ? String(s)
 /* `s` with every Markdown markup character escaped, so that a hover shows it as written. */
 const plain = (s) => String(s).replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, '\\$&');
 const commandLink = (id, arg) => `command:${id}?${encodeURIComponent(JSON.stringify([arg]))}`;
-/* The words for a target from targetOf(), in the language of `t` (src/conversations-text.js). */
 const awaitsWords = (t, tg) => (tg.kind === 'row' ? t.awaitsRow(tg.row, cutTitle(tg.title), tg.state) : t.awaitsSession(cutTitle(tg.title)));
 
 /* Every such figure in a tree, in file order. Part of what decides whether the tree is redrawn, since the figure goes
@@ -309,7 +308,6 @@ class WorkPlanProvider {
     return out;
   }
 
-  /* The element getChildren() gives for row `num` (such as 2.1), or null. */
   elementAt(num) {
     if (!this.plan || this.plan.error) return null;
     let rows = this.rowsFor(this.plan), el = null;
@@ -443,8 +441,6 @@ class WorkPlanProvider {
     item.iconPath = asks ? new vscode.ThemeIcon('question', new vscode.ThemeColor('charts.yellow'))
       : new vscode.ThemeIcon(look.icon, new vscode.ThemeColor(look.color));
     item.contextValue = 'agentPlusNode';
-    /* What the row waits for is a link in the hover, under the line saying who it waits on: to that conversation, or to
-       that row of this plan. */
     let aim = '';
     if (tg && (tg.kind === 'session' || this.focus)) {
       const link = tg.kind === 'row' ? commandLink('agentPlus.showWorkPlanOf', { sourceId: this.source, sessionId: this.focus, row: tg.row })

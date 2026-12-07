@@ -192,7 +192,7 @@ def awaited(target, title):
 
 
 def aim(node, plan, path, number, changed, was_on, target, title):
-    """Record what the row waits for, from --awaits and --awaits-title, after hold() has settled who it waits on.
+    """Record the row's `awaits` from --awaits and --awaits-title, once hold() has set waitingOn.
 
     Like waitingOn and the question, `awaits` describes why the row is held where it is, so a change of state drops it,
     and so does a change of who the row waits on, unless the same command gives --awaits again; --awaits "" removes
@@ -221,7 +221,7 @@ def aim(node, plan, path, number, changed, was_on, target, title):
             said = awaited(target_of(value), " ".join(str(row.get("title", "")).split()))
         else:
             if value == own_key(path):
-                raise Refused("That is this conversation's own key; a row waits for another conversation.")
+                raise Refused("That is this conversation's own key.")
             named = " ".join((title or "").split())
             named = named or conversation_title(value, path)
             if not named:
