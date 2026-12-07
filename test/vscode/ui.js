@@ -1558,7 +1558,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
           + `its four bubbles and a solid amber pill with a question mark and 1${l.askInBar ? '' : ', the pill cut off at the bar\'s right edge where the bar runs out of room'}, and no arrow; `
           + `then ${holds(l)}.${l.hidden ? '' : ' Nothing in the capsule reaches its rounded right end or is cut off by it.'}`
-          + `${name === THEMES.hcDark ? ' The bubbles and the capsule are outlined in the theme\'s contrast border.' : ''}` });
+          + `${name === THEMES.hcDark ? ` The bubbles${l.hidden ? ' are' : ' and the capsule are'} outlined in the theme's contrast border.` : ''}` });
         /* Each name written out, as test/parts/77-ui-features.js finds a feature's pictures by look('<name>'. */
         const picture = (name, width, at, box) => (width === 280
           ? (name === THEMES.dark ? look('plan-bar-supervisor-narrow-280-dark', at, box) : name === THEMES.light ? look('plan-bar-supervisor-narrow-280-light', at, box)
