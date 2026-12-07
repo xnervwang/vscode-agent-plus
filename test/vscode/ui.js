@@ -1525,8 +1525,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         await look('plan-bar-supervisor-hc-light', capsuleLook(THEMES.hcLight), await inTheme(THEMES.hcLight));
         await theme(THEMES.dark);
         await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[THEMES.dark]), 10000, 200);
-        /* A narrow page, with the lead not open. Each theme draws the bar again at that width, so that the room the
-           high contrast theme leaves the title can be compared with the dark theme's. */
+        /* A narrow page, for a conversation whose lead is not open. Each theme draws the bar again at that width. */
         const fitted = (f) => f.evaluate(async () => {
           /* The bar fits its label in its ResizeObserver, which runs with the next frame. */
           await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -1584,8 +1583,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
             `${width} pixels wide, the high contrast outline leaves the label as much room as the dark theme does`, { dark: a, hc: h });
         }
         /* Narrows the compact bar 4 pixels at a time in the dark and the high contrast theme, then takes a picture in
-           each at the widest width that shows the title without "not open", and at the widest that shows only the
-           compass. */
+           each at the widest that shows the title without "not open", and at the widest that shows only the compass. */
         const form = (l) => (!l ? -1 : l.hidden ? 3 : !l.title ? 2 : l.dim ? 0 : 1);
         const sweep = async (name) => {
           await theme(name);
@@ -1609,7 +1607,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         }
         const differ = swept[THEMES.dark].filter((x, i) => { const h = swept[THEMES.hcDark][i].l;
           return form(x.l) !== form(h) || (!!x.l && !!x.l.title && (!h.title || Math.abs(x.l.title.cw - h.title.cw) > 1)); });
-        check(!differ.length, 'at each of those widths the label takes the same form in the high contrast theme as in the dark one', differ);
+        check(!differ.length, 'the label takes the same form in the high contrast theme as in the dark one', differ);
         const widest = (f) => { const x = swept[THEMES.dark].find((y) => form(y.l) === f); return x ? x.w : 0; };
         for (const [f, dark, hc] of [[1, 'title-dark', 'title-hc-dark'], [2, 'compass-dark', 'compass-hc-dark']]) {
           const w = widest(f);
