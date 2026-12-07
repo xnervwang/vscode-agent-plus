@@ -166,19 +166,19 @@ When it is required:
 **On a `waiting` row, fill in `awaits` when you know which conversation or row it waits for.** For `session`, write
 `{"session": KEY, "title": TITLE}`. The key is the session id for Claude Code (`claude-code:<session id>` also works),
 `codex:<thread id>` for Codex, or `opencode-plus:<session id>` for OpenCode. Use the conversation's title at the time
-you write the row. The views show that title when the conversation is no longer listed anywhere.
+you write the row. The Work plan view and the plan bar show that title when the conversation is no longer listed
+anywhere.
 
 Copy the key as it appears in the first line of a message that conversation sent you
 (`Message from "<title>" (<key>), not from the user:`), in the messages skill's list of conversations, or as the user
 gave it to you. Never work out a key from a title. Titles repeat and change, and a wrong key sends the user to the
-wrong conversation. If you do not know which conversation it is, leave `awaits` out and keep `session`.
+wrong conversation. If you do not know which conversation it is, leave `awaits` out and keep `waitingOn` at `session`.
 
-For `other`, use `{"row": NUMBER}` to name another row in this plan, usually a shared prerequisite for several rows. Use
-the number in front of the row, such as `4` or `2.1`. Row numbers never change: closed rows keep their place, so the
+For `other`, use `{"row": "NUMBER"}` to name another row in this plan, usually a shared prerequisite for several rows.
+Use the number in front of the row, such as `4` or `2.1`. Row numbers never change: closed rows keep their place, so the
 number still points to the same row after it closes. A row cannot wait for itself or for a row it is under. If work
-belongs to this row and must finish first, add it as a child row. A parent row already waits for its open children. For
-work in another conversation's plan, name the conversation. This conversation does not know the row numbers in the other
-conversation's plan.
+belongs to the waiting row and must finish first, add it as a child row. For work in another conversation's plan, name
+the conversation. This conversation does not know the row numbers in the other conversation's plan.
 
 The Work plan view shows `waiting for "<title>"` or `waiting for row N "<title>"` on the waiting row, in Chinese in a
 Chinese editor. The row's hover has a link, and clicking the row opens a dialog with a button. Either control opens the

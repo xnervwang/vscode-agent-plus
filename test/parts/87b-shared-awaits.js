@@ -87,7 +87,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const r = row(p2, 'set', '3', 'waiting', '--awaits', 'codex:abcdef-not-known');
       const titleWord = agent === 'codex' ? 'awaits_title' : '--awaits-title';
       eq([r.status, /could not be found/.test(said(r)), said(r).includes(`give its title with ${titleWord}`), p2.text() === before], [1, true, true, true],
-        `${agent}: a conversation whose title is nowhere is refused, asking for ${titleWord}, and nothing is written`);
+        `${agent}: a conversation whose title cannot be found is refused with a request for ${titleWord}, and nothing is written`);
       const t = row(p2, 'set', '3', 'waiting', '--awaits', 'codex:abcdef-not-known', '--awaits-title', 'Given by hand');
       eq([t.status, at(p2, 3).awaits], [0, { session: 'codex:abcdef-not-known', title: 'Given by hand' }], `${agent}: and --awaits-title gives it`);
       const u = row(p2, 'set', '4', 'waiting', '--waiting-on', 'session');

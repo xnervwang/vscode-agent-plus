@@ -187,7 +187,6 @@ def target_of(text):
 
 
 def awaited(target, title):
-    """The output's words for an `awaits`."""
     kind, value = target
     return 'row %s "%s"' % (value, title) if kind == "row" else '"%s" (%s)' % (title, value)
 
@@ -213,8 +212,8 @@ def aim(node, plan, path, number, changed, was_on, target, title):
             raise Refused("%s is only for a waiting row, and this one is %s." % (AWAITS_WORD, node.get("state")))
         elif kind == "row":
             if value == number or number.startswith(value + "."):
-                raise Refused("Row %s cannot wait for %s: a row waits for another row of the plan that is not above it."
-                              % (number, "itself" if value == number else "row %s, which it is under" % value))
+                raise Refused("Row %s cannot wait for %s." % (number, "itself" if value == number
+                                                              else "row %s, which it is under" % value))
             row = find(plan["nodes"], value)
             if row is None:
                 raise Refused("There is no row %s in this plan for row %s to wait for." % (value, number))
@@ -506,7 +505,6 @@ def edit(plan, args, told):
 
 
 def who_of(given, target):
-    """--waiting-on as given, or, when it is left out, the value --awaits goes with."""
     if given is not None or not (target or "").strip():
         return given
     try:

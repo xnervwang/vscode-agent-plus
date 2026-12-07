@@ -24,9 +24,8 @@
  * whole capsule.
  *
  * In a hover list, a waiting row with `awaits` (in the summary's `open`) gets a second line, indented to its title,
- * naming what it waits for: another conversation, which a click on the words opens (onConversation), or another row of
- * the plan, which a click shows in the Work plan view (onOpen with the row's number). A hover list with such a link
- * takes the pointer and stays up while the pointer is on it, and for LINGER_MS after the pointer leaves it or the bar.
+ * naming what it waits for: another conversation or another row of the plan. A hover list with such a link takes the
+ * pointer and stays up while the pointer is on it, and for LINGER_MS after the pointer leaves it or the bar.
  */
 var agentPlusPlanBar = (function () {
   'use strict';
@@ -441,8 +440,6 @@ var agentPlusPlanBar = (function () {
       if (list && list.getAttribute(MARK + '-links') === '1') linger = setTimeout(done, LINGER_MS);
       else done();
     }
-    /* The handler for a click on the waiting words of row `r` in a hover list, or null when the page gives no callback
-       for them. */
     function follow(r) {
       var to = r.link;
       if (!to) return null;

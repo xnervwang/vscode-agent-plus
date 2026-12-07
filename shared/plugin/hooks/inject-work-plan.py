@@ -176,7 +176,6 @@ def asks(node):
 
 
 def target(node, index):
-    """The words a `waiting` row's line gives for what it waits for, or ""."""
     got = awaits_of(node) if node.get("state") == "waiting" else None
     if not got:
         return ""

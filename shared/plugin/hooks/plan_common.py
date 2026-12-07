@@ -872,7 +872,7 @@ def conversation_title(key, plan, home=None, now_ms=None):
     """The title of conversation `key` as this machine last saw it, or "". Looks first in the attention files of Agent
     Plus's live windows (rewritten in the last minute), which list the conversations they show; then in the
     conversation's title record, which sits beside `plan` when the conversation is this agent's and in Claude Code
-    Plus's data folder when it is Claude Code's. Where other agents keep their plans is not known here."""
+    Plus's data folder when it is Claude Code's. Another agent's plan folder is not known here."""
     source, session = key_parts(key)
     now = time.time() * 1000 if now_ms is None else now_ms
     folder = os.path.join(home or attention_home(), "attention")

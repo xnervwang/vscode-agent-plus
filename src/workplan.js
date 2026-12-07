@@ -110,7 +110,7 @@ function when(v) {
 }
 
 /*
- * What a waiting row waits for, as the plugins' plan-row.py writes it (AWAITS_ON in plan_common.py): another
+ * A waiting row's `awaits`, in the shapes the plugins' plan-row.py writes (AWAITS_ON in plan_common.py): another
  * conversation, { kind: 'session', key, sourceId, sessionId, title }, on a row with waitingOn session, or another row of
  * the same plan, { kind: 'row', row }, on a row with waitingOn other. `title` is the conversation's title when the row was
  * written, '' when absent or over MAX_AWAITS_TITLE. null for a row in any other state, for a waitingOn that does not go
@@ -261,7 +261,7 @@ function rowAt(nodes, num) {
   return n;
 }
 
-/** The titles of the first `max` rows in `doing`, at any depth, in file order, skipping archived ones. */
+/** Up to `max` titles of `doing` rows, skipping archived subtrees. */
 function doingTitles(nodes, max = 3, out = []) {
   for (const n of nodes || []) {
     if (out.length >= max) break;

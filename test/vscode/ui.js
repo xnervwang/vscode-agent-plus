@@ -1873,7 +1873,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       got = await waitsIn('zh-cn', 'Old helper');
       check(!!got && JSON.stringify(got.words.map((w) => w[0])) === JSON.stringify(['\u5728\u7b49\u7b2c 1 \u884c\u300cBuild\u300d\uff08\u5df2\u5b8c\u6210\uff09', '\u5728\u7b49\u300cKeeps a brief\u300d',
         '\u5728\u7b49\u300cAn old helper\u300d']),
-      'in a Chinese page the words are Chinese', got && got.words);
+      'a zh-cn page shows the waiting words in Chinese', got && got.words);
       if (got) {
         await look('plan-waits-for-bar-zh', { pointer: true, expect: 'The same plan bar and hover list in Chinese, drawn in a Chinese font: under 2 Publish \u5728\u7b49\u7b2c 1 \u884c\u300cBuild\u300d\uff08\u5df2\u5b8c\u6210\uff09, under 3 Review \u5728\u7b49\u300cKeeps a brief\u300d, and under 4 Old helper \u5728\u7b49\u300cAn old helper\u300d, each on a line of its own in the link colour.' }, await box(got.f));
       }

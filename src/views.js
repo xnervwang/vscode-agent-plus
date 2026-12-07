@@ -1328,8 +1328,7 @@ function create(host, opts = {}) {
     },
     /* Modal, because the description is the thing being read. It shows the whole description, which is bounded where it
        is read in (src/workplan.js). A row that waits for another conversation or another row of the plan has a button
-       for it: a dialog can hold buttons and no links. The row's button shows that row in the Work plan view and opens
-       its dialog in place of this one. */
+       for it: a dialog can hold buttons and no links. */
     showWorkPlanDetail: async (row) => {
       if (!row) return;
       const t = conversationsText.textFor(conversationsLang());

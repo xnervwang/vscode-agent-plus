@@ -99,9 +99,8 @@ function waitsOn(node) {
   return node && node.state === 'waiting' ? { known: false, words: 'on: unknown' } : null;
 }
 
-/* The commands a row's hover may run from its link to what the row waits for. */
+/* The only commands a row's hover link may run (MarkdownString.isTrusted). */
 const LINKED = ['agentPlus.openConversation', 'agentPlus.showWorkPlanOf'];
-/* A row's description and its dialog's button cut the title of what the row waits for to this many characters. */
 const AWAITED_CHARS = 40;
 const cutTitle = (s, max = AWAITED_CHARS) => (String(s).length > max ? String(s).slice(0, max - 1) + '\u2026' : String(s));
 /* `s` with every Markdown markup character escaped, so that a hover shows it as written. */
@@ -285,12 +284,7 @@ class WorkPlanProvider {
     return true;
   }
 
-  /*
-   * A waiting row's target as the view draws it, or null. Another conversation comes with the title its source
-   * lists it under now, else the one the row recorded, else its key, and with its `doing` rows; `gone` says no source
-   * lists it. A row of this plan comes with its title and with its state when it is closed, or a `state` of null when
-   * the plan has no such row.
-   */
+  /* A waiting row's target as the view draws it, or null; `gone` says no source lists the conversation. */
   targetOf(node, plan = this.plan) {
     const a = node && node.awaits;
     if (!a) return null;
@@ -483,9 +477,9 @@ class WorkPlanProvider {
   }
 
   /*
-   * What the dialog of a row shows (agentPlus.showWorkPlanDetail), for a row element; `word` and `times` as
-   * getTreeItem() works them out, which it does when they are not given. `awaits` is what the row waits for, with the
-   * words for it and what a button opens: that conversation, or that row of this plan.
+   * The argument of agentPlus.showWorkPlanDetail for a row element: what the row's dialog shows. `word` and `times` are
+   * getTreeItem()'s, worked out here when not given. `awaits` carries the words for the row's target and what the
+   * dialog's button opens: that conversation, or that row of this plan.
    */
   detailOf(element, word, times) {
     if (!element || element.kind !== 'node') return null;
