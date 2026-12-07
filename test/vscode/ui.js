@@ -1409,7 +1409,6 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     /* "to decide" in the bar's language: only the number on a compact bar. */
     const askIs = (l, words) => !!l && l.ask === (l.compact ? '1' : '1' + words);
     const BODY = { [THEMES.dark]: 'vscode-dark', [THEMES.light]: 'vscode-light', [THEMES.hcDark]: 'vscode-high-contrast', [THEMES.hcLight]: 'vscode-high-contrast-light' };
-    /* What capsuleIn compares: the label against "to decide" and a bubble, and its fill against what lies under the bar. */
     const pillsOf = (f) => f.evaluate(() => {
       const bar = document.querySelector('[data-agent-plus-plan-bar]'), cs = (e) => getComputedStyle(e);
       const sup = bar && bar.querySelector('.apb-sup'), q = bar && bar.querySelector('.apb-q'), b = bar && bar.querySelector('.apb-b');
@@ -1419,7 +1418,6 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return { sup: part(sup), ask: part(q), bubble: part(b), words: cs(sup.querySelector('.apb-text')).color, text: cs(bar).color,
         under: [cs(bar).backgroundColor, cs(document.body).backgroundColor] };
     });
-    /* Checks, in theme `name`, that the label is a capsule like "to decide". */
     const capsuleIn = async (f, name) => {
       await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
       await sleep(500);
@@ -1427,10 +1425,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const light = name === THEMES.light || name === THEMES.hcLight, hc = name === THEMES.hcDark || name === THEMES.hcLight;
       const want = light ? [0, 0, 0, 0.06] : [128, 128, 128, 0.18], fill = p ? rgbaOfCss(p.sup.fill) : null;
       check(!!p && p.sup.height === 18 && p.sup.height === p.ask.height && Math.abs(p.sup.top - p.ask.top) <= 0.5 && p.sup.radius === '9px' && p.sup.radius === p.ask.radius,
-        `${name}: the supervisor label is a capsule as tall and as round as "to decide", on the same line`, p);
+        `${name}: the supervisor label is 18 pixels high with 9-pixel corners, level with "to decide"`, p);
       const shows = p && fill ? apart(over(p.sup.fill, p.under), over(p.under[0], p.under.slice(1))) : 0;
       check(!!fill && want.slice(0, 3).every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - want[3]) <= 0.01 && shows >= 15 && p.words === p.text,
-        `${name}: its fill, ${light ? 'black at 6%' : 'grey at 18%'}, stands out from the bar, and its text has the bar's colour`, p && { fill: p.sup.fill, shows, words: p.words, text: p.text });
+        `${name}: its fill is ${light ? 'black at 6%' : 'grey at 18%'}`, p && { fill: p.sup.fill, shows, words: p.words, text: p.text });
       check(!!p && (hc ? p.sup.edgeWidth === '1px' && p.sup.edge === p.bubble.edge : p.sup.edgeWidth === '0px'),
         hc ? `${name}: it is outlined in the theme's contrast border, like the bubbles` : `${name}: it has no outline`, p && { sup: p.sup, bubble: p.bubble });
     };
@@ -1518,7 +1516,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       if (got) {
         const capsuleLook = (name) => {
           const light = name === THEMES.light || name === THEMES.hcLight, hc = name === THEMES.hcDark || name === THEMES.hcLight;
-          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, filled with a light grey that is a little ${light ? 'darker' : 'lighter'} than the bar${hc ? ' and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in the bar's text colour (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last. It draws less attention than the amber pill and cannot be taken for one of the state bubbles.` };
+          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, filled with a light grey that is a little ${light ? 'darker' : 'lighter'} than the bar${hc ? ' and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in the bar's text colour (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last.` };
         };
         const inTheme = async (name) => { await theme(name); await capsuleIn(got.f, name); const box = await barBox(got.f, false); await pointerAbove(box); return box; };
         await look('plan-bar-supervisor-dark', capsuleLook(THEMES.dark), await inTheme(THEMES.dark));
@@ -1566,7 +1564,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           'clicking it gives the page the supervisor\'s own ids, for it to open the Supervisor panel', clicked);
         await unhover();
       }
-      /* A supervisor's own label in Chinese: one with a number that does not start with the L of the English forms. */
+      /* A supervisor's own label in Chinese. */
       const mineZh = (l) => /\d/.test(l.text) && !/^L/.test(l.text);
       const zhLabel = ['\u76d1\u7763 2 · \u65c1\u89c2 1', '\u76d1 2 · \u65c1 1', '\u76d12 · \u65c11'];
       const zhRows = ['\u8fd9\u4e2a\u4e3b\u7ba1\u7ba1\u7740\u7684\u5bf9\u8bdd', 'Export the ledger\uff08\u76d1\u7763\uff09', 'Port to Windows\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09', 'Write the docs\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09'];

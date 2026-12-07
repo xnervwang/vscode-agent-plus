@@ -145,15 +145,15 @@ module.exports = async ({ eq, root, wait }) => {
       /'\.apb-sup\{' \+ pill \+ 'flex:0 1 auto;min-width:0;overflow:hidden;padding:0 8px 0 5px;background:var\(--apb-sup\)\}'/.test(css),
       /'\.apb-q\{' \+ pill \+ 'padding:0 8px 0 5px;/.test(css), /\.apb-sup\{[^}]*color:/.test(css)],
     [{ dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' }, true, true, true, false],
-    'the supervisor label has the height, corners and padding of "to decide", a grey fill and no text colour of its own');
+    'the supervisor label has the height, corners and padding of "to decide"');
   }
   eq(['zh-TW', 'zh-tw', 'zh-HK', 'zh-mo', 'zh-Hant', 'zh-Hant-TW', 'zh_TW', 'zh', 'zh-cn', 'zh-CN', 'zh-Hans', 'zh-sg', 'chinese', 'en', 'ja', '', undefined].map((l) => bar.langOf(l)),
     ['zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh', 'zh', 'zh', 'zh', 'zh', 'zh', 'en', 'en', 'en', 'en'],
-    'a page\'s language for Taiwan, Hong Kong, Macau or zh-Hant gets Traditional Chinese, any other Chinese Simplified Chinese, and the rest English');
+    'a page\'s language for Taiwan, Hong Kong, Macau or zh-Hant gets Traditional Chinese, any other Chinese gets Simplified Chinese, and the rest get English');
   eq([bar.model(busy, wide, false, 'zh-cn').questions, bar.model(busy, wide, false, 'zh-TW').questions, bar.model(busy, wide, false, 'en').questions,
     bar.model(busy, narrow, false, 'zh-cn').questions, bar.model(busy, wide, false, 'zh-cn').label],
   ['3 \u5f85\u4f60\u5b9a', '3 \u5f85\u4f60\u5b9a', '3 to decide', '3', 'Work plan: 2 doing, 2 waiting, 1 discussing, 2 to do; 3 questions wait for your answer'],
-  '"to decide" is \u5f85\u4f60\u5b9a in either Chinese, and a compact bar keeps only the number; the spoken label stays English');
+  '"to decide" is \u5f85\u4f60\u5b9a in either Chinese, and a compact bar keeps only the number');
 
   const doc = stand();
   const clicks = [];
@@ -293,7 +293,7 @@ module.exports = async ({ eq, root, wait }) => {
     s.update(withSup({ lead: Object.assign({}, lead, { open: false }), observers: [watcher], manages: 0 }));
     eq([twNone, words(), dim(), s.model().lists.sup.head, s.model().lists.sup.rows.map((r) => r.text), label().lang, s.el.find('apb-q').textContent, s.el.find('apb-q').lang],
       ['\u7121\u4eba\u76e3\u7763', '\u4e3b\u7ba1\uff1aPlus supervisor', '\u672a\u6253\u958b', '\u9019\u500b\u5c0d\u8a71\u7684\u4e3b\u7ba1', ['Plus supervisor\uff08\u76e3\u7763\uff0c\u672a\u6253\u958b\uff09', 'Night watch\uff08\u65c1\u89c0\uff0c\u672a\u6253\u958b\uff09'], 'zh-TW', '3 \u5f85\u4f60\u5b9a', 'zh-TW'],
-      'in Traditional Chinese, every word of the label and its hover is Traditional, and the label is marked so');
+      'zh-TW turns the label, its hover and "to decide" into Traditional Chinese, marked zh-TW');
     s.update(withSup({ lead: null, observers: [], manages: 2 }));
     eq(words(), '\u7ba1\u8457 2 \u500b\u5c0d\u8a71', 'and an older core\'s count too');
     s.language('zh-cn');

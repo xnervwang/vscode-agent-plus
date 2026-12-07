@@ -51,8 +51,8 @@ const WORDS = {
   'zh-tw': { head: '主管：', lead: '監督', noLead: '無人監督', watch: '旁觀：', notOpen: '未打開', and: '、', then: '；', comma: '，', mark: (w) => `（${w}）` },
 };
 
-/* The key of WORDS for `editor`, VS Code's display language. It must pick as the plan bar's langOf()
-   (shared/page/plan-bar.js) does, so that a row's hover and the plan bar use the same Chinese script. */
+/* Must pick as the plan bar's langOf() (shared/page/plan-bar.js) does, so that a row's hover and the plan bar use
+   the same Chinese script. */
 function languageOf(editor) {
   const s = String(editor || '');
   if (!/^(zh|chinese)/i.test(s)) return 'en';

@@ -60,8 +60,8 @@ var agentPlusPlanBar = (function () {
   var ASK = 'var(--vscode-charts-yellow, #cca700)';
   var ASK_TEXT = '#1f1f1f';
   var MUTED = 'var(--vscode-descriptionForeground, #8c8c8c)';
-  /* The supervisor label's fill: a grey that only marks the capsule off from the bar, so it stays quiet beside the
-     amber of "to decide". Light themes, light high contrast included, get the darker grey. */
+  /* The supervisor label's fill: a faint grey, so that the capsule shows on the bar but catches the eye less than
+     the amber of "to decide". */
   var SUP_FILL = { dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' };
 
   /* 16 by 16 shapes in the spirit of the work plan view's icons; each takes the colour of the text around it. */
@@ -85,7 +85,7 @@ var agentPlusPlanBar = (function () {
   };
 
   /* `leads`, `observes` and their shorter forms make a supervisor's own label; `mine` heads its hover list and `more`
-     ends a list cut at MAX_LIST. `decide` makes "N to decide" on a bar that is not compact. */
+     ends a list cut at MAX_LIST. */
   var SAY = {
     en: {
       decide: function (n) { return n + ' to decide'; },

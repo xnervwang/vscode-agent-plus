@@ -387,7 +387,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     named.w = [named.w[1]];
     lang = 'zh-tw';
     await list.refresh();
-    eq(line('Watched'), ['\u4e3b\u7ba1\uff1a\u7121\u4eba\u76e3\u7763\uff1b\u65c1\u89c0\uff1aNight watch\uff08\u672a\u6253\u958b\uff09'], 'and with no lead, \u7121\u4eba\u76e3\u7763');
+    eq(line('Watched'), ['\u4e3b\u7ba1\uff1a\u7121\u4eba\u76e3\u7763\uff1b\u65c1\u89c0\uff1aNight watch\uff08\u672a\u6253\u958b\uff09'], 'and with no lead');
     lang = 'zh-cn';
     await list.refresh();
     eq(line('Watched'), ['\u4e3b\u7ba1\uff1a\u65e0\u4eba\u76d1\u7763\uff1b\u65c1\u89c2\uff1aNight watch\uff08\u672a\u6253\u5f00\uff09'], 'the same in Simplified Chinese');
