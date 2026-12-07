@@ -114,7 +114,7 @@ function when(v) {
  * conversation, { kind: 'session', key, sourceId, sessionId, title }, on a row with waitingOn session, or another row of
  * the same plan, { kind: 'row', row }, on a row with waitingOn other. `title` is the conversation's title when the row was
  * written, '' when absent or over MAX_AWAITS_TITLE. null for a row in any other state, for a waitingOn that does not go
- * with the form, and for a key or a number of the wrong shape: a target that cannot be read is no target.
+ * with the form, and for a key or a number of the wrong shape.
  */
 function awaitsOf(raw, state, waitingOn) {
   const a = raw && raw.awaits;

@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A row that waits for another conversation or another row of its plan, in the running core (src/views.js): the button
- * its dialog gets and what a click on it runs, agentPlus.showWorkPlanOf with a row, which shows that row in the Work plan
- * view, and the plan summary's `awaits` on the rows a plan bar lists.
+ * A row that waits for another conversation or another row of its plan, in the running core (src/views.js): its
+ * dialog's button and what a click on it runs; agentPlus.showWorkPlanOf selecting a given row in the Work plan view;
+ * and the plan summary's `awaits` on the rows a plan bar lists.
  */
 const fs = require('fs');
 const path = require('path');
@@ -51,7 +51,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* ── The dialog's button ── */
   eq([tree.getTreeItem(tree.elementAt('3')).description, tree.getTreeItem(tree.elementAt('4')).description],
     ['waiting for "Review the parser"', 'waiting for "Gone one"'],
-    'the row names the conversation by the title its source lists it under, or by the recorded one when no source lists it');
+    'a listed conversation goes by its current title, and one no source lists by the title the row recorded');
   b.control.state.said.length = 0;
   pick = (m, buttons) => buttons[0];
   await h['agentPlus.showWorkPlanDetail'](detail('3'));
@@ -99,6 +99,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ['2.1', { kind: 'row', number: '1', title: 'Build it', state: 'done' }],
     ['3', { kind: 'session', sourceId: 'claude-code', sessionId: C, title: 'Review the parser', doing: 'Read the diff' }],
     ['4', { kind: 'session', sourceId: 'claude-code', sessionId: G, title: 'Gone one', doing: '' }],
-  ], 'the summary\'s open rows carry what they wait for: the row with its title and state, the conversation with its title now, or the recorded one, and its doing row');
+  ], 'the summary\'s open rows carry their targets: a row with its title and state, a conversation with its current or recorded title and its doing row');
   b.close();
 };

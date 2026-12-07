@@ -764,10 +764,8 @@ function create(host, opts = {}) {
     return Object.assign(conversations.entry(raw, plan, !!file), { sourceId });
   };
 
-  /*
-   * Another conversation that a row of a plan waits for (`awaits` in src/workplan.js), as this window knows it now: the
-   * title its source last listed it under and the titles of its `doing` rows, or null when no source here lists it.
-   */
+  /* A conversation that a plan row waits for (`awaits` in src/workplan.js), as this window's sources list it now:
+     { title, doing }, or null when none of them lists it. */
   const waitedFor = (sourceId, sessionId) => {
     const entry = registry.entry(sourceId);
     const listed = entry ? listedBy(entry, sessionId) : null;
@@ -1412,7 +1410,8 @@ function create(host, opts = {}) {
       focus.mark();
       const row = sources.get(target, 'row');
       const moved = focus.set(t.sourceId, t.sessionId);
-      /* A row to show is looked up in the plan the view draws, so the view moves at once rather than a moment later. */
+      /* With a row to select, the view is redrawn here rather than on the next tick: the row is looked up in the plan
+         the view draws. */
       if (moved && typeof row === 'string') { if (drawTimer) { clearTimeout(drawTimer); drawTimer = 0; } drawFocus(); } else if (moved) showFocus();
       await vscode.commands.executeCommand('agentPlus.workPlan.focus');
       if (typeof row !== 'string' || typeof view.reveal !== 'function') return;

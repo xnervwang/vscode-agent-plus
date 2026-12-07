@@ -101,10 +101,10 @@ function waitsOn(node) {
 
 /* The commands a row's hover may run from its link to what the row waits for. */
 const LINKED = ['agentPlus.openConversation', 'agentPlus.showWorkPlanOf'];
-/* How much of the title of what a row waits for its description and its dialog's button carry. */
+/* A row's description and its dialog's button cut the title of what the row waits for to this many characters. */
 const AWAITED_CHARS = 40;
 const cutTitle = (s, max = AWAITED_CHARS) => (String(s).length > max ? String(s).slice(0, max - 1) + '\u2026' : String(s));
-/* Text as itself in a Markdown hover, every character that Markdown reads as markup escaped. */
+/* `s` with every Markdown markup character escaped, so that a hover shows it as written. */
 const plain = (s) => String(s).replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, '\\$&');
 const commandLink = (id, arg) => `command:${id}?${encodeURIComponent(JSON.stringify([arg]))}`;
 /* The words for a target from targetOf(), in the language of `t` (src/conversations-text.js). */
@@ -286,7 +286,7 @@ class WorkPlanProvider {
   }
 
   /*
-   * What a waiting row waits for, as the view draws it, or null. Another conversation comes with the title its source
+   * A waiting row's target as the view draws it, or null. Another conversation comes with the title its source
    * lists it under now, else the one the row recorded, else its key, and with its `doing` rows; `gone` says no source
    * lists it. A row of this plan comes with its title and with its state when it is closed, or a `state` of null when
    * the plan has no such row.
@@ -439,7 +439,7 @@ class WorkPlanProvider {
      * just for those rows would give two rows that look alike different behaviour, with nothing on either saying why.
      *
      * The duration goes before the time the row was opened: VS Code cuts a description from its end in a narrow view,
-     * and the time can wait for the hover. What a waiting row waits for goes before both, for the same reason.
+     * and the time can wait for the hover. A waiting row's target goes before both, for the same reason.
      */
     item.description = [waits, lasted ? (waits ? lasted : 'for ' + lasted) : '', times,
       look.unknown ? `"${node.state}": ${UNKNOWN_NOTE}` : ''].filter(Boolean).join(' · ');

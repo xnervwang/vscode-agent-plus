@@ -32,7 +32,7 @@
     "settings": [], "commands": [], "views": ["agentPlus.workPlan"] },
   { "id": "work-plan-detail", "what": "A click on a plan row opens a dialog with its description, state, question and place in the plan",
     "steps": ["plan-row-detail"], "looks": ["plan-row-detail"], "settings": [], "commands": ["agentPlus.showWorkPlanDetail"], "views": [] },
-  { "id": "work-plan-waits-for", "what": "A waiting row that names what it waits for, another conversation or another row of its plan: the Work plan view says which on the row, links to it from the row's hover and gives its dialog a button for it, and the plan bar's hover list names it as a link, in English or Chinese as the page asks; a click opens that conversation, or selects that row and, from the dialog, opens its dialog",
+  { "id": "work-plan-waits-for", "what": "A waiting row's awaits, another conversation or another row of its plan: shown on the row in the Work plan view, as a link in the row's hover, as a button in its dialog and as a link in the plan bar's hover list, in English or Chinese. A click opens that conversation or selects that row; the dialog's button for a row also opens that row's dialog",
     "steps": ["plan-waits-for"], "looks": ["plan-waits-for", "plan-waits-for-hover", "plan-waits-for-dialog", "plan-waits-for-bar", "plan-waits-for-bar-zh"],
     "settings": [], "commands": [], "views": ["agentPlus.workPlan"] },
   { "id": "work-plan-file", "what": "Open the Work Plan File in the view's title bar and on a row's right-click menu, and Refresh, which reads every plan afresh",

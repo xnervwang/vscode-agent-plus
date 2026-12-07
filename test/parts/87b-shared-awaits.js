@@ -5,9 +5,9 @@
 'use strict';
 /*
  * plan-row.py --awaits, which names what a waiting row waits for (`awaits`, AWAITS_ON in plan_common.py), with each
- * agent's plan_agent.py: both forms written and read back by the core, the conversation's title looked up where the
- * machine keeps it, nothing written when it is not known, the refusals, what drops it, and the injected plan naming the
- * target and saying when a row waited for is closed or not there.
+ * agent's plan_agent.py: writing both forms and reading them back in the core; where the conversation's title comes
+ * from, and the refusal when there is none; the other refusals; what removes `awaits`; and the injected plan naming
+ * the target and saying when the row another row waits for is closed or missing.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -81,7 +81,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       row(p, 'set', '3', 'waiting', '--awaits', key(OTHER[agent]));
       row(p, 'set', '4', 'waiting', '--awaits', `claude-code:${CC.toUpperCase()}`);
       eq([at(p, 3).awaits, at(p, 4).awaits], [{ session: key(OTHER[agent]), title: 'Recorded beside it' }, { session: CC, title: 'A Claude Code one' }],
-        `${agent}: with no window listing it, the title comes from the title record beside that conversation's plan, Claude Code Plus's for a Claude Code key`);
+        `${agent}: with no window listing it, the title comes from that conversation's title record: beside its plan, or in Claude Code Plus's data folder for a Claude Code key`);
       const p2 = fresh('unknown');
       const before = p2.text();
       const r = row(p2, 'set', '3', 'waiting', '--awaits', 'codex:abcdef-not-known');
@@ -92,7 +92,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       eq([t.status, at(p2, 3).awaits], [0, { session: 'codex:abcdef-not-known', title: 'Given by hand' }], `${agent}: and --awaits-title gives it`);
       const u = row(p2, 'set', '4', 'waiting', '--waiting-on', 'session');
       eq([u.status, 'awaits' in at(p2, 4), /name it with/.test(said(u))], [0, false, true],
-        `${agent}: a row put on session without knowing which conversation names none, and the command says how to name it`);
+        `${agent}: a row put on session without --awaits gets no awaits, and the command says how to add one`);
     }
 
     /* ── Refused, with the file untouched ── */
@@ -108,7 +108,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       ];
       const got = tries.map((args) => row(p, ...args).status);
       eq([got, p.text() === before], [tries.map(() => 1), true],
-        `${agent}: a row waiting for itself or a row above it, a row not in the plan, its own conversation, a value that is no key, a --waiting-on that does not go with it, a row not waiting, and --awaits-title alone are refused, and the file is untouched`);
+        `${agent}: a row waiting for itself or a row above it, a row not in the plan, its own conversation, a value that is neither a key nor a row number, a --waiting-on that does not match, a row not waiting, and --awaits-title alone are refused, and the file is untouched`);
     }
 
     /* ── What drops it ── */
@@ -158,10 +158,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
         ['~ 2. Publish   [waiting on other for 2h · awaits row 1 "Build it"]',
           `~ 3. Wait for review   [waiting on session · awaits "Review the parser" (${key(OTHER[agent])})]`,
           '~ 4. Ghost   [waiting on other · awaits row 9]', '~ 5. Plain', '~ 6. Waits for an open row   [waiting on other · awaits row 5 "Plain"]'],
-        `${agent}: each waiting row that names a target carries it in the injected plan; one that does not is its title`);
+        `${agent}: each waiting row that names a target carries it in the injected plan; one that does not shows only its title`);
       const NOTE = 'Row 2 waits for row 1, which is done now; row 4 waits for row 9, which this plan does not have: carry on with them, or give each what it waits on now.';
       eq([first.includes(NOTE), /has not changed since it was last shown/.test(second), second.includes(NOTE), /row 6 waits/.test(first)], [true, true, true, false],
-        `${agent}: the injected plan says when a row waited for is closed or not there, and says it again on the next turn while it holds; an open one is not mentioned`);
+        `${agent}: the injected plan says when the row another row waits for is closed or missing, and says it again next turn while that holds; a row waiting for an open row is not mentioned`);
       const plan = p.read();
       plan.nodes[0].state = 'doing';
       delete plan.nodes[0].closed;

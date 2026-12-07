@@ -39,10 +39,9 @@ const row = (r, dim) => ({ number: r.number, title: String(r.n.title || '').slic
 const asks = (n) => n.waitingOn === 'user' && (n.state === 'waiting' || n.state === 'discussing');
 
 /*
- * What an open row waits for, as the bar's hover lists it, or null: another conversation, { kind: 'session', sourceId,
- * sessionId, title, doing }, with the title its source lists it under now (`waitedFor`), else the one the row recorded,
- * and the first of its `doing` rows; or a row of the same plan, { kind: 'row', number, title, state }, with `state` ''
- * while that row is open and null when the plan has no such row.
+ * An open row's target for the bar's hover list, or null: another conversation, { kind: 'session', sourceId, sessionId,
+ * title, doing }, or a row of the same plan, { kind: 'row', number, title, state }, whose `state` is '' while that row
+ * is open and null when the plan has no such row.
  */
 function awaitsOf(n, plan, waitedFor) {
   const a = n.awaits;

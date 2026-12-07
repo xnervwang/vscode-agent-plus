@@ -5,8 +5,8 @@
 'use strict';
 /*
  * What a waiting row waits for in the plan bar's hover lists (shared/page/plan-bar.js, `awaits` on the summary's `open`
- * rows): the words in English, Simplified and Traditional Chinese, the link and the callback a click on it calls, and a
- * list with a link that stays up while the pointer moves onto it.
+ * rows): the words in English, Simplified and Traditional Chinese; the callbacks their links call; and a list with a
+ * link staying up while the pointer moves onto it.
  */
 const path = require('path');
 const { stand } = require('../page-stand');
@@ -34,7 +34,7 @@ module.exports = async ({ eq, root, wait }) => {
     [['在等第 1 行「Build it」（已完成）', '在等「Review the parser」', '在等第 9 行（没有这一行）'],
       '它在做：Read the diff',
       ['在等第 1 行「Build it」（已完成）', '在等「Review the parser」', '在等第 9 行（沒有這一行）']],
-    'in Chinese the words are Chinese, Traditional for a Traditional page');
+    'a Simplified or Traditional Chinese page gets the words in its own script');
   eq([bar.waitOf({ kind: 'row', number: '3', title: 'T', state: 'dropped' }, 'zh').wait, bar.waitOf({ kind: 'session', sessionId: 'abc' }, 'en').wait,
     bar.waitOf(null), bar.waitOf({ kind: 'session' }), bar.waitOf({ kind: 'other', number: '1' })],
   ['在等第 3 行「T」（已放弃）', 'waiting for "abc"', null, null, null],
@@ -55,7 +55,7 @@ module.exports = async ({ eq, root, wait }) => {
   eq([links().map((n) => [n.textContent, n.getAttribute('role'), n.title]), list().style.pointerEvents],
     [[['waiting for row 1 "Build it" (done)', 'link', undefined], ['waiting for "Review the parser"', 'link', 'It is doing: Read the diff'],
       ['waiting for row 9 (no such row)', 'link', undefined]], 'auto'],
-    'the hover list shows them as links, the conversation\'s with its doing row as its own hover, and the list takes the pointer');
+    'the hover list shows them as links, the conversation\'s with its doing row as a tooltip, and the list takes pointer events');
   b.el.fire('mouseleave');
   list().fire('mouseenter');
   await wait(bar.LINGER_MS + 50);
@@ -73,7 +73,7 @@ module.exports = async ({ eq, root, wait }) => {
   await wait(bar.LINGER_MS + 50);
   eq(!!list(), false, 'the list goes a moment after the pointer leaves it');
   b.el.fire('click');
-  eq(calls.splice(0), [['open', undefined]], 'a click on the bar itself still calls onOpen with nothing');
+  eq(calls.splice(0), [['open', undefined]], 'a click elsewhere on the bar calls onOpen with no argument');
   b.destroy();
 
   const d2 = stand(), old = [];
@@ -98,7 +98,7 @@ module.exports = async ({ eq, root, wait }) => {
   await wait(bar.HOVER_MS + 50);
   const box = d3.body.childNodes[1];
   eq([box.all((n) => n.className === 'apb-wait').map((n) => n.getAttribute('role')), box.style.pointerEvents, box.getAttribute(bar.MARK + '-links')],
-    [[null, null, null], undefined, null], 'without the callbacks the words are plain text and the list lets the pointer through, as before');
+    [[null, null, null], undefined, null], 'without the callbacks the words are plain text and the list lets the pointer through');
   q.el.fire('mouseleave');
   eq(d3.body.childNodes.length, 1, 'and goes as soon as the pointer leaves the bar');
   q.destroy();

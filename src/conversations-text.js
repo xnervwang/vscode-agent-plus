@@ -36,8 +36,8 @@ const TEXT = {
        opens. */
     inProject: (name) => (name ? `in ${name}` : 'in another project'),
     aboutRow: (row, title) => `About row ${row} (${title}): `,
-    /* What a waiting row of the Work plan view waits for (`awaits` in src/workplan.js), on the row, in its hover and in
-       the buttons of its dialog. `state` is the waited-for row's state when it is closed, '' when it is open, and null
+    /* The Work plan view's words for a waiting row's `awaits` (src/workplan.js), on the row, in its hover and on its
+       dialog's buttons. `state` is the waited-for row's state when it is closed, '' when it is open, and null
        when the plan has no such row. */
     awaitsSession: (title) => `waiting for "${title}"`,
     awaitsRow: (row, title, state) => `waiting for row ${row}${title ? ` "${title}"` : ''}${state === null ? ' (no such row)' : state ? ` (${state})` : ''}`,

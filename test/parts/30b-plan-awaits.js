@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * What a waiting row waits for (`awaits` in src/workplan.js): the two forms read and checked, and the Work plan view
- * drawing them on the row, as a link in its hover and in the dialog's argument, in English and in Chinese, with the
- * title the plan recorded once no source lists the conversation.
+ * A waiting row's `awaits` (src/workplan.js): how both forms are read and checked, and how the Work plan view shows
+ * them on the row, as a link in its hover and in its dialog's argument, in English and in Chinese, falling back to the
+ * title the plan recorded when no source lists the conversation.
  */
 const fs = require('fs');
 const path = require('path');
@@ -33,7 +33,7 @@ module.exports = async ({ eq, tmp, root }) => {
     of({ row: '0' }, 'waiting', 'other'), of({ row: '1.0' }, 'waiting', 'other'), of({ row: '1.2.3.4.5.6.7.8.9' }, 'waiting', 'other'),
     of({ row: 3 }, 'waiting', 'other'), of('3', 'waiting', 'other'), of(['3'], 'waiting', 'other')],
   [null, null, null, null, null, null, null, null, null, null],
-  'a key or a number of another shape is no target: an OpenCode id without its source, a source spelt another way, capitals, row 0, deeper than eight');
+  'a malformed key or number reads as no target: an OpenCode id without its source, a misspelt source, a capitalised id, row 0, a number nine levels deep');
   eq(of({ session: C, title: 'y'.repeat(201) }, 'waiting', 'session').title, '', 'a title over 200 characters reads as none, and the key stays');
 
   const dir = tmp('awaits-plans');
@@ -72,7 +72,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([item('3').description, item('4').description, item('2.1').description, item('6').description, item('5').description],
     ['waiting for "Review the parser now" · 3h', 'waiting for "Old title" · 3h', 'waiting for row 1 "Build it" (done) · 3h',
       'waiting for row 9 (no such row) · 3h', 'for 3h'],
-  'the row says what it waits for before how long: the title its source lists now, else the one recorded, or the row with its title and state; a row without a target is as before');
+  'a row names its target before the time in its state: a conversation by its current or recorded title, a row by its number, title and state; a row without one shows only the time');
   const t3 = item('3').tooltip, t4 = item('4').tooltip, t21 = item('2.1').tooltip;
   eq([linkOf(t3), linkOf(t4), linkOf(t21), t3.isTrusted, item('5').tooltip.isTrusted],
     [['agentPlus.openConversation', [{ sourceId: 'codex', sessionId: X, title: 'Review the parser now' }]],
@@ -90,7 +90,7 @@ module.exports = async ({ eq, tmp, root }) => {
     ['agentPlus.showWorkPlanDetail',
       { kind: 'session', sourceId: 'codex', sessionId: X, title: 'Review the parser now', words: 'waiting for "Review the parser now"', doing: ['Read the diff', 'Run the tests'], gone: false },
       { kind: 'row', row: '1', words: 'waiting for row 1 "Build it" (done)', sourceId: 'codex', sessionId: 'plan' }, '2.1', null],
-  'a click opens the row\'s dialog with what it waits for, for its button');
+  'a click opens the row\'s dialog, whose argument carries the target for the dialog\'s button');
 
   lang = 'zh-cn';
   tree.refresh();

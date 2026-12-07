@@ -1779,7 +1779,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const desc = (t) => ((rows || []).find((r) => r.title === t) || {}).description || '';
       check(/^waiting for row 1 "Build" \(done\) · 30m · /.test(desc('2. Publish'))
         && /^waiting for "Keeps a brief" · 3h · /.test(desc('3. Review')) && /^waiting for "An old helper" · 10m · /.test(desc('4. Old helper')),
-      'a waiting row names what it waits for before how long: the other row with its title and (done), the conversation by the title its source lists it under, or by the recorded one when no source lists it',
+      'a waiting row names its target before how long it has waited: the other row with its title and (done), a listed conversation by its current title, and one no source lists by the title the row recorded',
       rows && rows.map((r) => [r.title, r.description]));
       await look('plan-waits-for', { expect: 'The Agent Plus side bar shows the Work plan of Ships the release: 4. Old helper, 3. Review, 2. Publish, each with a grey clock, and 1. Build with a green check. Beside the waiting rows: waiting for "An old helper" · 10m, waiting for "Keeps a brief" · 3h, and waiting for row 1 "Build" (done) · 30m, in that order, each cut with an ellipsis where the side bar has no room for the rest (the time first, then the duration).' },
         page.locator('#workbench\\.parts\\.sidebar'));
@@ -1791,7 +1791,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       if (await link2.count()) {
         await viaUi('agentPlus.showWorkPlanOf', () => link2.click({ timeout: 5000 }));
         check(!!await until(async () => (await selected()) === '1. Build', 10000, 300), 'a click on the link selects that row in the Work plan view', await selected());
-      } else check(false, 'the hover shows its link as a link', tip2);
+      } else check(false, 'the hover\'s waiting words are a link', tip2);
       await unhover();
       const tip3 = await hoverText(rowLoc('agentPlus.workPlan', '3. Review'));
       check(tip3.includes('waiting for "Keeps a brief"') && tip3.includes('It is doing: Port the importer'),
@@ -1802,7 +1802,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       if (await link3.count()) {
         await viaUi('agentPlus.openConversation', () => link3.click({ timeout: 5000 }));
         check(!!await frontIs('Keeps a brief'), 'a click on it opens that conversation', await frontTab());
-      } else check(false, 'the hover shows its link as a link', tip3);
+      } else check(false, 'the hover\'s waiting words are a link', tip3);
       await unhover();
 
       /* The dialog's button. */
@@ -1855,7 +1855,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         ['waiting for "An old helper"', 'link']]),
       'the plan bar\'s hover list names what each waiting row waits for, in plan order, as links', got && got.words);
       if (got) {
-        await look('plan-waits-for-bar', { pointer: true, expect: 'The plan bar in the dark theme with one grey waiting bubble counting 3, and above it its hover list: 3 rows not done, then 2 Publish, 3 Review and 4 Old helper, each with a grey clock, and under each, on a line of its own that starts in line with the title of its row, its waiting words in the link colour, whole: waiting for row 1 "Build" (done), waiting for "Keeps a brief" and waiting for "An old helper".' }, await box(got.f));
+        await look('plan-waits-for-bar', { pointer: true, expect: 'The plan bar in the dark theme with one grey waiting bubble counting 3, and above it its hover list: 3 rows not done, then 2 Publish, 3 Review and 4 Old helper, each with a grey clock, and under each, on its own line indented to the title of its row, its waiting words in full in the link colour: waiting for row 1 "Build" (done), waiting for "Keeps a brief" and waiting for "An old helper".' }, await box(got.f));
         const clicks = (await src('return src.state.openClicks;')).length;
         await got.f.locator('[data-agent-plus-plan-bar-list] .apb-wait').filter({ hasText: 'waiting for row 1' }).first().click({ timeout: 5000 });
         const opened = await until(async () => { const c = await src('return src.state.openClicks;'); return c.length > clicks && c[c.length - 1]; }, 5000, 200);

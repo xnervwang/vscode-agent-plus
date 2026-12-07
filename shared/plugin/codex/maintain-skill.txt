@@ -69,13 +69,13 @@ call reads the plan file immediately before writing, so hand edits are kept, hol
 file and renames it into place.
 
 Both `set_row` and `add_row` take `awaits`, a conversation's key or a row number from this plan. If you leave out
-`waiting_on`, the tools set it to `session` for a key and `other` for a row number. An empty `awaits` removes it.
-For a key, the tools look for the title first in the Agent Plus VS Code windows open on this machine, then in the
-title record beside that conversation's plan. If they find no title, they refuse the change and ask for `awaits_title`.
-They refuse `awaits` on a row that is not `waiting`, a row waiting for itself or for a row it is under, and a row
-number missing from the plan. They also refuse this conversation's own key, a value that is neither a key nor a row
-number, a `waiting_on` that does not match the form, and `awaits_title` without `awaits`. They leave the file untouched
-in each case.
+`waiting_on`, the tools set it to `session` for a key and `other` for a row number. An empty `awaits` removes it. For a
+key, the tools look for the title first in the Agent Plus VS Code windows open on this machine, then in the title record
+beside that conversation's plan. If they find no title, they refuse the change and ask for `awaits_title`. Only a
+`waiting` row can use `awaits`. A row number must identify another row in this plan and cannot identify an ancestor of
+the waiting row. A conversation key must belong to another conversation. If you specify `waiting_on`, use `session` with
+a key and `other` with a row number. The tools reject other `awaits` values and require `awaits` when you specify
+`awaits_title`. A refused call leaves the plan file unchanged.
 
 The tools refuse a row number that does not exist, a state outside the seven fixed keywords, a file that does not parse,
 a file that is not a plan, and plans switched off. They also refuse a move into `waiting` without `waiting_on`, `user`
