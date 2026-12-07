@@ -188,7 +188,7 @@ function hasOpen(node) {
 
 class WorkPlanProvider {
   /*
-   * `read(session, source)` gives a conversation's plan as src/workplan.js reads it. `waitedFor(sourceId, sessionId)`
+   * `read(session, source)` gives a conversation's plan, parsed by src/workplan.js. `waitedFor(sourceId, sessionId)`
    * gives another conversation's { title, doing } as this window's sources list it, or null; `text()` gives the strings
    * of src/conversations-text.js in VS Code's display language.
    */

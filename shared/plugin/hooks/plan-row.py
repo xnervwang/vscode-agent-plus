@@ -195,8 +195,8 @@ def aim(node, plan, path, number, changed, was_on, target, title):
     """Record the row's `awaits` from --awaits and --awaits-title, once hold() has set waitingOn.
 
     Like waitingOn and the question, `awaits` says why the row is held, so a change of state or of waitingOn drops it
-    unless the same command gives --awaits again; --awaits "" removes it. Returns the words for the output, or "".
-    Raises Refused before anything is written.
+    unless the same command gives --awaits again; --awaits "" removes it. Returns the text to add to the command's
+    output, or "". Raises Refused before anything is written.
     """
     if (changed or node.get("waitingOn") != was_on) and target is None:
         node.pop("awaits", None)
@@ -233,9 +233,8 @@ def aim(node, plan, path, number, changed, was_on, target, title):
             said = awaited(("session", value), named)
     got = awaits_of(node)
     if got and AWAITS_ON[got[0]] != node.get("waitingOn"):
-        raise Refused("A row that waits for %s says %s %s." % ("another row of this plan" if got[0] == "row"
-                                                                 else "another conversation", "--waiting-on",
-                                                                 AWAITS_ON[got[0]]))
+        raise Refused("%s with %s needs --waiting-on %s." % (AWAITS_WORD, "a row number" if got[0] == "row"
+                                                             else "a conversation's key", AWAITS_ON[got[0]]))
     return said
 
 
@@ -518,7 +517,7 @@ def path_of(args):
 
 
 def awaits_args(parser):
-    parser.add_argument("--awaits", metavar="KEY|ROW", help="what a waiting row waits for: another conversation's key "
+    parser.add_argument("--awaits", metavar="KEY|ROW", help="for a waiting row, another conversation's key "
                         "(--waiting-on session) or another row's number (--waiting-on other); an empty one removes it")
     parser.add_argument("--awaits-title", metavar="TEXT", help="with --awaits KEY: that conversation's title, when no "
                         "window lists it")
