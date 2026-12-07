@@ -4120,6 +4120,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
 
   await step('sessions-search-reload', async () => {
     needs('sessions-rows');
+    /* sessions-empty and the reload in sessions-new-remembered leave the stand-in agent with no conversations, and
+       with none the list has no Ungrouped section to fold. */
+    await conversations(slConvs(slAt));
     await showSessions('agentPlus.sessions');
     /* A reload keeps each section folded or open: Account & usage is opened and collapsed again, and Ungrouped, which
        starts open, is collapsed. */
