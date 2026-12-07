@@ -173,7 +173,6 @@ var agentPlusPlanBar = (function () {
     + '.apb-q:hover{background:color-mix(in srgb, ' + ASK + ' 82%, white)}'
     + '.apb-q:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:1px}'
     + '.apb-q .apb-icon{color:inherit}'
-    /* data-fit, which fitLabel() sets, says how much of the label has room. */
     + '.apb-sup{' + pill + 'flex:0 1 auto;min-width:0;overflow:hidden;padding:0 calc(8px - var(--apb-edge)) 0 calc(5px - var(--apb-edge));background:var(--apb-sup)}'
     + '.apb-sup .apb-text{flex:0 1 auto}'
     + '.apb-sup-dim{flex:none;color:' + MUTED + '}'
@@ -490,9 +489,9 @@ var agentPlusPlanBar = (function () {
       if (list) showList();
       fitLabel();
     }
-    /* Shows as much of the supervisor label as has room, giving way in the order the header comment lists. A step is
-       taken only while the words still overflow: a shorter form at once, and the rest only once the title's room is
-       under READABLE. Runs on each paint, so after each change of the bar's width; when the whole label fits, it
+    /* Shows as much of the supervisor label as has room, in the order the header comment lists. A step is taken only
+       while the words still overflow: a shorter form right away, and the rest only once the title's room is under
+       READABLE. Runs on each paint, so after each change of the bar's width; when the whole label fits, it
        measures the words and writes nothing. */
     function fitLabel() {
       if (!supText) return;

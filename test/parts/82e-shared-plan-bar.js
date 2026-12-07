@@ -145,7 +145,7 @@ module.exports = async ({ eq, root, wait }) => {
       /--apb-sup:' \+ SUP_FILL\.dark \+ ';--apb-edge:0px\}'/.test(css),
       /'\.apb-b\{' \+ pill \+ 'padding:0 calc\(7px - var\(--apb-edge\)\) 0 calc\(5px - var\(--apb-edge\)\)\}'/.test(css)],
     [true, true, true],
-    'the outline is 1 pixel in a high contrast theme and none elsewhere, and comes out of the bubbles\' padding, so it takes no width from the label\'s title');
+    'the outline is 1 pixel in a high contrast theme and none elsewhere, and comes out of the bubbles\' padding');
     eq([bar.SUP_FILL, /--apb-quiet:' \+ TINT\.dark \/ 2 \+ '%;--apb-sup:' \+ SUP_FILL\.dark \+ ';/.test(css),
       /'\.apb-sup\{' \+ pill \+ 'flex:0 1 auto;min-width:0;overflow:hidden;padding:0 calc\(8px - var\(--apb-edge\)\) 0 calc\(5px - var\(--apb-edge\)\);background:var\(--apb-sup\)\}'/.test(css),
       /'\.apb-q\{' \+ pill \+ 'padding:0 8px 0 5px;/.test(css), /\.apb-sup\{[^}]*color:/.test(css)],
@@ -153,7 +153,7 @@ module.exports = async ({ eq, root, wait }) => {
     'the supervisor label has the height, corners and padding of "to decide", less the outline');
     eq([/'\.apb-sup\[data-fit=words\] \.apb-sup-dim,\.apb-sup\[data-fit=icon\] \.apb-sup-dim,\.apb-sup\[data-fit=icon\] \.apb-text\{display:none\}'/.test(css),
       /'\.apb-sup\[data-fit=icon\]\{padding:0 calc\(5px - var\(--apb-edge\)\)\}'/.test(css), /'\.apb-sup\[data-fit=none\]\{display:none\}'/.test(css)],
-    [true, true, true], 'data-fit "words" hides "not open", "icon" the words as well, with even padding around the compass, and "none" the whole label');
+    [true, true, true], 'data-fit "words" hides "not open", "icon" the words as well, and "none" the whole label');
   }
   eq(['zh-TW', 'zh-tw', 'zh-HK', 'zh-mo', 'zh-Hant', 'zh-Hant-TW', 'zh_TW', 'zh', 'zh-cn', 'zh-CN', 'zh-Hans', 'zh-sg', 'chinese', 'en', 'ja', '', undefined].map((l) => bar.langOf(l)),
     ['zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh-tw', 'zh', 'zh', 'zh', 'zh', 'zh', 'zh', 'en', 'en', 'en', 'en'],
@@ -352,12 +352,12 @@ module.exports = async ({ eq, root, wait }) => {
     const steps = [at(185), at(120), at(110), at(61), at(20), at(185)];
     eq(steps, [['all', 'Plus supervisor', 105], ['all', 'Plus supervisor', 40], ['words', 'Plus supervisor', 79], ['icon', 'Plus supervisor', 0],
       ['none', 'Plus supervisor', 0], ['all', 'Plus supervisor', 105]],
-    'on a compact bar the label keeps "not open" until its title would be under READABLE ems, and is whole again once there is room');
+    'on a compact bar the label keeps "not open" until its title would be under READABLE ems');
     eq([bar.READABLE, /; Supervisor: Plus supervisor not open$/.test(s.el.getAttribute('aria-label')), s.model().lists.sup.rows[0].text],
       [3, true, 'Plus supervisor (lead, not open)'], 'the bar\'s spoken label and the hover list still say "not open" when the label has no room for it');
     writes = 0;
     at(185);
-    eq(writes, 0, 'a label that fits whole is only measured, not written, on a new width');
+    eq(writes, 0, 'while the whole label fits, a new width writes nothing to it');
     draw(withSup({ lead: shut('QA') }), 302);
     eq([at(94), at(80)], [['all', 'QA', 14], ['words', 'QA', 14]], 'a title shorter than READABLE keeps "not open" as long as both fit');
     draw(withSup({ lead: shut('Plus supervisor') }), 600);
