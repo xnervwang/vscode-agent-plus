@@ -179,9 +179,9 @@ user to the wrong conversation. If you do not know which conversation it is, lea
 For a row of this plan (`other`), use `{"row": "NUMBER"}` to name another row in this plan, usually a shared
 prerequisite for several rows. Use the number in front of the row, such as `4` or `2.1`. Row numbers never change:
 closed rows keep their place, so the number still points to the same row after it closes. A row cannot wait for itself
-or for any row it is under. If work belongs to the waiting row and must be finished before it can be, add it as a child
-row. For work in another conversation's plan, name the conversation with the `session` form. This conversation does not
-know the row numbers in the other conversation's plan.
+or for any row it is under. If work belongs to the waiting row and must be finished before that row can be, make that
+work a child row. For work in another conversation's plan, name the conversation with the `session` form. This
+conversation does not know the row numbers in the other conversation's plan.
 
 The Work plan tree view shows `waiting for "<title>"` or `waiting for row N "<title>"` on the waiting row, in Chinese in
 a Chinese editor. The row's hover has a link, and clicking the row opens a dialog with a button. Either control opens

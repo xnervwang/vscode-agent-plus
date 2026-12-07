@@ -87,11 +87,11 @@ does not.
 In `plan-row.py`, both `set` and `add` accept `--awaits KEY|ROW`. Use a conversation's key or the number of a row in
 this plan. The command requires `--waiting-on` to be `session` for a key and `other` for a row number, and sets it to
 the required value if you omit it. `--awaits ""` removes `awaits`. For a key, the command looks for that conversation's
-title first in the Agent Plus VS Code windows open on this machine, then in the title saved beside its plan file. If it
-finds no title, it refuses the change and asks for `--awaits-title TEXT`. If the command refuses a change, it leaves the
-plan file untouched. Only a `waiting` row can use `--awaits`. A key must belong to another conversation. A row number
-must exist in this plan and cannot refer to the waiting row itself or to any row it sits under. `--awaits-title`
-requires `--awaits`.
+title first in the Agent Plus VS Code windows open on this machine, then, for a conversation of this agent or of Claude
+Code, in the title saved beside its plan file. If it finds no title, it refuses the change and asks for
+`--awaits-title TEXT`. If the command refuses a change, it leaves the plan file untouched. Only a `waiting` row can use
+`--awaits`. A key must belong to another conversation. A row number must exist in this plan and cannot refer to the
+waiting row itself or to any row it sits under. `--awaits-title` requires `--awaits`.
 
 The command refuses a row number that does not exist, a state outside the seven fixed keywords, a file that does not
 parse, a file that is not a plan, and plans switched off. It also refuses a move into `waiting` without `--waiting-on`,
