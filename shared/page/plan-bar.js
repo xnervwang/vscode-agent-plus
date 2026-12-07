@@ -20,7 +20,8 @@
  * Chinese or Traditional Chinese for the label and for "to decide". Compact or not, the label gives way before
  * anything else on the bar, in this order: its shorter words (the title without "Supervisor: ", or shorter counts),
  * then its text down to READABLE (3 ems) with an ellipsis, then the "not open" after a lead with no open window
- * (hovering the label still shows it), then all its words, leaving its compass icon, and last the whole capsule.
+ * (hovering the label still shows it), then all its words, leaving the compass icon in front of them, and last the
+ * whole capsule.
  */
 var agentPlusPlanBar = (function () {
   'use strict';
@@ -491,7 +492,7 @@ var agentPlusPlanBar = (function () {
       fitLabel();
     }
     /* Shows as much of the supervisor label as has room, in the order the header comment lists. A step is taken only
-       while the words still overflow: each shorter form right away, and the rest only once the text's room is under
+       while the words still overflow: each shorter form right away, and the rest only once the text is under
        READABLE. Runs on each paint; when the whole label fits, it measures the words and writes nothing. */
     function fitLabel() {
       if (!supText) return;

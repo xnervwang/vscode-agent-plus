@@ -1525,7 +1525,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         await look('plan-bar-supervisor-hc-light', capsuleLook(THEMES.hcLight), await inTheme(THEMES.hcLight));
         await theme(THEMES.dark);
         await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[THEMES.dark]), 10000, 200);
-        /* A narrow bar, for a conversation whose lead is not open, drawn again in each theme at each width. */
+        /* A narrow bar, for a conversation whose lead is not open. */
         const fitted = (f) => f.evaluate(async () => {
           /* The bar fits its label in its ResizeObserver, which runs with the next frame. */
           await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
