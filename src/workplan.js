@@ -22,6 +22,8 @@
  *                  "waitingOn": "optional, on a waiting or discussing row: user|build|someone|session|other",
  *                  "question": "optional, with waitingOn user: the one question the user has to answer",
  *                  "asked": "optional ISO 8601; when that question was put",
+ *                  "awaits": "optional, on a waiting row: { session, title } with waitingOn session, { row } with
+ *                             waitingOn other; see awaitsOf below",
  *                  "children": [ ... ] } ],
  *     "brief": { "summary": "optional; what the conversation is for, its stage, decisions not to forget",
  *                "summaryAt": "optional ISO 8601",
@@ -59,6 +61,14 @@ const STATES = ['discussing', 'todo', 'doing', 'waiting', 'parked', 'done', 'dro
 /* Who a held-up row waits on, as WAITING_ON in plan_path.py. A value not in it, or none, reads as '' - not known. */
 const WAITING_ON = ['user', 'build', 'someone', 'session', 'other'];
 const MAX_QUESTION_CHARS = 200;
+const MAX_AWAITS_TITLE = 200;
+/* A conversation's key (docs/protocol.md, Conversation keys): a Claude Code session id in lower case, or
+   <source id>:<session id>. */
+const CLAUDE_KEY = /^[0-9a-f][0-9a-f-]{7,}$/;
+const OTHER_KEY = /^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$/;
+const CLAUDE_SOURCE = 'claude-code';
+/* A row number such as 4 or 2.1, no deeper than the rows this view reads. */
+const ROW_NUMBER = /^[1-9][0-9]{0,5}(?:\.[1-9][0-9]{0,5}){0,7}$/;
 const MAX_STATE_CHARS = 40;
 /* MAX_NODES takes effect only after the whole file is read and parsed, so this is what bounds the reading and the
    parsing. */
@@ -99,6 +109,26 @@ function when(v) {
   return Number.isFinite(t) ? t : 0;
 }
 
+/*
+ * What a waiting row waits for, as the plugins' plan-row.py writes it (AWAITS_ON in plan_common.py): another
+ * conversation, { kind: 'session', key, sourceId, sessionId, title }, on a row with waitingOn session, or another row of
+ * the same plan, { kind: 'row', row }, on a row with waitingOn other. `title` is the conversation's title when the row was
+ * written, '' when absent or over MAX_AWAITS_TITLE. null for a row in any other state, for a waitingOn that does not go
+ * with the form, and for a key or a number of the wrong shape: a target that cannot be read is no target.
+ */
+function awaitsOf(raw, state, waitingOn) {
+  const a = raw && raw.awaits;
+  if (state !== 'waiting' || !a || typeof a !== 'object' || Array.isArray(a)) return null;
+  if (typeof a.row === 'string') return waitingOn === 'other' && ROW_NUMBER.test(a.row) ? { kind: 'row', row: a.row } : null;
+  if (typeof a.session !== 'string' || waitingOn !== 'session') return null;
+  const key = a.session;
+  const m = OTHER_KEY.exec(key);
+  if (!(m ? m[1] !== CLAUDE_SOURCE : CLAUDE_KEY.test(key))) return null;
+  const said = typeof a.title === 'string' ? a.title.replace(/\s+/g, ' ').trim() : '';
+  return { kind: 'session', key, sourceId: m ? m[1] : CLAUDE_SOURCE, sessionId: m ? m[2] : key,
+    title: said.length <= MAX_AWAITS_TITLE ? said : '' };
+}
+
 /** One node and its children, keeping only the fields the view draws. Returns null for anything unusable. */
 function node(raw, depth, budget) {
   if (!raw || typeof raw !== 'object' || budget.left <= 0) return null;
@@ -121,7 +151,7 @@ function node(raw, depth, budget) {
   return {
     title, state, known: STATES.includes(state), note: text(raw.note, 120), detail: detail(raw.detail),
     opened: when(raw.opened), since: when(raw.since), closed: when(raw.closed), waitingOn, question,
-    asked: question ? when(raw.asked) : 0, archived: raw.archived === true, children,
+    asked: question ? when(raw.asked) : 0, awaits: awaitsOf(raw, state, waitingOn), archived: raw.archived === true, children,
   };
 }
 
@@ -219,6 +249,29 @@ function readPlanAt(file, session, max = MAX_PLAN_BYTES, archives = null) {
   return entry;
 }
 
+/** The row numbered `num` (1, 2.1) among `nodes` as readPlanAt() gives them, or null. */
+function rowAt(nodes, num) {
+  let level = nodes, n = null;
+  for (const part of String(num || '').split('.')) {
+    const i = Number(part) - 1;
+    if (!/^[1-9][0-9]*$/.test(part) || !Array.isArray(level) || i >= level.length) return null;
+    n = level[i];
+    level = n.children;
+  }
+  return n;
+}
+
+/** The titles of the first `max` rows in `doing`, at any depth, in file order, skipping archived ones. */
+function doingTitles(nodes, max = 3, out = []) {
+  for (const n of nodes || []) {
+    if (out.length >= max) break;
+    if (n.archived) continue;
+    if (n.state === 'doing') out.push(n.title);
+    doingTitles(n.children, max, out);
+  }
+  return out.slice(0, max);
+}
+
 /** The states that mean a row still needs something done to it. */
 const OPEN_STATES = ['discussing', 'todo', 'doing', 'waiting', 'parked'];
 
@@ -250,6 +303,7 @@ function countUnknown(nodes) {
 }
 
 module.exports = {
-  readPlanAt, closedFileOf, countOpen, countUnknown, openFirst, brief, OPEN_STATES, PLAN_FORMAT, STATUS_PARTS,
+  readPlanAt, closedFileOf, countOpen, countUnknown, openFirst, brief, awaitsOf, rowAt, doingTitles, OPEN_STATES, PLAN_FORMAT, STATUS_PARTS,
+  MAX_AWAITS_TITLE, CLAUDE_SOURCE,
   STATES, MAX_DEPTH, MAX_NODES, MAX_DETAIL_LINES, MAX_DETAIL_CHARS, WAITING_ON, MAX_QUESTION_CHARS, MAX_PLAN_BYTES,
 };

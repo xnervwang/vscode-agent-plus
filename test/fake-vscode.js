@@ -135,7 +135,8 @@ function create({ version = '1.145.0', trusted = true } = {}) {
       },
       createTreeView: (id, opts) => {
         const view = { id, provider: opts.treeDataProvider, badge: undefined, description: undefined, title: undefined, message: undefined,
-          visible: true, dispose() { view.disposed = true; } };
+          visible: true, revealed: [], reveal: async (element, how) => { view.revealed.push([element, how]); },
+          dispose() { view.disposed = true; } };
         state.views[id] = view;
         return view;
       },

@@ -14,6 +14,7 @@
  * everything under them. No editor API here: the tests load it directly.
  */
 const { planQuestions } = require('./folders');
+const { rowAt } = require('./workplan');
 
 /* The states a bar counts. `dropped` is not counted, and neither is a state this build does not know (docs/protocol.md,
    Plan files). */
@@ -38,14 +39,37 @@ const row = (r, dim) => ({ number: r.number, title: String(r.n.title || '').slic
 const asks = (n) => n.waitingOn === 'user' && (n.state === 'waiting' || n.state === 'discussing');
 
 /*
+ * What an open row waits for, as the bar's hover lists it, or null: another conversation, { kind: 'session', sourceId,
+ * sessionId, title, doing }, with the title its source lists it under now (`waitedFor`), else the one the row recorded,
+ * and the first of its `doing` rows; or a row of the same plan, { kind: 'row', number, title, state }, with `state` ''
+ * while that row is open and null when the plan has no such row.
+ */
+function awaitsOf(n, plan, waitedFor) {
+  const a = n.awaits;
+  if (!a) return null;
+  if (a.kind === 'row') {
+    const r = rowAt(plan.nodes, a.row);
+    return { kind: 'row', number: a.row, title: r ? String(r.title || '').slice(0, MAX_TITLE) : '',
+      state: !r ? null : r.state === 'done' || r.state === 'dropped' ? r.state : '' };
+  }
+  let now = null;
+  try { now = typeof waitedFor === 'function' ? waitedFor(a.sourceId, a.sessionId) : null; } catch (_) { now = null; }
+  const live = now && typeof now.title === 'string' ? now.title.replace(/\s+/g, ' ').trim() : '';
+  const doing = now && Array.isArray(now.doing) && typeof now.doing[0] === 'string' ? now.doing[0] : '';
+  return { kind: 'session', sourceId: a.sourceId, sessionId: a.sessionId, title: (live || a.title || a.key).slice(0, MAX_TITLE),
+    doing: doing.slice(0, MAX_TITLE) };
+}
+
+/*
  * The summary of `plan`, or null when there is nothing for a bar to draw, such as no plan or a plan that does not parse
- * or has no rows.
+ * or has no rows. `waitedFor(sourceId, sessionId)` gives another conversation as the window knows it, { title, doing },
+ * or null (src/views.js), for the rows that wait for one.
  *
  * The current row is the deepest `doing` row, the earlier in the file at equal depth. A plan without a `doing` row has
  * no current row: a row picked from the others would mostly be the oldest one waiting, which says nothing about what is
  * going on.
  */
-function summarize(plan) {
+function summarize(plan, { waitedFor } = {}) {
   if (!plan || plan.error || !Array.isArray(plan.nodes) || !plan.nodes.length) return null;
   const rows = walk(plan.nodes);
   const counts = { discussing: 0, todo: 0, doing: 0, waiting: 0, parked: 0, done: 0 };
@@ -64,7 +88,11 @@ function summarize(plan) {
         questions.push({ number: r.number, title: String(r.n.title || '').slice(0, MAX_TITLE), question: String(r.n.question || r.n.title || '').slice(0, MAX_TITLE) });
       }
     }
-    if (open.length < MAX_OPEN) open.push({ number: r.number, title: String(r.n.title || '').slice(0, MAX_TITLE), state, depth: r.depth, ...(ask ? { asks: true } : {}) });
+    if (open.length < MAX_OPEN) {
+      const aim = awaitsOf(r.n, plan, waitedFor);
+      open.push({ number: r.number, title: String(r.n.title || '').slice(0, MAX_TITLE), state, depth: r.depth, ...(ask ? { asks: true } : {}),
+        ...(aim ? { awaits: aim } : {}) });
+    }
     if (state === 'doing' && (!deepest || r.depth > deepest.depth)) deepest = r;
   }
   const total = COUNTED.reduce((sum, k) => sum + counts[k], 0);

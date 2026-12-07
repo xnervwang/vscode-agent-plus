@@ -47,7 +47,7 @@ function activate(context) {
     /* Conversations whose tab gets '' from sessionForTab, as a source answers before it knows which
        conversation a tab shows. */
     unknownTabs: [],
-    stewards: {}, managed: {}, supervisorClicks: [], managedClicks: [] };
+    stewards: {}, managed: {}, supervisorClicks: [], managedClicks: [], conversationClicks: [], openClicks: [] };
   const stewardsEv = new vscode.EventEmitter();
   context.subscriptions.push(stewardsEv);
   const closedEv = new vscode.EventEmitter(), accountEv = new vscode.EventEmitter(), sessionsNoticeEv = new vscode.EventEmitter();
@@ -67,7 +67,9 @@ function activate(context) {
       + `<h2>${String(title).replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</h2><div id="plan-bar-host" style="max-width: 680px; margin-top: 360px"></div>`
       + `<script nonce="${nonce}">${fs.readFileSync(PLAN_BAR, 'utf8')}\nvar api = acquireVsCodeApi();`
       + `var bar = agentPlusPlanBar.create(document, { lang: ${JSON.stringify(String(lang || 'en'))}, onSupervisor: function (t) { api.postMessage({ type: 'supervisor', target: t }); },`
-      + ` onManaged: function (t) { api.postMessage({ type: 'managed', target: t }); } });`
+      + ` onManaged: function (t) { api.postMessage({ type: 'managed', target: t }); },`
+      + ` onConversation: function (t) { api.postMessage({ type: 'conversation', target: t }); },`
+      + ` onOpen: function (x) { api.postMessage({ type: 'open', target: x || null }); } });`
       + `document.getElementById('plan-bar-host').appendChild(bar.el); bar.update(${data});</script></body></html>`;
   };
   const sessionOfPanel = (panel) => { for (const [id, p] of panels) if (p === panel) return id; return null; };
@@ -100,6 +102,17 @@ function activate(context) {
     panel.webview.onDidReceiveMessage((m) => {
       if (m && m.type === 'supervisor') state.supervisorClicks.push(m.target);
       if (m && m.type === 'managed') state.managedClicks.push(m.target);
+      /* As the agents' own extensions answer the bar's clicks (Plan bar, The commands, in docs/protocol.md). */
+      if (m && m.type === 'conversation') {
+        state.conversationClicks.push(m.target);
+        Promise.resolve(vscode.commands.executeCommand('agentPlus.openConversation', m.target)).catch(() => {});
+      }
+      if (m && m.type === 'open') {
+        state.openClicks.push(m.target);
+        if (m.target && typeof m.target.row === 'string') {
+          Promise.resolve(vscode.commands.executeCommand('agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: id, row: m.target.row })).catch(() => {});
+        }
+      }
     });
     panel.onDidChangeViewState((e) => {
       const sid = sessionOfPanel(e.webviewPanel);

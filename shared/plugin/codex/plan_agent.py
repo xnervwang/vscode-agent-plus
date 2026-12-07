@@ -118,6 +118,8 @@ def window_of(line):
 are named this way; the row command is the fallback from a shell."""
 WAITING_ON_WORD = "waiting_on"
 QUESTION_WORD = "question"
+AWAITS_WORD = "awaits"
+AWAITS_TITLE_WORD = "awaits_title"
 # A sub-agent or a `codex exec` run has a thread of its own.
 SESSION_HINT = "If a sub-agent or a codex exec run you started is working on it, set the row to doing."
 READ_HINT = "Read it with a tool (cat is enough)"
@@ -125,8 +127,9 @@ READ_HINT = "Read it with a tool (cat is enough)"
 
 def row_help(path, command, quoted):
     """The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it."""
-    return ["To change a row, use %s with plan=%s: set_row takes row, state, note, detail, waiting_on and question; "
-            "add_row takes state, title, under, note, waiting_on and question. Both read the clock themselves and need no "
+    return ["To change a row, use %s with plan=%s: set_row takes row, state, note, detail, waiting_on, "
+            "question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and "
+            "awaits_title. Both read the clock themselves and need no "
             "approval. The same changes from a shell are %s set|add ..., but a shell command cannot write this file "
             "without an approval in the sandbox.%s"
             % (MCP_TOOLS, path, command, " In PowerShell, put & and a space in front of that command line." if quoted else ""),

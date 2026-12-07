@@ -16,8 +16,8 @@ const fs = require('fs');
 const path = require('path');
 const sources = require('./sources');
 const sessionWindows = require('./session-windows');
-const { readPlanAt, closedFileOf, countOpen, countUnknown, MAX_PLAN_BYTES } = require('./workplan');
-const { WorkPlanProvider, ageSince } = require('./workplan-view');
+const { readPlanAt, closedFileOf, countOpen, countUnknown, doingTitles, MAX_PLAN_BYTES } = require('./workplan');
+const { WorkPlanProvider, ageSince, cutTitle } = require('./workplan-view');
 const { ConversationsProvider, questionOf, briefOf, briefKey } = require('./conversations-view');
 const conversations = require('./conversations');
 const conversationsText = require('./conversations-text');
@@ -189,7 +189,8 @@ function create(host, opts = {}) {
     const { file, plan } = planOf(sourceId, session);
     viewRead = { sourceId, session, file };
     return plan;
-  } });
+  }, waitedFor: (sourceId, sessionId) => waitedFor(sourceId, sessionId),
+  text: () => conversationsText.textFor(conversationsText.language(vscode.env.language)) });
   workplan.setScoped(true);
   const view = keep(vscode.window.createTreeView('agentPlus.workPlan', { treeDataProvider: workplan }));
   let viewSays;
@@ -763,6 +764,18 @@ function create(host, opts = {}) {
     return Object.assign(conversations.entry(raw, plan, !!file), { sourceId });
   };
 
+  /*
+   * Another conversation that a row of a plan waits for (`awaits` in src/workplan.js), as this window knows it now: the
+   * title its source last listed it under and the titles of its `doing` rows, or null when no source here lists it.
+   */
+  const waitedFor = (sourceId, sessionId) => {
+    const entry = registry.entry(sourceId);
+    const listed = entry ? listedBy(entry, sessionId) : null;
+    if (!listed) return null;
+    const { plan } = planOf(sourceId, sessionId);
+    return { title: String(listed.title || ''), doing: plan && !plan.error ? doingTitles(plan.nodes) : [] };
+  };
+
   /* The conversation whose brief is named `key`, as the latest list has it, or null when it is not in the list. */
   const briefNow = (data, key) => {
     const c = data.running.concat(data.stopped).find((x) => briefKey(x.sourceId, x.sessionId) === key);
@@ -836,7 +849,7 @@ function create(host, opts = {}) {
   };
   const summaryNow = (sourceId, sessionId) => {
     if (!registry.get(sourceId)) return null;
-    const s = planSummary.summarize(planOf(sourceId, sessionId).plan);
+    const s = planSummary.summarize(planOf(sourceId, sessionId).plan, { waitedFor });
     const sup = s && supervisorLabel.summaryPart(stewardsFor(sourceId, sessionId), managedNow(sourceId, sessionId), { sourceId, sessionId });
     return sup ? Object.assign({}, s, { supervisors: sup }) : s;
   };
@@ -1316,17 +1329,34 @@ function create(host, opts = {}) {
       await vscode.window.showTextDocument(vscode.Uri.file(file));
     },
     /* Modal, because the description is the thing being read. It shows the whole description, which is bounded where it
-       is read in (src/workplan.js). */
+       is read in (src/workplan.js). A row that waits for another conversation or another row of the plan has a button
+       for it: a dialog can hold buttons and no links. The row's button shows that row in the Work plan view and opens
+       its dialog in place of this one. */
     showWorkPlanDetail: async (row) => {
       if (!row) return;
+      const t = conversationsText.textFor(conversationsLang());
       const head = [[row.state, row.note].filter(Boolean).join(' · ')];
+      const a = row.awaits && typeof row.awaits === 'object' ? row.awaits : null;
+      if (a && a.words) head.push(a.words);
+      if (a && a.kind === 'session' && Array.isArray(a.doing) && a.doing.length) head.push(t.awaitsDoing(a.doing));
+      if (a && a.kind === 'session' && a.gone) head.push(t.awaitsGone);
       if (row.question) head.push('Question: ' + row.question);
       if (row.times) head.push(row.times);
       if (row.path && row.path.length) head.push('in: ' + row.path.join(' › '));
       if (row.children) head.push(row.children + ' of its own to finish first');
       if (row.unknown) head.push('This version of Agent Plus does not know this state.');
       const body = row.detail || 'No description was written for this one.';
-      await vscode.window.showInformationMessage(row.title, { modal: true, detail: head.concat(['', body]).join('\n') });
+      const go = !a ? '' : a.kind === 'row' ? t.openRow(a.row) : t.openConversation(cutTitle(a.title || a.sessionId));
+      const pick = await vscode.window.showInformationMessage(row.title, { modal: true, detail: head.concat(['', body]).join('\n') },
+        ...(go ? [go] : []));
+      if (!go || pick !== go) return;
+      if (a.kind === 'session') {
+        await commands.openConversation({ sourceId: a.sourceId, sessionId: a.sessionId, title: a.title });
+        return;
+      }
+      await commands.showWorkPlanOf({ sourceId: a.sourceId, sessionId: a.sessionId, row: a.row });
+      const next = workplan.detailOf(workplan.elementAt(a.row));
+      if (next) await commands.showWorkPlanDetail(next);
     },
     writeAboutRow: async (element) => {
       const node = element && element.node;
@@ -1380,8 +1410,15 @@ function create(host, opts = {}) {
       const t = targetOf(target);
       if (!t || !registry.get(t.sourceId)) return;
       focus.mark();
-      if (focus.set(t.sourceId, t.sessionId)) showFocus();
+      const row = sources.get(target, 'row');
+      const moved = focus.set(t.sourceId, t.sessionId);
+      /* A row to show is looked up in the plan the view draws, so the view moves at once rather than a moment later. */
+      if (moved && typeof row === 'string') { if (drawTimer) { clearTimeout(drawTimer); drawTimer = 0; } drawFocus(); } else if (moved) showFocus();
       await vscode.commands.executeCommand('agentPlus.workPlan.focus');
+      if (typeof row !== 'string' || typeof view.reveal !== 'function') return;
+      workplan.refresh();
+      const el = workplan.elementAt(row);
+      if (el) await Promise.resolve(view.reveal(el, { select: true, focus: true, expand: true })).catch((e) => say('reveal: ' + ((e && e.message) || e)));
     },
     /* For the questions part of a plan bar: shows the first question of that conversation's plan in the Answer view,
        in the order the Conversations view lists them. */

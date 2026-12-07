@@ -36,6 +36,15 @@ const TEXT = {
        opens. */
     inProject: (name) => (name ? `in ${name}` : 'in another project'),
     aboutRow: (row, title) => `About row ${row} (${title}): `,
+    /* What a waiting row of the Work plan view waits for (`awaits` in src/workplan.js), on the row, in its hover and in
+       the buttons of its dialog. `state` is the waited-for row's state when it is closed, '' when it is open, and null
+       when the plan has no such row. */
+    awaitsSession: (title) => `waiting for "${title}"`,
+    awaitsRow: (row, title, state) => `waiting for row ${row}${title ? ` "${title}"` : ''}${state === null ? ' (no such row)' : state ? ` (${state})` : ''}`,
+    awaitsDoing: (titles) => `It is doing: ${titles.join('; ')}`,
+    awaitsGone: 'Not listed now; this is its title when the row was written.',
+    openRow: (row) => `Open row ${row}`,
+    openConversation: (title) => `Open "${title}"`,
     prefillCopied: (why) => `Agent Plus could not put it in the conversation's message box: ${why}. It is on the clipboard instead.`,
     prefillUnsure: 'Agent Plus could not tell whether it reached the conversation\'s message box. It is on the clipboard as well.',
     prefillNone: 'no conversation is shown',

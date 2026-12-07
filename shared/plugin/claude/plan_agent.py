@@ -86,14 +86,17 @@ def window_of(line):
 full path."""
 WAITING_ON_WORD = "--waiting-on"
 QUESTION_WORD = "--question"
+AWAITS_WORD = "--awaits"
+AWAITS_TITLE_WORD = "--awaits-title"
 SESSION_HINT = "If an agent you started with claude --bg or claude -p --resume is working on it, set the row to doing."
 READ_HINT = "Read it with a tool"
 
 
 def row_help(path, command, quoted):
     """The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it."""
-    return ["To change a row: %s set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]. To add one: %s add "
-            "<state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT]. Both read the clock themselves.%s"
+    return ["To change a row: %s set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. "
+            "To add one: %s add <state> TITLE [--under <row>] [--waiting-on WHO] [--question TEXT] [--awaits KEY|ROW]. Both "
+            "read the clock themselves.%s"
             % (command, command, " In PowerShell, put & and a space in front of either command line." if quoted else "")]
 
 

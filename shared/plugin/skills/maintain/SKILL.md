@@ -163,6 +163,31 @@ When it is required:
 {{old-waiting}}
   touch it; do not guess one for rows you are not otherwise touching.
 
+**On a `waiting` row, fill in `awaits` when you know which conversation or row it waits for.** For `session`, write
+`{"session": KEY, "title": TITLE}`. The key is the session id for Claude Code (`claude-code:<session id>` also works),
+`codex:<thread id>` for Codex, or `opencode-plus:<session id>` for OpenCode. Use the conversation's title at the time
+you write the row. The views show that title when the conversation is no longer listed anywhere.
+
+Copy the key as it appears in the first line of a message that conversation sent you
+(`Message from "<title>" (<key>), not from the user:`), in the messages skill's list of conversations, or as the user
+gave it to you. Never work out a key from a title. Titles repeat and change, and a wrong key sends the user to the
+wrong conversation. If you do not know which conversation it is, leave `awaits` out and keep `session`.
+
+For `other`, use `{"row": NUMBER}` for a row elsewhere in this plan, such as one that several rows wait for. Use the
+number in front of the row, such as `4` or `2.1`. Row numbers never change: closed rows keep their place, so the number
+still points to the same row after it closes. A row cannot wait for itself or for a row it is under. If work has to
+finish first and belongs to this row, make it a child of this row; nesting already means that. For work in another
+conversation's plan, name the conversation. You cannot know which row it made.
+
+The Work plan view shows `waiting for "<title>"` or `waiting for row N "<title>"` on the waiting row, in Chinese in a
+Chinese editor. The row's hover has a link, and clicking the row opens a dialog with a button. For a conversation,
+both open that conversation. For a row, both select it in the view, and the button also opens its dialog. The plan bar
+above the input box shows the same words as links in its hover list.
+
+If the row you are waiting for is done, dropped, or missing from the plan, the plan at the start of each turn says so
+for as long as that holds. Carry on with the waiting row, or update what it waits for. Changing the waiting row's state
+or who it waits on drops `awaits` unless you give it again in the same change.
+
 ## The three times
 
 `opened` goes on a row when you add it. `since` is an ISO 8601 time for when the row entered its current state; the row

@@ -65,7 +65,9 @@ command line with both paths filled in. Its two forms are:
 
 ```bash
 python3 <path>/plan-row.py <plan file> set <row> [<state>] [--note TEXT] [--detail TEXT] [--waiting-on WHO] [--question TEXT]
+    [--awaits KEY|ROW [--awaits-title TEXT]]
 python3 <path>/plan-row.py <plan file> add <state> <title> [--under <row>] [--note TEXT] [--waiting-on WHO] [--question TEXT]
+    [--awaits KEY|ROW [--awaits-title TEXT]]
 ```
 
 Use the command line from the block as given: it starts Python by the name that works on this machine, which is not
@@ -81,6 +83,15 @@ is refused without changing the file. Omitting `<state>` keeps the row's state; 
 does not.
 
 `--waiting-on ""` removes who a row waits on, and its question with it; `--question ""` removes the question.
+
+On both `set` and `add`, give `plan-row.py` `--awaits KEY|ROW` with a conversation's key or a row number from this
+plan. If you leave out `--waiting-on`, the command sets it to `session` for a key and `other` for a row number.
+`--awaits ""` removes `awaits`. For a key, the command looks for the title first in the Agent Plus VS Code windows open
+on this machine, then in the title record beside that conversation's plan. If it finds no title, it refuses the change
+and asks for `--awaits-title TEXT`. It refuses `--awaits` on a row that is not `waiting`, a row waiting for itself or
+for a row it is under, and a row number missing from the plan. It also refuses this conversation's own key, a value
+that is neither a key nor a row number, a `--waiting-on` that does not match the form, and `--awaits-title` without
+`--awaits`. It leaves the file untouched in each case.
 
 The command refuses a row number that does not exist, a state outside the seven fixed keywords, a file that does not
 parse, a file that is not a plan, and plans switched off. It also refuses a move into `waiting` without `--waiting-on`,

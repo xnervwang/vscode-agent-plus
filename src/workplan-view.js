@@ -15,8 +15,9 @@
  * the conversation reads back.
  */
 const vscode = require('vscode');
-const { openFirst, OPEN_STATES, PLAN_FORMAT } = require('./workplan');
+const { openFirst, OPEN_STATES, PLAN_FORMAT, rowAt } = require('./workplan');
 const { keyPart } = require('./sources');
+const conversationsText = require('./conversations-text');
 
 /*
  * `clockface` is in the editor's icon font from VS Code 1.111 on. An older editor, or a fork built on one, draws nothing
@@ -98,6 +99,17 @@ function waitsOn(node) {
   return node && node.state === 'waiting' ? { known: false, words: 'on: unknown' } : null;
 }
 
+/* The commands a row's hover may run from its link to what the row waits for. */
+const LINKED = ['agentPlus.openConversation', 'agentPlus.showWorkPlanOf'];
+/* How much of the title of what a row waits for its description and its dialog's button carry. */
+const AWAITED_CHARS = 40;
+const cutTitle = (s, max = AWAITED_CHARS) => (String(s).length > max ? String(s).slice(0, max - 1) + '\u2026' : String(s));
+/* Text as itself in a Markdown hover, every character that Markdown reads as markup escaped. */
+const plain = (s) => String(s).replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, '\\$&');
+const commandLink = (id, arg) => `command:${id}?${encodeURIComponent(JSON.stringify([arg]))}`;
+/* The words for a target from targetOf(), in the language of `t` (src/conversations-text.js). */
+const awaitsWords = (t, tg) => (tg.kind === 'row' ? t.awaitsRow(tg.row, cutTitle(tg.title), tg.state) : t.awaitsSession(cutTitle(tg.title)));
+
 /* Every such figure in a tree, in file order. Part of what decides whether the tree is redrawn, since the figure goes
    stale with nothing in the file changing. */
 function heldAll(nodes, now = Date.now(), out = []) {
@@ -177,10 +189,17 @@ function hasOpen(node) {
 }
 
 class WorkPlanProvider {
-  constructor({ read } = {}) {
+  /*
+   * `read(session, source)` gives a conversation's plan as src/workplan.js reads it. `waitedFor(sourceId, sessionId)`
+   * gives another conversation as this window knows it now, { title, doing } with the titles of its `doing` rows, or null
+   * when no source lists it; `text()` gives the strings of src/conversations-text.js in VS Code's display language.
+   */
+  constructor({ read, waitedFor, text } = {}) {
     this._emitter = new vscode.EventEmitter();
     this.onDidChangeTreeData = this._emitter.event;
     this.read = typeof read === 'function' ? read : () => null;
+    this.waitedFor = typeof waitedFor === 'function' ? waitedFor : () => null;
+    this.text = typeof text === 'function' ? text : () => conversationsText.textFor('en');
     /* The plan shown, or null. */
     this.plan = null;
     this.signature = '';
@@ -254,13 +273,66 @@ class WorkPlanProvider {
        so this redraws at most once a minute. The time zone is part of it for the same reason: every row's time changes
        when the reader's zone is reported, and the file does not. */
     const now = Date.now();
-    const signature = JSON.stringify([this.source, this.focus, this.scoped, this.timeZone,
-      plan && [plan.session, plan.file, plan.title, plan.error, plan.format, plan.nodes, heldAll(plan.nodes, now)]]);
+    /* What another conversation is called and is doing changes with nothing in this plan changing, and so does the
+       language, so both are part of it too. */
+    const waited = plan ? this.targetsAll(plan.nodes, plan) : [];
+    const signature = JSON.stringify([this.source, this.focus, this.scoped, this.timeZone, this.text().openRow(''),
+      plan && [plan.session, plan.file, plan.title, plan.error, plan.format, plan.nodes, heldAll(plan.nodes, now), waited]]);
     if (signature === this.signature) return false;
     this.plan = plan;
     this.signature = signature;
     this._emitter.fire();
     return true;
+  }
+
+  /*
+   * What a waiting row waits for, as the view draws it, or null. Another conversation comes with the title its source
+   * lists it under now, else the one the row recorded, else its key, and with its `doing` rows; `gone` says no source
+   * lists it. A row of this plan comes with its title and with its state when it is closed, or a `state` of null when
+   * the plan has no such row.
+   */
+  targetOf(node, plan = this.plan) {
+    const a = node && node.awaits;
+    if (!a) return null;
+    if (a.kind === 'row') {
+      const row = plan && !plan.error ? rowAt(plan.nodes, a.row) : null;
+      return { kind: 'row', row: a.row, title: row ? row.title : '',
+        state: !row ? null : row.state === 'done' || row.state === 'dropped' ? row.state : '' };
+    }
+    let now = null;
+    try { now = this.waitedFor(a.sourceId, a.sessionId); } catch (_) { now = null; }
+    const live = now && typeof now.title === 'string' ? now.title.replace(/\s+/g, ' ').trim() : '';
+    const doing = now && Array.isArray(now.doing) ? now.doing.filter((x) => typeof x === 'string' && x).slice(0, 3) : [];
+    return { kind: 'session', sourceId: a.sourceId, sessionId: a.sessionId, key: a.key, title: live || a.title || a.key, gone: !now, doing };
+  }
+
+  /* targetOf() for every row in `nodes` of `plan` that has a target, in file order. */
+  targetsAll(nodes, plan, out = []) {
+    for (const n of nodes || []) {
+      if (n.awaits) out.push(this.targetOf(n, plan));
+      this.targetsAll(n.children, plan, out);
+    }
+    return out;
+  }
+
+  /* The element of row `num` (2.1), the same as getChildren() gives for it, or null. */
+  elementAt(num) {
+    if (!this.plan || this.plan.error) return null;
+    let rows = this.rowsFor(this.plan), el = null;
+    const parts = String(num || '').split('.');
+    for (let i = 0; i < parts.length; i++) {
+      const want = parts.slice(0, i + 1).join('.');
+      el = rows.find((r) => r.kind === 'node' && r.num === want) || null;
+      if (!el) return null;
+      rows = this.getChildren(el);
+    }
+    return el;
+  }
+
+  /* So that TreeView.reveal() can open the rows above one it is asked to show. */
+  getParent(element) {
+    if (!element || element.kind !== 'node' || !element.num.includes('.')) return undefined;
+    return this.elementAt(element.num.slice(0, element.num.lastIndexOf('.'))) || undefined;
   }
 
   /* The conversation's own rows at the top level, with no heading above them: the first row is a task. */
@@ -348,6 +420,9 @@ class WorkPlanProvider {
     const times = stamp(node.opened, node.closed, this.timeZone);
     const lasted = held(node);
     const on = waitsOn(node);
+    const t = this.text();
+    const tg = this.targetOf(node);
+    const waits = tg ? awaitsWords(t, tg) : '';
     const word = on && on.known
       ? `${look.word}${node.state === 'waiting' ? ' ' : ', '}${on.words}${lasted ? ' for ' + lasted : ''}`
       : look.word + (lasted ? ' for ' + lasted : '') + (on ? ' · ' + on.words : '');
@@ -364,9 +439,10 @@ class WorkPlanProvider {
      * just for those rows would give two rows that look alike different behaviour, with nothing on either saying why.
      *
      * The duration goes before the time the row was opened: VS Code cuts a description from its end in a narrow view,
-     * and the time can wait for the hover.
+     * and the time can wait for the hover. What a waiting row waits for goes before both, for the same reason.
      */
-    item.description = [lasted ? 'for ' + lasted : '', times, look.unknown ? `"${node.state}": ${UNKNOWN_NOTE}` : ''].filter(Boolean).join(' · ');
+    item.description = [waits, lasted ? (waits ? lasted : 'for ' + lasted) : '', times,
+      look.unknown ? `"${node.state}": ${UNKNOWN_NOTE}` : ''].filter(Boolean).join(' · ');
     /* A row that asks the user a question gets the question mark the Conversations view uses, and a click opens the
        question in the Answer view. */
     const asks = asksUser(node) && !!this.focus;
@@ -376,7 +452,17 @@ class WorkPlanProvider {
     const head = `**${node.title}**\n\n${word}${node.note ? ' — ' + node.note : ''}`
       + (look.unknown ? `\n\n"${node.state}": ${UNKNOWN_NOTE}, so this row is left out of every count.` : '')
       + (node.question ? '\n\nQuestion: ' + node.question : '') + (times ? '\n\n' + times : '');
-    item.tooltip = new vscode.MarkdownString(node.detail ? head + '\n\n' + node.detail : head);
+    /* What the row waits for is a link in the hover: to that conversation, or to that row of this plan. */
+    let aim = '';
+    if (tg && (tg.kind === 'session' || this.focus)) {
+      const link = tg.kind === 'row' ? commandLink('agentPlus.showWorkPlanOf', { sourceId: this.source, sessionId: this.focus, row: tg.row })
+        : commandLink('agentPlus.openConversation', { sourceId: tg.sourceId, sessionId: tg.sessionId, title: tg.title });
+      aim = `\n\n[${plain(waits)}](${link})`;
+      if (tg.kind === 'session' && tg.doing.length) aim += '\n\n' + plain(t.awaitsDoing(tg.doing));
+      if (tg.kind === 'session' && tg.gone) aim += '\n\n' + plain(t.awaitsGone);
+    }
+    item.tooltip = new vscode.MarkdownString(head + aim + (node.detail ? '\n\n' + node.detail : ''));
+    if (aim) item.tooltip.isTrusted = { enabledCommands: LINKED };
     /*
      * EVERY row opens, including one with no description to show. Binding this only where there is something to read
      * makes two rows that look alike behave differently, with nothing on either saying which is which - and a click
@@ -391,17 +477,35 @@ class WorkPlanProvider {
         arguments: [{ sourceId: this.source, sessionId: this.focus, row: element.num }] };
       return item;
     }
-    item.command = {
-      command: 'agentPlus.showWorkPlanDetail',
-      title: 'Show the description',
-      arguments: [{
-        title: node.title, state: word, note: node.note, detail: node.detail, question: node.question,
-        path: element.path, children: kids.length, times, unknown: !!look.unknown,
-      }],
-    };
+    item.command = { command: 'agentPlus.showWorkPlanDetail', title: 'Show the description', arguments: [this.detailOf(element, word, times)] };
     return item;
+  }
+
+  /*
+   * What the dialog of a row shows (agentPlus.showWorkPlanDetail), for a row element; `word` and `times` as
+   * getTreeItem() works them out, which it does when they are not given. `awaits` is what the row waits for, with the
+   * words for it and what a button opens: that conversation, or that row of this plan.
+   */
+  detailOf(element, word, times) {
+    if (!element || element.kind !== 'node') return null;
+    const node = element.node, look = lookOf(node.state);
+    if (word === undefined) {
+      const on = waitsOn(node), lasted = held(node);
+      word = on && on.known
+        ? `${look.word}${node.state === 'waiting' ? ' ' : ', '}${on.words}${lasted ? ' for ' + lasted : ''}`
+        : look.word + (lasted ? ' for ' + lasted : '') + (on ? ' · ' + on.words : '');
+    }
+    if (times === undefined) times = stamp(node.opened, node.closed, this.timeZone);
+    const tg = this.targetOf(node), t = this.text();
+    const awaits = !tg ? null : tg.kind === 'row'
+      ? { kind: 'row', row: tg.row, words: awaitsWords(t, tg), sourceId: this.source, sessionId: this.focus }
+      : { kind: 'session', sourceId: tg.sourceId, sessionId: tg.sessionId, title: tg.title, words: awaitsWords(t, tg), doing: tg.doing, gone: tg.gone };
+    return {
+      title: node.title, state: word, note: node.note, detail: node.detail, question: node.question,
+      path: element.path, children: (node.children || []).length, times, unknown: !!look.unknown, num: element.num, awaits,
+    };
   }
 }
 
 module.exports = { WorkPlanProvider, hasOpen, stamp, held, heldAll, ageSince, waitsOn, unknownLook, lookOf, LOOK, TIMED, WHO, waitingIcon, asksUser,
-  UNKNOWN_NOTE };
+  UNKNOWN_NOTE, LINKED, AWAITED_CHARS, cutTitle, plain, commandLink };

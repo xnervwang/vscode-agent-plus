@@ -58,15 +58,24 @@ write without one. Both take `plan`, the plan file's absolute path from the bloc
 above for the first row), and read the clock themselves.
 
 - `set_row`: `row` (the number in front of it, such as `3` or `2.1`; closed rows count), and any of `state`, `note`,
-  `detail`, `waiting_on`, `question`.
-- `add_row`: `state`, `title`, and any of `under`, `note`, `waiting_on`, `question`. It creates a missing plan file;
-  `set_row` does not.
+  `detail`, `waiting_on`, `question`, `awaits`, `awaits_title`.
+- `add_row`: `state`, `title`, and any of `under`, `note`, `waiting_on`, `question`, `awaits`, `awaits_title`. It
+  creates a missing plan file; `set_row` does not.
 
 An empty `note` removes the note, an empty `detail` the description, an empty `waiting_on` who the row waits on and its
 question with it, an empty `question` the question. A description past 12 lines or 900 characters is refused without
 changing the file. Leaving out `state` keeps the row's state; naming its current state does not reset `since`. Each
 call reads the plan file immediately before writing, so hand edits are kept, holds the plan's lock, writes the whole
 file and renames it into place.
+
+Both `set_row` and `add_row` take `awaits`, a conversation's key or a row number from this plan. If you leave out
+`waiting_on`, the tools set it to `session` for a key and `other` for a row number. An empty `awaits` removes it.
+For a key, the tools look for the title first in the Agent Plus VS Code windows open on this machine, then in the
+title record beside that conversation's plan. If they find no title, they refuse the change and ask for `awaits_title`.
+They refuse `awaits` on a row that is not `waiting`, a row waiting for itself or for a row it is under, and a row
+number missing from the plan. They also refuse this conversation's own key, a value that is neither a key nor a row
+number, a `waiting_on` that does not match the form, and `awaits_title` without `awaits`. They leave the file untouched
+in each case.
 
 The tools refuse a row number that does not exist, a state outside the seven fixed keywords, a file that does not parse,
 a file that is not a plan, and plans switched off. They also refuse a move into `waiting` without `waiting_on`, `user`
