@@ -2,7 +2,7 @@
   "name": "agent-plus",
   "displayName": "Agent Plus",
   "description": "Work plan sidebar, Conversations panel and Answer view shared by Claude Code Plus, Codex Plus and OpenCode Agent Plus.",
-  "version": "1.20.2",
+  "version": "1.20.3",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
