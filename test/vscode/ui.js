@@ -1551,7 +1551,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const whole = (l) => l.title.sw <= l.title.cw + 1;
         const holds = (l) => (l.hidden ? 'no supervisor capsule'
           : !l.title ? 'the light grey capsule holding only the compass, with as much room on its right as on its left'
-          : `the light grey capsule holding a compass and Plus supervisor${whole(l) ? '' : ' cut short with an ellipsis, still a few letters long'}, `
+          : `the light grey capsule holding a compass and Plus supervisor${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
             + (l.dim ? 'then not open in grey' : 'and nothing else'));
         const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
           + `its four bubbles and a solid amber pill with a question mark and 1${l.askInBar ? '' : ', the pill cut off at the bar\'s right edge'}, and no arrow; `
@@ -1574,7 +1574,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
             await hostWidth(width);
             const l = await until(() => fitted(got.f).then((x) => x && x.width === width && x), 5000, 100).catch(() => null);
             seen[name] = l;
-            check(tidy(l), `${name}, ${width} pixels wide, the lead not open: everything in the label stays clear of its right padding, "not open" is never cut, and the title is never cut below READABLE`, l);
+            check(tidy(l), `${name}, ${width} pixels wide: everything in the label stays clear of its right padding, "not open" is never cut, and the title is never cut below READABLE`, l);
             const box = await barBox(got.f, false);
             await pointerAbove(box);
             if (l) await picture(name, width, narrowLook(name, width, l), box);
@@ -1601,7 +1601,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         for (const name of [THEMES.dark, THEMES.hcDark]) {
           const seen = swept[name] = await sweep(name);
           const forms = seen.map((x) => form(x.l));
-          check(seen.every((x) => tidy(x.l)), `${name}: the label stays inside its capsule at every width from 396 down to 240 pixels`,
+          check(seen.every((x) => tidy(x.l)), `${name}: the label stays inside its capsule at every width`,
             seen.filter((x) => !tidy(x.l)));
           check(forms.every((f, i) => f >= 0 && (!i || f >= forms[i - 1])) && forms.some((f) => f <= 1),
             `${name}: the label shows its title at 396 pixels, and each narrower width shows the same form or a smaller one`,
@@ -1609,7 +1609,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         }
         const differ = swept[THEMES.dark].filter((x, i) => { const h = swept[THEMES.hcDark][i].l;
           return form(x.l) !== form(h) || (!!x.l && !!x.l.title && (!h.title || Math.abs(x.l.title.cw - h.title.cw) > 1)); });
-        check(!differ.length, 'at each of those widths the label takes the same form in the high contrast theme as in the dark one, with its title within a pixel as wide', differ);
+        check(!differ.length, 'at each of those widths the label takes the same form in the high contrast theme as in the dark one', differ);
         const widest = (f) => { const x = swept[THEMES.dark].find((y) => form(y.l) === f); return x ? x.w : 0; };
         for (const [f, dark, hc] of [[1, 'title-dark', 'title-hc-dark'], [2, 'compass-dark', 'compass-hc-dark']]) {
           const w = widest(f);

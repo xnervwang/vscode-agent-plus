@@ -66,7 +66,7 @@ var agentPlusPlanBar = (function () {
      the amber of "to decide". */
   var SUP_FILL = { dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' };
   /* The narrowest the label's title may get, ellipsis included, in ems of its text: about two Chinese characters or
-     four Latin letters. Narrower, the label gives up "not open", then its words. */
+     four Latin letters. */
   var READABLE = 3;
 
   /* 16 by 16 shapes in the spirit of the work plan view's icons; each takes the colour of the text around it. */
@@ -491,8 +491,7 @@ var agentPlusPlanBar = (function () {
     }
     /* Shows as much of the supervisor label as has room, in the order the header comment lists. A step is taken only
        while the words still overflow: a shorter form right away, and the rest only once the title's room is under
-       READABLE. Runs on each paint, so after each change of the bar's width; when the whole label fits, it
-       measures the words and writes nothing. */
+       READABLE. Runs on each paint; when the whole label fits, it measures the words and writes nothing. */
     function fitLabel() {
       if (!supText) return;
       var t = supText.el, box = supText.box;
