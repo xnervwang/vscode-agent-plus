@@ -82,6 +82,9 @@ module.exports = async ({ eq, tmp, root }) => {
   'the hover links to that conversation, or to that row of this plan, and trusts only those two commands');
   eq([/It is doing: Read the diff; Run the tests/.test(t3.value), /Not listed now/.test(t3.value), /Not listed now/.test(t4.value), /It is doing/.test(t4.value)],
     [true, false, true, false], 'the hover adds what that conversation is doing, or says no source lists it now and the title is the recorded one');
+  const v3 = t3.value, at3 = (x) => v3.indexOf(x);
+  eq([at3('waiting on another conversation') < at3('](command:'), at3('](command:') < at3('It is doing')], [true, true],
+    'the link sits just under the line saying who the row waits on, and what that conversation is doing under the link');
   const d3 = item('3').command.arguments[0], d21 = item('2.1').command.arguments[0];
   eq([item('3').command.command, d3.awaits, d21.awaits, d21.num, tree.detailOf(el('5')).awaits],
     ['agentPlus.showWorkPlanDetail',

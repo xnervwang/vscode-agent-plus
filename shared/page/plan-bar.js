@@ -23,7 +23,8 @@
  * (hovering the label still shows it), then all its words, leaving the compass icon in front of them, and last the
  * whole capsule.
  *
- * A waiting row that names what it waits for (`awaits` in the summary's `open`) is listed with it after its title:
+ * A waiting row that names what it waits for (`awaits` in the summary's `open`) is listed with it on a line of its own
+ * under its title, in line with the title:
  * another conversation, which a click on the words opens (onConversation), or another row of the plan, which a click
  * shows in the work plan view (onOpen with the row's number). A hover list with such a link takes the pointer and stays
  * up while the pointer is on it, for LINGER_MS after the pointer leaves it or the bar.
@@ -215,7 +216,8 @@ var agentPlusPlanBar = (function () {
     + '.apb-now{white-space:normal;overflow-wrap:anywhere;margin:0 0 4px}'
     + '.apb-li{display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}'
     + '.apb-li .apb-text{flex:1;min-width:0}'
-    + '.apb-wait{flex:0 1 auto;min-width:0;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + MUTED + '}'
+    + '.apb-li{flex-wrap:wrap;row-gap:0}'
+    + '.apb-wait{flex:0 0 100%;box-sizing:border-box;min-width:0;padding-left:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + MUTED + '}'
     + '.apb-wait[role=link]{cursor:pointer;color:var(--vscode-textLink-foreground, #3794ff)}'
     + '.apb-wait[role=link]:hover{text-decoration:underline;color:var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground, #3794ff))}'
     + '.apb-head,.apb-more{color:' + MUTED + '}';

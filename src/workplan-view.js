@@ -449,10 +449,8 @@ class WorkPlanProvider {
     item.iconPath = asks ? new vscode.ThemeIcon('question', new vscode.ThemeColor('charts.yellow'))
       : new vscode.ThemeIcon(look.icon, new vscode.ThemeColor(look.color));
     item.contextValue = 'agentPlusNode';
-    const head = `**${node.title}**\n\n${word}${node.note ? ' — ' + node.note : ''}`
-      + (look.unknown ? `\n\n"${node.state}": ${UNKNOWN_NOTE}, so this row is left out of every count.` : '')
-      + (node.question ? '\n\nQuestion: ' + node.question : '') + (times ? '\n\n' + times : '');
-    /* What the row waits for is a link in the hover: to that conversation, or to that row of this plan. */
+    /* What the row waits for is a link in the hover, under the line saying who it waits on: to that conversation, or to
+       that row of this plan. */
     let aim = '';
     if (tg && (tg.kind === 'session' || this.focus)) {
       const link = tg.kind === 'row' ? commandLink('agentPlus.showWorkPlanOf', { sourceId: this.source, sessionId: this.focus, row: tg.row })
@@ -461,7 +459,10 @@ class WorkPlanProvider {
       if (tg.kind === 'session' && tg.doing.length) aim += '\n\n' + plain(t.awaitsDoing(tg.doing));
       if (tg.kind === 'session' && tg.gone) aim += '\n\n' + plain(t.awaitsGone);
     }
-    item.tooltip = new vscode.MarkdownString(head + aim + (node.detail ? '\n\n' + node.detail : ''));
+    const head = `**${node.title}**\n\n${word}${node.note ? ' — ' + node.note : ''}` + aim
+      + (look.unknown ? `\n\n"${node.state}": ${UNKNOWN_NOTE}, so this row is left out of every count.` : '')
+      + (node.question ? '\n\nQuestion: ' + node.question : '') + (times ? '\n\n' + times : '');
+    item.tooltip = new vscode.MarkdownString(node.detail ? head + '\n\n' + node.detail : head);
     if (aim) item.tooltip.isTrusted = { enabledCommands: LINKED };
     /*
      * EVERY row opens, including one with no description to show. Binding this only where there is something to read

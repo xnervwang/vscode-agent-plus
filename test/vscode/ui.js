@@ -1775,6 +1775,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await openConv('waits');
       await frontIs('Ships the release');
       await showPlanView();
+      await sideBarWidth(640);
       const rows = await until(async () => { const r = await planRows(); return r && r.some((x) => x.title === '3. Wait for the review') && r; }, 15000, 300);
       const desc = (t) => ((rows || []).find((r) => r.title === t) || {}).description || '';
       check(/^waiting for row 1 "Build the package" \(done\) · 30m · /.test(desc('2. Publish the release'))
@@ -1796,7 +1797,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       const tip3 = await hoverText(rowLoc('agentPlus.workPlan', '3. Wait for the review'));
       check(tip3.includes('waiting for "Keeps a brief"') && tip3.includes('It is doing: Port the importer'),
         'the hover of a row waiting for a conversation links to it and says what that conversation is doing', tip3);
-      await look('plan-waits-for-hover', { pointer: true, toasts: true, expect: 'A hover box beside the row 3. Wait for the review in the Work plan view: the title in bold, waiting on another conversation for 3h, then a link reading waiting for "Keeps a brief" in the link colour, then It is doing: Port the importer, then the date and time the row was opened.' },
+      await look('plan-waits-for-hover', { pointer: true, toasts: true, expect: 'A hover box beside the row 3. Wait for the review in the Work plan view: the title in bold, waiting on another conversation for 3h, then just under it a link reading waiting for "Keeps a brief" in the link colour, then It is doing: Port the importer, and last the date and time the row was opened.' },
         page.locator('.monaco-hover, .workbench-hover').first());
       const link3 = hoverLink('waiting for "Keeps a brief"');
       if (await link3.count()) {
@@ -1855,7 +1856,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         ['waiting for "An old helper"', 'link']]),
       'the plan bar\'s hover list names what each waiting row waits for, in plan order, as links', got && got.words);
       if (got) {
-        await look('plan-waits-for-bar', { pointer: true, expect: 'The plan bar in the dark theme with one grey waiting bubble counting 3, and above it its hover list: 3 rows not done, then 2 Publish the release followed by waiting for row 1 "Build the package" (done), 3 Wait for the review followed by waiting for "Keeps a brief", and 4 Wait for the old helper followed by waiting for "An old helper", each row with a grey clock and the waiting words in the link colour.' }, await box(got.f));
+        await look('plan-waits-for-bar', { pointer: true, expect: 'The plan bar in the dark theme with one grey waiting bubble counting 3, and above it its hover list: 3 rows not done, then 2 Publish the release, 3 Wait for the review and 4 Wait for the old helper, each with a grey clock, and under each, on a line of its own that starts in line with the title of its row, its waiting words in the link colour, whole: waiting for row 1 "Build the package" (done), waiting for "Keeps a brief" and waiting for "An old helper".' }, await box(got.f));
         const clicks = (await src('return src.state.openClicks;')).length;
         await got.f.locator('[data-agent-plus-plan-bar-list] .apb-wait').filter({ hasText: 'waiting for row 1' }).first().click({ timeout: 5000 });
         const opened = await until(async () => { const c = await src('return src.state.openClicks;'); return c.length > clicks && c[c.length - 1]; }, 5000, 200);
@@ -1875,7 +1876,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         '\u5728\u7b49\u300cAn old helper\u300d']),
       'in a Chinese page the words are Chinese', got && got.words);
       if (got) {
-        await look('plan-waits-for-bar-zh', { pointer: true, expect: 'The same plan bar and hover list in Chinese: 2 Publish the release followed by \u5728\u7b49\u7b2c 1 \u884c\u300cBuild the package\u300d\uff08\u5df2\u5b8c\u6210\uff09, 3 Wait for the review followed by \u5728\u7b49\u300cKeeps a brief\u300d, and 4 Wait for the old helper followed by \u5728\u7b49\u300cAn old helper\u300d, the Chinese words in the link colour.' }, await box(got.f));
+        await look('plan-waits-for-bar-zh', { pointer: true, expect: 'The same plan bar and hover list in Chinese, drawn in a Chinese font: under 2 Publish the release \u5728\u7b49\u7b2c 1 \u884c\u300cBuild the package\u300d\uff08\u5df2\u5b8c\u6210\uff09, under 3 Wait for the review \u5728\u7b49\u300cKeeps a brief\u300d, and under 4 Wait for the old helper \u5728\u7b49\u300cAn old helper\u300d, each on a line of its own in the link colour.' }, await box(got.f));
       }
       await unhover();
     } finally {
