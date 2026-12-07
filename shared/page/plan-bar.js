@@ -17,10 +17,10 @@
  * At the right end, before the arrow, the supervisor label names the conversation's lead supervisor or says it has
  * none. In a supervisor's own conversation it says how many conversations it leads and how many it observes instead.
  * It is a light grey capsule of the same shape as "to decide". The page's `lang` picks English, Simplified
- * Chinese or Traditional Chinese for the label and for "to decide". The label gives way before anything else on the
- * bar, in this order: its shorter words from SAY, then its text down to READABLE (3 ems) with an ellipsis, then the
- * "not open" after a lead with no open window (hovering the label still shows it), then all its words, leaving its
- * compass icon, and last the whole capsule.
+ * Chinese or Traditional Chinese for the label and for "to decide". Compact or not, the label gives way before
+ * anything else on the bar, in this order: its shorter words (the title without "Supervisor: ", or shorter counts),
+ * then its text down to READABLE (3 ems) with an ellipsis, then the "not open" after a lead with no open window
+ * (hovering the label still shows it), then all its words, leaving its compass icon, and last the whole capsule.
  */
 var agentPlusPlanBar = (function () {
   'use strict';
