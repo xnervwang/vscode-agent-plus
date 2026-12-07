@@ -423,12 +423,14 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'print(json.dumps([m.resume_said({"outcome": "submitted", "ticked": False}, "Main", "Go on.")[0],',
       '  m.resume_said({"outcome": "submitted"}, "Main", "Go on.")[0]]))',
     ].join('\n'));
-    const notTicked = (why) => ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
-      + 'Untick another with --drop, then run --take for this one.';
+    const notTicked = (why) => (why ? ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
+      + 'Once that is dealt with, run --take for this one; if your list is full, untick another with --drop first.'
+      : ' It was not ticked for you in the Supervisor panel, and the window did not say why, so you do not manage it. '
+        + 'If your list is full, untick another with --drop; then run --take for this one.');
     eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs],
       [0, `Opened: a new conversation was started and its first message sent.${notTicked('your list has 100 conversations')}`,
         'Opened: a new conversation was started and its first message sent.',
-        [`Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was typed into its input and sent as the user's message.${notTicked('the window did not say why')}`,
+        [`Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was typed into its input and sent as the user's message.${notTicked('')}`,
           'Opened: the conversation was opened in an editor tab in the VS Code window "Main", and the message was typed into its input and sent as the user\'s message.']],
       'an answer with ticked false gives the reason and the commands to take the conversation; one without ticked names no lead');
   }
