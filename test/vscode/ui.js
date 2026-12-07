@@ -1585,6 +1585,55 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
           check(!!a && !!h && a.fit === h.fit && (!a.title || (!!h.title && Math.abs(a.title.cw - h.title.cw) <= 1)),
             `${width} pixels wide, the high contrast outline leaves the label as much room as the dark theme does`, { dark: a, hc: h });
         }
+        /* The compact bar narrowed 4 pixels at a time: the label goes through its forms in order and never back, shows
+           its title at some width, and the high contrast theme gives it the same form and title width as the dark one
+           at every width. Then a picture in each of the two themes at the widest width that shows the title without
+           "not open", and at the widest that shows the compass alone. */
+        const form = (l) => (!l ? -1 : l.hidden ? 3 : !l.title ? 2 : l.dim ? 0 : 1);
+        const sweep = async (name) => {
+          await theme(name);
+          await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
+          const seen = [];
+          for (let w = 396; w >= 240; w -= 4) {
+            await hostWidth(w);
+            seen.push({ w, l: await until(() => fitted(got.f).then((x) => x && x.width === w && x), 5000, 100).catch(() => null) });
+          }
+          return seen;
+        };
+        const swept = {};
+        for (const name of [THEMES.dark, THEMES.hcDark]) {
+          const seen = swept[name] = await sweep(name);
+          const forms = seen.map((x) => form(x.l));
+          check(seen.every((x) => tidy(x.l)), `${name}, from 396 down to 240 pixels wide: at every width the label stays inside its capsule, as above`,
+            seen.filter((x) => !tidy(x.l)));
+          check(forms.every((f, i) => f >= 0 && (!i || f >= forms[i - 1])) && forms.some((f) => f <= 1),
+            `${name}: narrowing, the label goes from its title (with "not open" while that has room) to the compass alone to no capsule, never back, and shows the title at some width`,
+            seen.map((x) => `${x.w}:${form(x.l)}${x.l && x.l.title ? '/' + x.l.title.cw : ''}`).join(' '));
+        }
+        const differ = swept[THEMES.dark].filter((x, i) => { const h = swept[THEMES.hcDark][i].l;
+          return form(x.l) !== form(h) || (!!x.l && !!x.l.title && (!h.title || Math.abs(x.l.title.cw - h.title.cw) > 1)); });
+        check(!differ.length, 'at every one of those widths the high contrast theme gives the label the same form and the same room for its title as the dark theme', differ);
+        const widest = (f) => { const x = swept[THEMES.dark].find((y) => form(y.l) === f); return x ? x.w : 0; };
+        for (const [f, dark, hc] of [[1, 'title-dark', 'title-hc-dark'], [2, 'compass-dark', 'compass-hc-dark']]) {
+          const w = widest(f);
+          if (!w) continue;
+          for (const name of [THEMES.dark, THEMES.hcDark]) {
+            await theme(name);
+            await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
+            await hostWidth(w + 1);
+            await until(() => fitted(got.f).then((x) => x && x.width === w + 1), 5000, 100).catch(() => null);
+            await hostWidth(w);
+            const l = await until(() => fitted(got.f).then((x) => x && x.width === w && x), 5000, 100).catch(() => null);
+            const box = await barBox(got.f, false);
+            await pointerAbove(box);
+            if (!l) continue;
+            const at = narrowLook(name, w, l), key = name === THEMES.dark ? dark : hc;
+            if (key === 'title-dark') await look('plan-bar-supervisor-narrow-title-dark', at, box);
+            else if (key === 'title-hc-dark') await look('plan-bar-supervisor-narrow-title-hc-dark', at, box);
+            else if (key === 'compass-dark') await look('plan-bar-supervisor-narrow-compass-dark', at, box);
+            else await look('plan-bar-supervisor-narrow-compass-hc-dark', at, box);
+          }
+        }
         await hostWidth(680);
         await theme(THEMES.dark);
         await until(() => got.f.evaluate((c) => document.body.classList.contains(c), BODY[THEMES.dark]), 10000, 200);
