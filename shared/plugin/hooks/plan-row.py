@@ -51,8 +51,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plan_path import (ARCHIVE_AFTER, ARCHIVED_TITLE_CHARS, AWAITS_ON, AWAITS_TITLE_WORD, AWAITS_WORD, BRIEF_WIDTH,
                        CLOSED_STATES, HELD_STATES, MAX_AWAITS_TITLE, MAX_DETAIL_CHARS, MAX_DETAIL_LINES,
                        MAX_QUESTION_CHARS, PLAN_NAME, ROW_NUMBER, SESSION_HINT, SETTING_PREFIX, STATES, STATUS_PARTS,
-                       WAITING_ON, archived, awaits_of, children, closed_file, conversation_key, conversation_title,
-                       detail_over, epoch, now_stamp, own_key, plan_lock, questions_in, settings, width, write_atomic)
+                       WAITING_ON, WAITING_ON_WORD, archived, awaits_of, children, closed_file, conversation_key,
+                       conversation_title, detail_over, epoch, now_stamp, own_key, plan_lock, questions_in, settings,
+                       width, write_atomic)
 
 
 class Refused(Exception):
@@ -233,8 +234,8 @@ def aim(node, plan, path, number, changed, was_on, target, title):
             said = awaited(("session", value), named)
     got = awaits_of(node)
     if got and AWAITS_ON[got[0]] != node.get("waitingOn"):
-        raise Refused("%s with %s needs --waiting-on %s." % (AWAITS_WORD, "a row number" if got[0] == "row"
-                                                             else "a conversation's key", AWAITS_ON[got[0]]))
+        raise Refused("%s with %s needs %s %s." % (AWAITS_WORD, "a row number" if got[0] == "row"
+                                                   else "a conversation's key", WAITING_ON_WORD, AWAITS_ON[got[0]]))
     return said
 
 

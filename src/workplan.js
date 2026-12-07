@@ -113,7 +113,7 @@ function when(v) {
  * A waiting row's `awaits`, in the shapes the plugins' plan-row.py writes (AWAITS_ON in plan_common.py): another
  * conversation, { kind: 'session', key, sourceId, sessionId, title }, on a row with waitingOn session, or another row of
  * the same plan, { kind: 'row', row }, on a row with waitingOn other. `title` is the conversation's title when the row was
- * written, '' when absent or over MAX_AWAITS_TITLE. null for a row in any other state, for a waitingOn that does not go
+ * written, '' when absent or over MAX_AWAITS_TITLE code points, as plan-row.py counts them. null for a row in any other state, for a waitingOn that does not go
  * with the form, and for a key or a number of the wrong shape.
  */
 function awaitsOf(raw, state, waitingOn) {
@@ -126,7 +126,7 @@ function awaitsOf(raw, state, waitingOn) {
   if (!(m ? m[1] !== CLAUDE_SOURCE : CLAUDE_KEY.test(key))) return null;
   const said = typeof a.title === 'string' ? a.title.replace(/\s+/g, ' ').trim() : '';
   return { kind: 'session', key, sourceId: m ? m[1] : CLAUDE_SOURCE, sessionId: m ? m[2] : key,
-    title: said.length <= MAX_AWAITS_TITLE ? said : '' };
+    title: [...said].length <= MAX_AWAITS_TITLE ? said : '' };
 }
 
 /** One node and its children, keeping only the fields the view draws. Returns null for anything unusable. */

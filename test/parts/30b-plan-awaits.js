@@ -35,6 +35,7 @@ module.exports = async ({ eq, tmp, root }) => {
   [null, null, null, null, null, null, null, null, null, null],
   'a malformed key or number reads as no target: an OpenCode id without its source, a misspelt source, a capitalised id, row 0, a number nine levels deep');
   eq(of({ session: C, title: 'y'.repeat(201) }, 'waiting', 'session').title, '', 'a title over 200 characters reads as none, and the key stays');
+  eq(of({ session: C, title: '\u{1F600}'.repeat(200) }, 'waiting', 'session').title, '\u{1F600}'.repeat(200), 'the limit counts code points as plan-row.py does, so a title of 200 emoji is kept');
 
   const dir = tmp('awaits-plans');
   const file = path.join(dir, 'p.json');
