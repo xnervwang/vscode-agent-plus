@@ -300,6 +300,10 @@ Update the rows of your own plan that the user's message affects. Do not pass on
 close any row of your plan that waits for its answer. Follow any new direction the user gave there. Do not send the
 user's words to that conversation again.
 
+A "finished its turn." line can carry the same two lines: "Its plan says:" when the conversation wrote its plan's status
+during the turn, and otherwise "Its reply began:". For a Codex or OpenCode Agent Plus conversation it is the reply that
+agent wrote beside the plan.
+
 ### A conversation closes plan rows on its own
 
 In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan while woken by something other
