@@ -88,13 +88,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([all.total, all.done, all.allDone, all.current], [0, 0, true, null], 'a plan whose every row is archived has none open: all done');
   }
   {
-    const many = Array.from({ length: 40 }, (_, i) => row('Row ' + (i + 1), i % 2 ? 'todo' : 'parked', { children: i === 0 ? [row('Under the first', 'doing')] : [] }));
+    const many = Array.from({ length: 40 }, (_, i) => row('Row ' + (i + 1), i % 2 && i < 29 ? 'todo' : 'parked', { children: i === 0 ? [row('Under the first', 'doing')] : [] }));
     const s = summarize(plan([row('Finished', 'done')].concat(many)));
     eq([s.open.length, MAX_OPEN, s.open.slice(0, 3), s.total - s.done],
       [30, 30, [{ number: '2', title: 'Row 1', state: 'parked', depth: 1 }, { number: '2.1', title: 'Under the first', state: 'doing', depth: 2 },
         { number: '3', title: 'Row 2', state: 'todo', depth: 1 }], 41],
-      'the open rows are listed in plan order with their numbers and depths, cut to 30 when every state has fewer later rows than '
-        + 'that, while the counts cover them all');
+      'the open rows are listed in plan order with their numbers and depths, cut to 30 when the rows after them are parked, while '
+        + 'the counts cover them all');
   }
   /* Rows of a bubbled state that come after the first 30 open rows still reach that bubble's hover list. */
   {
