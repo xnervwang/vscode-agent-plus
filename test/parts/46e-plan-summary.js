@@ -93,10 +93,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([s.open.length, MAX_OPEN, s.open.slice(0, 3), s.total - s.done],
       [30, 30, [{ number: '2', title: 'Row 1', state: 'parked', depth: 1 }, { number: '2.1', title: 'Under the first', state: 'doing', depth: 2 },
         { number: '3', title: 'Row 2', state: 'todo', depth: 1 }], 41],
-      'the open rows are listed in plan order with their numbers and depths, cut to 30 when the rows after them are parked, while '
-        + 'the counts cover them all');
+      'the open rows are listed in plan order with their numbers and depths; parked rows after the first 30 are cut, and the '
+        + 'counts still cover them all');
   }
-  /* Rows of a bubbled state that come after the first 30 open rows still reach that bubble's hover list. */
+  /* A bubble's hover list also gets the rows of its state that come after the first 30 open rows. */
   {
     const bar = require(path.join(root, 'shared', 'page', 'plan-bar.js'));
     const run = (n, prefix, state, more) => Array.from({ length: n }, (_, i) => row(prefix + ' ' + (i + 1), state, more));
@@ -108,15 +108,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([s.open.length, s.open.slice(0, 30).every((r) => r.state === 'todo'), titles('todo').length, titles('doing'), titles('waiting').length,
       titles('waiting').slice(-1), titles('discussing'), titles('parked'), s.open.some((r) => r.asks)],
     [30 + 2 + 30 + 3, true, 30, ['Doing 1', 'Doing 2'], 30, ['Waiting 30'], ['Discussing 1', 'Discussing 2', 'Discussing 3'], [], false],
-    'open holds the first 30 open rows in plan order and, for each bubbled state, its first 30 rows that do not ask the user, '
-      + 'wherever they stand; parked rows and the asking row after the first 30 are left out');
+    'open holds the first 30 open rows and each bubbled state\'s first 30 rows that are not questions for the user');
     const m = bar.model(s, 600, false, 'en');
     const listed = (key) => [m.lists[key].rows.length, m.lists[key].rows.slice(-1).map((r) => r.text)[0], m.lists[key].more];
     eq([listed('doing'), listed('todo'), listed('waiting'), listed('discussing'), listed('ask'), listed('')],
       [[2, '36 Doing 2', 0], [30, '30 Todo 30', 4], [30, '66 Waiting 30', 2], [3, '72 Discussing 3', 0],
         [1, '69 Main or the hotfix branch?', 0], [30, '30 Todo 30', 76 - 30]],
-      'in the bar, each bubble lists its own rows, up to 30 with the rest counted under "and N more", the question shows under '
-        + 'to decide, and the rest of the bar lists the first 30 open rows');
+      'in the bar, each bubble lists its own rows, up to 30, with the rest counted under "and N more"');
   }
 
   /* Through the interface, for a Claude Code conversation and a Codex one. */

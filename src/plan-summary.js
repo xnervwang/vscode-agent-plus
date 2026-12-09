@@ -76,8 +76,8 @@ function summarize(plan, { waitedFor } = {}) {
   const counts = { discussing: 0, todo: 0, doing: 0, waiting: 0, parked: 0, done: 0 };
   const asking = { discussing: 0, waiting: 0 };
   const open = [], questions = [];
-  /* How many open rows came before, and how many of each bubbled state that are not asking. A row goes into `open` while
-     either is under MAX_OPEN, so that a bubble's hover can list its own rows however late they come in the plan. */
+  /* A row goes into `open` if it is among the first MAX_OPEN open rows, or among the first MAX_OPEN rows of its bubbled
+     state that are not questions for the user: a bubble's hover lists rows of its own state wherever they are. */
   let before = 0;
   const ofState = { doing: 0, waiting: 0, discussing: 0, todo: 0 };
   let deepest = null, unknown = 0;

@@ -1391,7 +1391,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     }
   });
 
-  /* ── a long plan in the plan bar: the summary's open rows hold each bubble's own rows, however late they come ── */
+  /* ── a long plan in the plan bar: a bubble's hover lists rows far down the plan ── */
   await step('plan-bar-long', async () => {
     const at = Date.now();
     const run = (n, word, state, more = {}) => Array.from({ length: n }, (_, i) => Object.assign({ title: `${word} ${i + 1}`, state, opened: iso(at - HOUR) }, more));
@@ -1404,10 +1404,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await openConv('long');
       await frontIs('A long plan');
       const drew = await until(() => src('return src.showPlanBar(arg);', 'long'), 15000, 500);
-      check(!!drew, 'the stand-in conversation draws the plan bar of a plan with 67 open rows', drew);
+      check(!!drew, 'the stand-in conversation draws the plan bar for 67 open rows', drew);
       const f = await barFrame();
-      if (!f) { check(false, 'the plan bar of the long plan is drawn'); return; }
-      /* The hover list of one part of the bar, opened afresh: the pointer leaves the bar first. */
+      if (!f) { check(false, 'the page holding that bar can be read'); return; }
+      /* Moves the pointer off the bar, then onto `part`, and reads the list that opens. */
       const listOf = async (part, head) => {
         await page.mouse.move(5, 5);
         await until(() => f.evaluate(() => !document.querySelector('[data-agent-plus-plan-bar-list]')), 5000, 100);
@@ -1428,10 +1428,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         return bar && list ? { x: Math.min(bar.x, list.x), y: Math.min(bar.y, list.y), width: Math.max(bar.x + bar.width, list.x + list.width) - Math.min(bar.x, list.x),
           height: Math.max(bar.y + bar.height, list.y + list.height) - Math.min(bar.y, list.y) } : bar;
       };
-      await look('plan-bar-long-doing', { pointer: true, expect: 'The plan bar of a long plan with the doing bubble hovered: its list is headed 2 doing and lists 34 Port module 1 and 35 Port module 2, each with a blue triangle, and nothing after them.' }, await box());
+      await look('plan-bar-long-doing', { pointer: true, expect: 'The plan bar of a long plan, with the doing bubble hovered. The list above it is headed 2 doing and has two rows, 34 Port module 1 and 35 Port module 2, each with a blue triangle; there is no "and N more" line.' }, await box());
       const waiting = await listOf('.apb-b[data-state="waiting"]', /^31 waiting$/);
       check(!!waiting && waiting.rows.length === 30 && waiting.rows[0] === '36 Wait for build 1' && waiting.rows[29] === '65 Wait for build 30' && waiting.more === 'and 1 more',
-        'the waiting bubble lists its first 30 rows, all after the first 30 open rows, and counts the last under "and 1 more"; the row asking the user is not among them', waiting && { ...waiting, rows: waiting.rows.slice(0, 2).concat(waiting.rows.slice(-1)) });
+        'the waiting bubble lists rows 36 to 65, all past the first 30 open rows, and counts row 66 under "and 1 more"; the question for the user is not among them', waiting && { ...waiting, rows: waiting.rows.slice(0, 2).concat(waiting.rows.slice(-1)) });
       const todo = await listOf('.apb-b[data-state="todo"]', /^33 to do$/);
       check(!!todo && todo.rows.length === 30 && todo.rows[29] === '30 Write part 30' && todo.more === 'and 3 more',
         'the to do bubble lists 30 of its 33 rows and counts the rest under "and 3 more"', todo && { ...todo, rows: todo.rows.slice(-1) });
