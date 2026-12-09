@@ -301,8 +301,8 @@ close any row of your plan that waits for its answer. Follow any new direction t
 user's words to that conversation again.
 
 A "finished its turn." line can carry the same two lines: "Its plan says:" when the conversation wrote its plan's status
-during the turn, and otherwise "Its reply began:". For a Codex or OpenCode Agent Plus conversation it is the reply that
-agent wrote beside the plan.
+during the turn, and otherwise "Its reply began:". For a Codex or OpenCode Agent Plus conversation, "Its reply began:"
+shows the reply that agent wrote beside the plan.
 
 ### A conversation closes plan rows on its own
 
