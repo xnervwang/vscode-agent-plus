@@ -88,12 +88,35 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([all.total, all.done, all.allDone, all.current], [0, 0, true, null], 'a plan whose every row is archived has none open: all done');
   }
   {
-    const many = Array.from({ length: 40 }, (_, i) => row('Row ' + (i + 1), i % 2 ? 'todo' : 'discussing', { children: i === 0 ? [row('Under the first', 'doing')] : [] }));
+    const many = Array.from({ length: 40 }, (_, i) => row('Row ' + (i + 1), i % 2 ? 'todo' : 'parked', { children: i === 0 ? [row('Under the first', 'doing')] : [] }));
     const s = summarize(plan([row('Finished', 'done')].concat(many)));
     eq([s.open.length, MAX_OPEN, s.open.slice(0, 3), s.total - s.done],
-      [30, 30, [{ number: '2', title: 'Row 1', state: 'discussing', depth: 1 }, { number: '2.1', title: 'Under the first', state: 'doing', depth: 2 },
+      [30, 30, [{ number: '2', title: 'Row 1', state: 'parked', depth: 1 }, { number: '2.1', title: 'Under the first', state: 'doing', depth: 2 },
         { number: '3', title: 'Row 2', state: 'todo', depth: 1 }], 41],
-      'the open rows are listed in plan order with their numbers and depths, cut to 30, while the counts cover them all');
+      'the open rows are listed in plan order with their numbers and depths, cut to 30 when every state has fewer later rows than '
+        + 'that, while the counts cover them all');
+  }
+  /* Rows of a bubbled state that come after the first 30 open rows still reach that bubble's hover list. */
+  {
+    const bar = require(path.join(root, 'shared', 'page', 'plan-bar.js'));
+    const run = (n, prefix, state, more) => Array.from({ length: n }, (_, i) => row(prefix + ' ' + (i + 1), state, more));
+    const s = summarize(plan(run(34, 'Todo', 'todo')
+      .concat(run(2, 'Doing', 'doing'), run(32, 'Waiting', 'waiting', { waitingOn: 'build' }),
+        [row('Which branch?', 'waiting', { waitingOn: 'user', question: 'Main or the hotfix branch?' })],
+        run(3, 'Discussing', 'discussing'), run(4, 'Parked', 'parked'))));
+    const titles = (state) => s.open.filter((r) => r.state === state && !r.asks).map((r) => r.title);
+    eq([s.open.length, s.open.slice(0, 30).every((r) => r.state === 'todo'), titles('todo').length, titles('doing'), titles('waiting').length,
+      titles('waiting').slice(-1), titles('discussing'), titles('parked'), s.open.some((r) => r.asks)],
+    [30 + 2 + 30 + 3, true, 30, ['Doing 1', 'Doing 2'], 30, ['Waiting 30'], ['Discussing 1', 'Discussing 2', 'Discussing 3'], [], false],
+    'open holds the first 30 open rows in plan order and, for each bubbled state, its first 30 rows that do not ask the user, '
+      + 'wherever they stand; parked rows and the asking row after the first 30 are left out');
+    const m = bar.model(s, 600, false, 'en');
+    const listed = (key) => [m.lists[key].rows.length, m.lists[key].rows.slice(-1).map((r) => r.text)[0], m.lists[key].more];
+    eq([listed('doing'), listed('todo'), listed('waiting'), listed('discussing'), listed('ask'), listed('')],
+      [[2, '36 Doing 2', 0], [30, '30 Todo 30', 4], [30, '66 Waiting 30', 2], [3, '72 Discussing 3', 0],
+        [1, '69 Main or the hotfix branch?', 0], [30, '30 Todo 30', 76 - 30]],
+      'in the bar, each bubble lists its own rows, up to 30 with the rest counted under "and N more", the question shows under '
+        + 'to decide, and the rest of the bar lists the first 30 open rows');
   }
 
   /* Through the interface, for a Claude Code conversation and a Codex one. */

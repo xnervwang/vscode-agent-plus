@@ -19,6 +19,8 @@ const { rowAt } = require('./workplan');
 /* The states a bar counts. `dropped` is not counted, and neither is a state this build does not know (docs/protocol.md,
    Plan files). */
 const COUNTED = ['done', 'doing', 'waiting', 'discussing', 'todo', 'parked'];
+/* The states that get a bubble on the bar (BUBBLES in shared/page/plan-bar.js). */
+const BUBBLED = ['doing', 'waiting', 'discussing', 'todo'];
 const MAX_OPEN = 30;
 const MAX_TITLE = 200;
 
@@ -74,6 +76,10 @@ function summarize(plan, { waitedFor } = {}) {
   const counts = { discussing: 0, todo: 0, doing: 0, waiting: 0, parked: 0, done: 0 };
   const asking = { discussing: 0, waiting: 0 };
   const open = [], questions = [];
+  /* How many open rows came before, and how many of each bubbled state that are not asking. A row goes into `open` while
+     either is under MAX_OPEN, so that a bubble's hover can list its own rows however late they come in the plan. */
+  let before = 0;
+  const ofState = { doing: 0, waiting: 0, discussing: 0, todo: 0 };
   let deepest = null, unknown = 0;
   for (const r of rows) {
     const state = r.n.state;
@@ -87,11 +93,14 @@ function summarize(plan, { waitedFor } = {}) {
         questions.push({ number: r.number, title: String(r.n.title || '').slice(0, MAX_TITLE), question: String(r.n.question || r.n.title || '').slice(0, MAX_TITLE) });
       }
     }
-    if (open.length < MAX_OPEN) {
+    const bubbled = !ask && BUBBLED.includes(state);
+    if (before < MAX_OPEN || (bubbled && ofState[state] < MAX_OPEN)) {
       const aim = awaitsOf(r.n, plan, waitedFor);
       open.push({ number: r.number, title: String(r.n.title || '').slice(0, MAX_TITLE), state, depth: r.depth, ...(ask ? { asks: true } : {}),
         ...(aim ? { awaits: aim } : {}) });
     }
+    before++;
+    if (bubbled) ofState[state]++;
     if (state === 'doing' && (!deepest || r.depth > deepest.depth)) deepest = r;
   }
   const total = COUNTED.reduce((sum, k) => sum + counts[k], 0);
