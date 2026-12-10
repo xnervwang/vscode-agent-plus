@@ -39,7 +39,7 @@ module.exports = async ({ eq, tmp, root }) => {
 
   eq([idle(plan([Q1, userAt + 1000])).waitingFor, idle(plan([Q1, userAt + 1000], [Q2, userAt + 3000], ['Asked before', userAt - 1000])).waitingFor],
     [{ kind: 'planQuestion', asked: userAt + 1000, text: Q1 }, { kind: 'planQuestion', asked: userAt + 3000, text: Q2 }],
-    'the wait on the plan names the newest question asked since the user\'s last message');
+    'the newest question asked since the user\'s last message');
   const long = 'Pick one of these: ' + 'the first, the second, the third, '.repeat(8) + 'or none.';
   const said = at.message({ kind: 'waiting', title: 'T', source: 'Claude Code', waitingFor: { kind: 'planQuestion', asked: 1, text: long } }, { several: false });
   eq([at.message({ kind: 'waiting', title: 'T', source: 'Claude Code', waitingFor: { kind: 'planQuestion', asked: 1, text: 'Ship it' } }, { several: false }),
