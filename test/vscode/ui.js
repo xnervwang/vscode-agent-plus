@@ -1932,7 +1932,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         '\u5728\u7b49\u300cAn old helper\u300d']),
       'a zh-cn page shows the waiting words in Chinese', got && got.words);
       if (got) {
-        await look('plan-waits-for-bar-zh', { pointer: true, expect: 'The same plan bar and hover list in Chinese, drawn in a Chinese font: under 2 Publish \u5728\u7b49\u7b2c 1 \u884c\u300cBuild\u300d\uff08\u5df2\u5b8c\u6210\uff09, under 3 Review \u5728\u7b49\u300cKeeps a brief\u300d, and under 4 Old helper \u5728\u7b49\u300cAn old helper\u300d, each on a line of its own in the link colour.' }, await box(got.f));
+        await look('plan-waits-for-bar-zh', { pointer: true, expect: 'The same plan bar and hover list on a Chinese page, the waiting lines drawn in a Chinese font: under 2 Publish \u5728\u7b49\u7b2c 1 \u884c\u300cBuild\u300d\uff08\u5df2\u5b8c\u6210\uff09, under 3 Review \u5728\u7b49\u300cKeeps a brief\u300d, and under 4 Old helper \u5728\u7b49\u300cAn old helper\u300d, each on a line of its own in the link colour. Only these lines follow the page\'s language: the header 3 rows not done and the row titles stay in English.' }, await box(got.f));
       }
       await unhover();
     } finally {
@@ -4504,11 +4504,19 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       'archive() returns archived for the Codex conversation', archived);
     check(!!await slWait((r) => !!slFind(r, T.old, 'archived')), 'the session list shows it under Archived', await slRows().catch(() => null));
     await slOpen('Archived');
+    /* Recently closed starts collapsed, and an earlier step may have opened it: it is folded for the picture and opened
+       again after. The pointer goes to the New bar, so that no row is drawn hovered here or in the next step. */
+    const recent = slHead('Recently closed');
+    const recentOpen = await recent.evaluate((e) => e.parentElement.classList.contains('sl-open'));
+    if (recentOpen) await recent.click();
+    await slAway();
     await look('conversation-actions-archived', { expect: `The session list in the side bar, its ARCHIVED section open with "${T.old}" among its rows, `
       + 'along with any rows earlier steps archived. '
       + `"${T.stored}", "${T.busy}" and "${T.idle}" are in a section above it, "${T.stored}" with the solid stripe of a conversation shown in this window, `
       + `"${T.busy}" (with a green dot) and "${T.idle}" with the grey stripe of one closed in this window. The collapsed RECENTLY CLOSED section counts them.` }, sidebarBox());
+    if (recentOpen) await recent.click();
     await src('return src.closeAll();');
+    await slAway();
   });
 
   /* A later version of this extension is installed while the window runs an earlier one, first by the window's own
