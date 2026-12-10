@@ -20,7 +20,9 @@
  * A turn started by the result of the conversation's own background work counts as the user's; one started by a timer
  * or by a message not from the user, in which the user wrote nothing, has `lastTurnByUser` false, and its reply is not
  * announced either but still counts as unread. A conversation that needs the user asks in its plan, which is announced
- * as a wait.
+ * as a wait, with the question. Each such question is announced once: a conversation that a timer runs again and again
+ * waits on the same question after every turn. With each conversation it notes as told (below), a window notes when the
+ * plan question it told of was asked, and no window announces a question asked no later than that.
  *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many
  * windows are open. Changes that come within BATCH_MS of each other are shown together, one notification for each
@@ -85,6 +87,8 @@ const MAX_ITEMS = 200;
 const MAX_SEEN = 2000;
 const MAX_TITLE = 120;
 const MAX_PROJECT = 120;
+/* A plan question is cut to this many characters in a notice. */
+const MAX_SHOWN_QUESTION = 120;
 /* A window keeps its note that it told the user about a conversation this long: as long as another window may still
    hold a notification of it, kept while no window had the focus. */
 const SETTLED_MS = 24 * 3600 * 1000;
@@ -98,6 +102,11 @@ const clip = (s, n) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().sl
 /* 'waiting', 'finished' (stopped with an unread reply) or '': how a conversation needs the user, which is also the name
    of the setting for it and of its wording. */
 const kindOf = (it) => (it.activity === 'waiting' ? 'waiting' : it.activity === 'stopped' && it.unseen ? 'finished' : '');
+
+/* When the plan question a waiting conversation waits on was asked, or 0 when it waits on something else or its window
+   did not say. */
+const askedOf = (it) => (it && it.kind === 'waiting' && it.waitingFor && it.waitingFor.kind === 'planQuestion'
+  && Number.isFinite(it.waitingFor.asked) && it.waitingFor.asked > 0 ? it.waitingFor.asked : 0);
 
 /* The activity and unseen of a conversation or an item, worked out from `state` where it has none; `legacy` when it
    had no activity of its own, as an older window's items have not. */
@@ -127,7 +136,7 @@ function itemsOf(lists, shown = () => false) {
       const it = { sourceId: String(sourceId), source: clip(label, 40) || String(sourceId), sessionId: String(c.sessionId),
         state: STATES.includes(c.state) ? c.state : 'idle', activity, unseen, steward: c.steward === true, lastActiveAt: activeAt(c),
         title: clip(c.title, MAX_TITLE) || String(c.sessionId), cwd: typeof c.cwd === 'string' ? c.cwd : '',
-        waitingFor: activity === 'waiting' ? waitReason.reasonOf(c.waitingFor) : null };
+        waitingFor: activity === 'waiting' ? waitReason.reasonOf(c.waitingFor, true) : null };
       // Written only when false, so a file without it, such as an older window's, reads as a turn the user started.
       if (c.lastTurnByUser === false) it.lastTurnByUser = false;
       if (Number.isFinite(c.lastUserAt) && c.lastUserAt > 0) it.lastUserAt = c.lastUserAt;
@@ -161,13 +170,14 @@ function needsOf(d) {
 /*
  * Every live window's items, by key, each with `from` (the windows that reported it), `kind` and `waitingFor`. `live` is
  * the set of windows whose file is fresh; `front` maps each of them to the keys it shows in front while it has the focus;
- * `settled` maps each of them to the conversations it told the user about, key -> time; and `needed` holds what each
- * one's session list counts and hides (needsOf above).
+ * `settled` maps each of them to the conversations it told the user about, key -> time, and `asked` to the plan
+ * questions it told of, key -> when the newest was asked; and `needed` holds what each one's session list counts and
+ * hides (needsOf above).
  */
 function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
-  const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), needed = new Map();
+  const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), asked = new Map(), needed = new Map();
   let names = [];
-  try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled, needed }; }
+  try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled, asked, needed }; }
   /* `kept` holds each file's parse with its inode, size and modification time, and a file with the same three is not
      read again: every window checks every file each second. On Windows a read can fail while that window renames its
      new copy into place; that read uses the kept copy instead, so the window's conversations stay in the union. */
@@ -197,13 +207,15 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
     live.add(n);
     front.set(n, new Set((Array.isArray(d.front) ? d.front.slice(0, MAX_ITEMS) : [])
       .filter((p) => Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string').map((p) => keyOf(p[0], p[1]))));
-    const notes = new Map();
+    const notes = new Map(), questions = new Map();
     for (const p of Array.isArray(d.settled) ? d.settled.slice(0, MAX_ITEMS) : []) {
       if (!Array.isArray(p) || typeof p[0] !== 'string' || typeof p[1] !== 'string' || !Number.isFinite(p[2])) continue;
       const k = keyOf(p[0], p[1]);
       if (!(notes.get(k) >= p[2])) notes.set(k, p[2]);
+      if (Number.isFinite(p[3]) && !(questions.get(k) >= p[3])) questions.set(k, p[3]);
     }
     settled.set(n, notes);
+    asked.set(n, questions);
     needed.set(n, needsOf(d));
     for (const raw of d.items.slice(0, MAX_ITEMS)) {
       if (!raw || typeof raw.sourceId !== 'string' || typeof raw.sessionId !== 'string') continue;
@@ -216,7 +228,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
         title: titleMarks.withMarks(title, { steward }) || raw.sessionId, steward, cwd: typeof raw.cwd === 'string' ? raw.cwd : '', activity,
         unseen, legacy, here: raw.here === true, lastActiveAt: Number.isFinite(raw.lastActiveAt) ? raw.lastActiveAt : 0,
         lastUserAt: Number.isFinite(raw.lastUserAt) && raw.lastUserAt > 0 ? raw.lastUserAt : 0,
-        lastTurnByUser: raw.lastTurnByUser !== false, waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor) : null };
+        lastTurnByUser: raw.lastTurnByUser !== false, waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor, true) : null };
       const had = merged.get(k);
       if (!had) { merged.set(k, it); continue; }
       const one = it.here !== had.here;
@@ -236,14 +248,18 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
     }
   }
   for (const it of merged.values()) it.kind = kindOf(it);
-  return { merged, live, front, settled, needed };
+  return { merged, live, front, settled, asked, needed };
 }
 
 /* The text of the notification about conversation `it`. A waiting conversation's reason is named where the source gave
-   one; `several` puts the source's name first. */
+   one, and a plan question is quoted, cut to MAX_SHOWN_QUESTION; `several` puts the source's name first. */
 function message(it, { several }) {
   const name = `${several ? it.source + ': ' : ''}"${it.title}"`;
-  return `${name} ${it.kind === 'waiting' ? waitReason.predicate(waitReason.reasonOf(it.waitingFor)) : 'finished'}.`;
+  if (it.kind !== 'waiting') return `${name} finished.`;
+  const r = waitReason.reasonOf(it.waitingFor, true);
+  let text = r && r.kind === 'planQuestion' && r.text ? r.text : '';
+  if (text.length > MAX_SHOWN_QUESTION) text = text.slice(0, MAX_SHOWN_QUESTION - 1).trimEnd() + '…';
+  return text ? `${name} ${waitReason.predicate(r)}: ${text}${/[.?!…]$/.test(text) ? '' : '.'}` : `${name} ${waitReason.predicate(r)}.`;
 }
 
 /*
@@ -261,10 +277,16 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   const lastRead = new Map();
   /* key -> { kind, queuedAt }: what this window would have shown while it did not have the focus. */
   const missed = new Map();
-  /* [sourceId, sessionId, at]: the conversations this window told the user about, newest last. */
+  /* [sourceId, sessionId, at] or [sourceId, sessionId, at, asked]: the conversations this window told the user about,
+     newest last, with when the newest plan question it told of for that conversation was asked. */
   let told = [];
   /* key -> the latest time another live window told the user about that conversation, as of the last refresh. */
   let toldElsewhere = new Map();
+  /* key -> when the newest plan question another live window told of was asked, as of the last refresh. */
+  let askedElsewhere = new Map();
+  const askedHere = (k) => told.reduce((a, p) => (Number.isFinite(p[3]) && p[3] > a && keyOf(p[0], p[1]) === k ? p[3] : a), 0);
+  /* Whether the user was told already of the plan question that `it` waits on, in this window or another. */
+  const known = (it) => { const a = askedOf(it); return a > 0 && Math.max(askedHere(it.key), askedElsewhere.get(it.key) || 0) >= a; };
   /* What this window last reported, and the keys it shows in front, sorted. */
   let ownItems = [], ownFront = [];
   /* What this window's session list counts and hides (setNeeds), and the same of the other live windows as of the last
@@ -347,8 +369,11 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   function settle(items) {
     if (!items.length) return;
     const t = now(), keys = new Set(items.map((it) => it.key));
-    told = told.filter((p) => t - p[2] < SETTLED_MS && !keys.has(keyOf(p[0], p[1])))
-      .concat(items.map((it) => [it.sourceId, it.sessionId, t])).slice(-MAX_ITEMS);
+    /* A notice of another wait does not tell the user of a plan question, so the note of the last one is carried over. */
+    const note = (it) => { const a = Math.max(askedOf(it), askedHere(it.key));
+      return a > 0 ? [it.sourceId, it.sessionId, t, a] : [it.sourceId, it.sessionId, t]; };
+    const fresh = items.map(note);
+    told = told.filter((p) => t - p[2] < SETTLED_MS && !keys.has(keyOf(p[0], p[1]))).concat(fresh).slice(-MAX_ITEMS);
     write();
   }
 
@@ -373,7 +398,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     const items = [], later = [];
     for (const it of pending.values()) {
       const cur = union && union.get(it.key);
-      if (!cur || cur.kind !== it.kind || s[it.kind] === false) continue;
+      if (!cur || cur.kind !== it.kind || s[it.kind] === false || known(cur)) continue;
       if (held(it.key)) { later.push(it); continue; }
       cur.queuedAt = it.queuedAt;
       if (cur.kind === 'waiting' && waitReason.detail(cur.waitingFor) === 1 && t - it.queuedAt < preciseMs) later.push(cur);
@@ -402,7 +427,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     const due = [];
     for (const [k, m] of kept) {
       const cur = union && union.get(k);
-      if (!cur || cur.kind !== m.kind || s[m.kind] === false) continue;
+      if (!cur || cur.kind !== m.kind || s[m.kind] === false || known(cur)) continue;
       if (toldElsewhere.get(k) >= m.queuedAt - batchMs) continue;
       due.push(Object.assign({}, cur, { queuedAt: m.queuedAt }));
     }
@@ -416,7 +441,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     const t = now();
     let writes = false;
     try { writes = canWrite() === true; } catch (_) { writes = false; }
-    const { merged: next, live, front, settled, needed } = readAll(dir, t, lastRead, { dropAfter: writes ? DROP_MS : 0 });
+    const { merged: next, live, front, settled, asked, needed } = readAll(dir, t, lastRead, { dropAfter: writes ? DROP_MS : 0 });
     const rows = new Map(), quiet = new Set();
     for (const [n, l] of needed) {
       if (n === ownName) continue;
@@ -433,6 +458,11 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     for (const [n, notes] of settled) {
       if (n === ownName) continue;
       for (const [k, at] of notes) if (!(toldElsewhere.get(k) >= at)) toldElsewhere.set(k, at);
+    }
+    askedElsewhere = new Map();
+    for (const [n, questions] of asked) {
+      if (n === ownName) continue;
+      for (const [k, at] of questions) if (!(askedElsewhere.get(k) >= at)) askedElsewhere.set(k, at);
     }
     const shownNow = new Set([...next.values()].filter((it) => here(it)).map((it) => it.key));
     for (const k of shownBefore) if (!shownNow.has(k) && next.has(k)) leftAt.set(k, t);
@@ -455,7 +485,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
       const seenActive = activeSeen.has(k) ? activeSeen.get(k) : startedAt + warmupMs;
       const rec = { activity: it.activity, kind: it.kind, at: t, from: it.from, stoppedAt: 0, byUser: false, owed: !!(was && was.owed) };
       if (it.kind === 'waiting') {
-        if (warm && !(was && was.kind === 'waiting' && t - was.at < REMEMBER_MS)) queue(k, it);
+        if (warm && !known(it) && !(was && was.kind === 'waiting' && t - was.at < REMEMBER_MS)) queue(k, it);
       } else if (it.kind === 'finished') {
         const lately = !(it.lastActiveAt > 0) || t - it.lastActiveAt <= FRESH_MS;
         const worked = (!!was && (was.activity === 'working' || (was.activity === 'background' && lately))) || it.lastActiveAt > seenActive;

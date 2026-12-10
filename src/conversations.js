@@ -50,12 +50,20 @@ function activityOf(c, questions) {
   return own !== 'working' && after && (questions || []).some((q) => q.since > after) ? 'waiting' : own;
 }
 
-/* A conversation as a source listed it, with the questions of `plan` taken into its activity. */
+/* A conversation as a source listed it, with the questions of `plan` taken into its activity. A plan question as the
+   reason, the core's or the source's own, gets the time and the words of the newest question put after the user's last
+   message: the notices name that question, and announce each one once (src/attention.js). */
 function withPlan(c, plan) {
-  const activity = activityOf(c, planQuestions(plan && plan.nodes));
+  const questions = planQuestions(plan && plan.nodes);
+  const activity = activityOf(c, questions);
   const own = activity === 'waiting' && c.activity === 'waiting' && c.running !== false;
-  return Object.assign({}, c, { activity,
-    waitingFor: activity !== 'waiting' ? null : own ? c.waitingFor || null : { kind: 'planQuestion' } });
+  let waitingFor = activity !== 'waiting' ? null : own ? c.waitingFor || null : { kind: 'planQuestion' };
+  if (waitingFor && waitingFor.kind === 'planQuestion') {
+    const after = c.lastUserAt > 0 ? c.lastUserAt : 0;
+    const newest = after ? questions.filter((q) => q.since > after).sort((a, b) => b.since - a.since)[0] : null;
+    if (newest) waitingFor = { kind: 'planQuestion', asked: newest.since, text: newest.question };
+  }
+  return Object.assign({}, c, { activity, waitingFor });
 }
 
 /* A source that gives no plan path is believed about hasPlan. */

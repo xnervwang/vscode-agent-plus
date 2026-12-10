@@ -21,15 +21,26 @@
  */
 const KINDS = ['permission', 'question', 'plan', 'choice', 'planQuestion', 'heldMessage'];
 const MAX_TOOL = 80;
+const MAX_QUESTION = 300;
 
-const clip = (s) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, MAX_TOOL) : '');
+const clip = (s, n = MAX_TOOL) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 
-/* `raw` as { kind } or { kind: 'permission', tool }, or null. Never throws: a source's object may. */
-function reasonOf(raw) {
+/* `raw` as { kind } or { kind: 'permission', tool }, or null. With `full`, a planQuestion keeps `asked`, when the newest
+   question after the user's last message was put, and `text`, that question, which the core adds from the plan
+   (src/conversations.js withPlan) and the windows pass to each other; a source's own reason is read without them.
+   Never throws: a source's object may. */
+function reasonOf(raw, full = false) {
   try {
     if (!raw || typeof raw !== 'object') return null;
     const kind = raw.kind;
     if (!KINDS.includes(kind)) return null;
+    if (kind === 'planQuestion' && full) {
+      const out = { kind };
+      if (Number.isFinite(raw.asked) && raw.asked > 0) out.asked = raw.asked;
+      const text = clip(raw.text, MAX_QUESTION);
+      if (text) out.text = text;
+      return out;
+    }
     if (kind !== 'permission') return { kind };
     const tool = clip(raw.tool);
     return tool ? { kind, tool } : { kind };
@@ -37,9 +48,11 @@ function reasonOf(raw) {
 }
 
 /* How much a reason says: a permission without its tool says less than any other. Two windows can report one
-   conversation, and the one whose panel shows the prompt knows more than one reading a machine-wide list. */
+   conversation, and the one whose panel shows the prompt knows more than one reading a machine-wide list; of two plan
+   questions, the window that read the plan later knows the newer question. */
 const detail = (r) => (!r ? 0 : r.kind === 'permission' && !r.tool ? 1 : 2);
-const better = (a, b) => (detail(b) > detail(a) ? b : a);
+const newerQuestion = (a, b) => !!a && !!b && a.kind === 'planQuestion' && b.kind === 'planQuestion' && (b.asked || 0) > (a.asked || 0);
+const better = (a, b) => (detail(b) > detail(a) || (detail(b) === detail(a) && newerQuestion(a, b)) ? b : a);
 
 /* The rest of a sentence about a waiting conversation: `"<title>" ${predicate(reason)}.` */
 function predicate(r) {
@@ -72,4 +85,4 @@ function brief(r) {
   }
 }
 
-module.exports = { KINDS, MAX_TOOL, reasonOf, detail, better, predicate, description, brief };
+module.exports = { KINDS, MAX_TOOL, MAX_QUESTION, reasonOf, detail, better, predicate, description, brief };

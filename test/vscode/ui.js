@@ -2157,6 +2157,38 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await dropConv('n-held');
   });
 
+  /* A conversation that a timer runs waits on the question in its plan after every turn. */
+  const NPLAN = 'Asks in its plan', QPLAN = 'Run the long benchmark tonight or tomorrow?', QNEWER = 'Keep the old numbers in the report?';
+  await step('notify-plan-question', async () => {
+    needs('notify-waiting');
+    await clearToasts();
+    const row = (question, at) => ({ title: question, state: 'waiting', waitingOn: 'user', question, asked: iso(at), since: iso(at) });
+    const first = row(QPLAN, Date.now() - 60e3);
+    writePlan('n-plan', { nodes: [first] });
+    await addConv(conv('n-plan', NPLAN, 'working', 'working'));
+    const turn = async () => { await patch('n-plan', { state: 'working', activity: 'working' }); await settle(); await patch('n-plan', { state: 'idle', activity: 'stopped', lastActiveAt: Date.now() }); };
+    const said = `"${NPLAN}" has a question for you in its plan: ${QPLAN}`;
+    await patch('n-plan', { state: 'idle', activity: 'stopped', lastActiveAt: Date.now() });
+    if (!canFocus) {
+      check(await noToast(NPLAN, 6000), `with no window focused (this ${process.platform} runner gave the window none), no notification is shown`);
+      await dropConv('n-plan');
+      return;
+    }
+    const t = await toastWith(said, 10000);
+    check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), 'a conversation that stops with a question in its plan put after the user\'s last message is announced with the question, with Open and Dismiss', t || await toasts());
+    await look('notify-plan-question', { toasts: true, expect: `A notification at the bottom right with the buttons Open and Dismiss, reading ${said}` }, toastLoc(said));
+    await press(said, 'Dismiss');
+    await turn();
+    await turn();
+    check(await noToast(NPLAN, 9000), 'after the next turns it waits on the same question again, and nothing more is announced');
+    writePlan('n-plan', { nodes: [first, row(QNEWER, Date.now())] });
+    await turn();
+    const newer = `"${NPLAN}" has a question for you in its plan: ${QNEWER}`;
+    check(!!await toastWith(newer, 10000), 'a newer question in the plan is announced', await toasts());
+    await press(newer, 'Dismiss').catch(() => {});
+    await dropConv('n-plan');
+  });
+
   await step('notify-not-user-turn', async () => {
     needs('notify-waiting');
     await addConv(conv('n-timer', NTIMER, 'working', 'working', false, { lastTurnByUser: false }));

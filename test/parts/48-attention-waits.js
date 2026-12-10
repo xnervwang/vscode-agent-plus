@@ -64,8 +64,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([planned(src.conversation(workingConv('a', 'A'))), planned(src.conversation({ sessionId: 'b', state: 'idle', running: true })),
     planned(src.conversation(waiting('c', 'C', { kind: 'permission', tool: 'Bash' }))),
     conversations.withPlan(src.conversation(waiting('d', 'D', { kind: 'question' })), null).waitingFor],
-  [['working', null], ['waiting', { kind: 'planQuestion' }], ['waiting', { kind: 'permission', tool: 'Bash' }], { kind: 'question' }],
-  'a question in the plan gives planQuestion, and a conversation already waiting on its agent keeps the agent\'s reason');
+  [['working', null], ['waiting', { kind: 'planQuestion', asked: 2000, text: 'A or B?' }], ['waiting', { kind: 'permission', tool: 'Bash' }], { kind: 'question' }],
+  'a question in the plan gives planQuestion with when it was asked and its words, and a conversation already waiting on its agent keeps the agent\'s reason');
 
   /* Two windows report one conversation: the window whose panel shows the prompt knows the tool. */
   {
