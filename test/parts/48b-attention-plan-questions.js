@@ -90,7 +90,7 @@ module.exports = async ({ eq, tmp, root }) => {
     a.att.publish(lists(idle(both)));
     await round(a, f);
     eq([newer, dialogs, fresh(f)], [[asks(Q2)], ['"Nightly benchmark" is waiting for you to approve Bash.', '"Nightly benchmark" is waiting for you to approve Bash.'], []],
-      'a newer question is announced once');
+      'a newer question is announced');
     for (const w of [a, f]) w.att.dispose();
   }
 
