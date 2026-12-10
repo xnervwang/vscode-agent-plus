@@ -117,11 +117,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   };
   const shut = async () => { if (w) await w.close(); w = null; };
   /* VS Code's own notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's native
-     module cannot load, and from VS Code 1.150 the notice comes after every start and reload, at the bottom right, over
-     the notifications of this extension that some steps take pictures of. VS Code has no setting that keeps the Agent
-     Host from starting, so the notice is cleared as soon as it shows and again before each picture. It is cleared with
-     its own button, without moving the pointer; notifications.clearAll would clear this extension's notifications
-     too. */
+     module cannot load, and from VS Code 1.150 the notice comes after every start and reload, at the bottom right. VS
+     Code has no setting that keeps the Agent Host from starting, so the notice is cleared as soon as it shows and again
+     before each picture. It is cleared with its own button, without moving the pointer; notifications.clearAll would
+     clear this extension's notifications too. */
   const AGENT_HOST_FAILED = 'The Agent Host failed to start.';
   let agentHostCleared = 0, agentHostWatching = true;
   const clearAgentHostNotice = async () => {
@@ -2181,7 +2180,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await press(said, 'Dismiss');
     await turn();
     await turn();
-    check(await noToast(NPLAN, 9000), 'after the next turns it waits on the same question again, and nothing more is announced');
+    check(await noToast(NPLAN, 9000), 'after two more turns on the same question, nothing more is announced');
     writePlan('n-plan', { nodes: [first, row(QNEWER, Date.now())] });
     await turn();
     const newer = `"${NPLAN}" has a question for you in its plan: ${QNEWER}`;
