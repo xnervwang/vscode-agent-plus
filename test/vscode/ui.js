@@ -118,10 +118,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   const shut = async () => { if (w) await w.close(); w = null; };
   /* VS Code's own notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's native
      module cannot load, and from VS Code 1.150 the notice comes after every start and reload, at the bottom right, over
-     the notifications of this extension that some steps take pictures of. It is not this extension's, and VS Code has no
-     setting that keeps the Agent Host from starting, so the notice is cleared as soon as it shows and again before each
-     picture. It is cleared with its own button, without moving the pointer; notifications.clearAll would also take the
-     notifications those steps picture. */
+     the notifications of this extension that some steps take pictures of. VS Code has no setting that keeps the Agent
+     Host from starting, so the notice is cleared as soon as it shows and again before each picture. It is cleared with
+     its own button, without moving the pointer; notifications.clearAll would clear this extension's notifications
+     too. */
   const AGENT_HOST_FAILED = 'The Agent Host failed to start.';
   let agentHostCleared = 0, agentHostWatching = true;
   const clearAgentHostNotice = async () => {
@@ -2176,7 +2176,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return;
     }
     const t = await toastWith(said, 10000);
-    check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), 'the notification for a conversation that stops on a question in its plan, asked after the user\'s last message, quotes the question and has Open and Dismiss', t || await toasts());
+    check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), 'the notification quotes the question and has Open and Dismiss', t || await toasts());
     await look('notify-plan-question', { toasts: true, expect: `A notification at the bottom right with the buttons Open and Dismiss, reading ${said}` }, toastLoc(said));
     await press(said, 'Dismiss');
     await turn();
