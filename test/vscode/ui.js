@@ -116,6 +116,28 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await page.mouse.move(5, 5);
   };
   const shut = async () => { if (w) await w.close(); w = null; };
+  /* VS Code's own notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's native
+     module cannot load, and from VS Code 1.150 the notice comes after every start and reload, at the bottom right where
+     the steps that picture this extension's notifications look. It is not this extension's, and VS Code has no setting
+     that keeps the Agent Host from starting, so the notice is cleared as soon as it shows and again before each picture.
+     It is cleared with its own button, without moving the pointer; notifications.clearAll would also take the
+     notifications those steps picture. */
+  const AGENT_HOST_FAILED = 'The Agent Host failed to start.';
+  let agentHostCleared = 0, agentHostWatching = true;
+  const clearAgentHostNotice = async () => {
+    if (!page) return;
+    const item = page.locator('.notification-list-item').filter({ hasText: AGENT_HOST_FAILED }).first();
+    if (!await item.isVisible().catch(() => false)) return;
+    await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
+    agentHostCleared++;
+  };
+  const agentHostWatch = (async () => {
+    while (agentHostWatching) {
+      try { await clearAgentHostNotice(); } catch (_) { /* the window is reloading or closed */ }
+      /* Unreferenced, so that a run that fails before its end still exits. */
+      await new Promise((resolve) => setTimeout(resolve, 500).unref());
+    }
+  })();
   const writeSettings = (more) => {
     const file = path.join(profile.user, 'User', 'settings.json');
     fs.writeFileSync(file, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(file, 'utf8')), more), null, 2));
@@ -370,6 +392,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     if (!spec.pointer) await page.mouse.move(5, 5);
     if (!spec.toasts) await clearToasts();
     await sleep(300);
+    await clearAgentHostNotice().catch(() => {});
     const n = String(++lookNo).padStart(2, '0');
     const full = `shots/${n}-${name}-full.png`, image = `shots/${n}-${name}.png`;
     const png = await page.screenshot({ animations: 'disabled' }).catch(() => null);
@@ -4708,6 +4731,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await look('restricted', { expect: 'The window in Restricted Mode (a Restricted Mode badge at the left of the status bar). The Conversations view lists Asked about the release branch with its question; the Answer view shows that question with a greyed-out box and Send, and says Restricted Mode: this window does not send answers. Trust the workspace to send one.' },
       page.locator('#workbench\\.parts\\.panel'));
   });
+  agentHostWatching = false;
+  await agentHostWatch;
+  if (agentHostCleared) note(`VS Code's notice that its Agent Host failed to start was cleared ${agentHostCleared} time(s)`);
   await shut();
 }
 
