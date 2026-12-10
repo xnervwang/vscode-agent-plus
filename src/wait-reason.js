@@ -25,10 +25,10 @@ const MAX_QUESTION = 300;
 
 const clip = (s, n = MAX_TOOL) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 
-/* `raw` as { kind } or { kind: 'permission', tool }, or null. With `full`, a planQuestion keeps `asked`, when the newest
-   question after the user's last message was put, and `text`, that question, which the core adds from the plan
-   (src/conversations.js withPlan) and the windows pass to each other; a source's own reason is read without them.
-   Never throws: a source's object may. */
+/* `raw` as { kind } or { kind: 'permission', tool }, or null. With `full`, a planQuestion also keeps `asked` and
+   `text`: when the newest question since the user's last message was asked, and its words. The core adds the two from
+   the plan (src/conversations.js withPlan) and the windows pass them to each other; a reason as a source gives it is
+   read without `full`. Never throws: a source's object may. */
 function reasonOf(raw, full = false) {
   try {
     if (!raw || typeof raw !== 'object') return null;

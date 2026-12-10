@@ -51,8 +51,8 @@ function activityOf(c, questions) {
 }
 
 /* A conversation as a source listed it, with the questions of `plan` taken into its activity. A plan question as the
-   reason, the core's or the source's own, gets the time and the words of the newest question put after the user's last
-   message: the notices name that question, and announce each one once (src/attention.js). */
+   reason, the core's or the source's own, carries the time and the words of the newest question since the user's last
+   message, which the notices quote and announce once each (src/attention.js). */
 function withPlan(c, plan) {
   const questions = planQuestions(plan && plan.nodes);
   const activity = activityOf(c, questions);
