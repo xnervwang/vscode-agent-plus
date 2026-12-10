@@ -50,9 +50,7 @@ function activityOf(c, questions) {
   return own !== 'working' && after && (questions || []).some((q) => q.since > after) ? 'waiting' : own;
 }
 
-/* A conversation as a source listed it, with the questions of `plan` taken into its activity. A plan question as the
-   reason, the core's or the source's own, carries the time and the words of the newest question since the user's last
-   message, which the notices quote and announce once each (src/attention.js). */
+/* A conversation as a source listed it, with the questions of `plan` taken into its activity. */
 function withPlan(c, plan) {
   const questions = planQuestions(plan && plan.nodes);
   const activity = activityOf(c, questions);

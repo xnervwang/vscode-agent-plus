@@ -20,10 +20,10 @@
  * A turn started by the result of the conversation's own background work counts as the user's; one started by a timer
  * or by a message not from the user, in which the user wrote nothing, has `lastTurnByUser` false, and its reply is not
  * announced either but still counts as unread. A conversation that needs the user can ask in its plan; that question is
- * announced as a wait, with its words, and only once, though a conversation that a timer runs waits on it again after
- * every turn. A window that tells the user of a plan question notes when the question was asked, next to its note that
- * it told the user about the conversation (below), and no window announces a question of that conversation asked at or
- * before that time.
+ * announced as a wait, with its words. Each such question is announced once: a conversation that a timer runs again
+ * and again waits on the same question after every turn. A window that tells the user of a plan question notes when
+ * the question was asked, next to its note that it told the user about the conversation (below), and no window
+ * announces a question of that conversation asked at or before that time.
  *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many
  * windows are open. Changes that come within BATCH_MS of each other are shown together, one notification for each
@@ -88,7 +88,6 @@ const MAX_ITEMS = 200;
 const MAX_SEEN = 2000;
 const MAX_TITLE = 120;
 const MAX_PROJECT = 120;
-/* A plan question is cut to this many characters in a notice. */
 const MAX_SHOWN_QUESTION = 120;
 /* A window keeps its note that it told the user about a conversation this long: as long as another window may still
    hold a notification of it, kept while no window had the focus. */
@@ -104,8 +103,6 @@ const clip = (s, n) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().sl
    of the setting for it and of its wording. */
 const kindOf = (it) => (it.activity === 'waiting' ? 'waiting' : it.activity === 'stopped' && it.unseen ? 'finished' : '');
 
-/* For a conversation that waits on a plan question, when that question was asked; 0 for any other wait, and when the
-   window that reported the conversation gave no time. */
 const askedOf = (it) => (it && it.kind === 'waiting' && it.waitingFor && it.waitingFor.kind === 'planQuestion'
   && Number.isFinite(it.waitingFor.asked) && it.waitingFor.asked > 0 ? it.waitingFor.asked : 0);
 
@@ -171,9 +168,8 @@ function needsOf(d) {
 /*
  * Every live window's items, by key, each with `from` (the windows that reported it), `kind` and `waitingFor`. `live` is
  * the set of windows whose file is fresh; `front` maps each of them to the keys it shows in front while it has the focus;
- * `settled` maps each of them to the conversations it told the user about, key -> time, and `asked` to the plan
- * questions it told of, key -> when the newest was asked; and `needed` holds what each one's session list counts and
- * hides (needsOf above).
+ * `settled` maps each of them to the conversations it told the user about, key -> time, and `asked` to the `asked` of
+ * those entries, key -> time; and `needed` holds what each one's session list counts and hides (needsOf above).
  */
 function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), asked = new Map(), needed = new Map();
@@ -278,16 +274,14 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   const lastRead = new Map();
   /* key -> { kind, queuedAt }: what this window would have shown while it did not have the focus. */
   const missed = new Map();
-  /* The conversations this window told the user about, newest last, as [sourceId, sessionId, at]. Once this window has
-     told the user of a question in a conversation's plan, that conversation's entry has a fourth element, `asked`: when
-     the newest such question was asked. */
+  /* [sourceId, sessionId, at] or [sourceId, sessionId, at, asked]: the conversations this window told the user about,
+     newest last. */
   let told = [];
   /* key -> the latest time another live window told the user about that conversation, as of the last refresh. */
   let toldElsewhere = new Map();
-  /* key -> the newest `asked` in the other live windows' entries for that conversation, as of the last refresh. */
+  /* key -> the newest `asked` in the other live windows' entries for that conversation. */
   let askedElsewhere = new Map();
   const askedHere = (k) => told.reduce((a, p) => (Number.isFinite(p[3]) && p[3] > a && keyOf(p[0], p[1]) === k ? p[3] : a), 0);
-  /* Whether this window or another has already told the user of the plan question `it` waits on. */
   const known = (it) => { const a = askedOf(it); return a > 0 && Math.max(askedHere(it.key), askedElsewhere.get(it.key) || 0) >= a; };
   /* What this window last reported, and the keys it shows in front, sorted. */
   let ownItems = [], ownFront = [];
