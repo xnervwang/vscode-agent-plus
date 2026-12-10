@@ -168,8 +168,8 @@ function needsOf(d) {
 /*
  * Every live window's items, by key, each with `from` (the windows that reported it), `kind` and `waitingFor`. `live` is
  * the set of windows whose file is fresh; `front` maps each of them to the keys it shows in front while it has the focus;
- * `settled` maps each of them to the conversations it told the user about, key -> time, and `asked` to the `asked` of
- * those entries, key -> time; and `needed` holds what each one's session list counts and hides (needsOf above).
+ * `settled` maps each of them to the conversations it told the user about, key -> time; and `needed` holds what each
+ * one's session list counts and hides (needsOf above).
  */
 function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), asked = new Map(), needed = new Map();
@@ -249,7 +249,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
 }
 
 /* The text of the notification about conversation `it`. A waiting conversation's reason is named where the source gave
-   one, and a plan question is quoted, cut to MAX_SHOWN_QUESTION; `several` puts the source's name first. */
+   one; `several` puts the source's name first. */
 function message(it, { several }) {
   const name = `${several ? it.source + ': ' : ''}"${it.title}"`;
   if (it.kind !== 'waiting') return `${name} finished.`;
