@@ -487,14 +487,10 @@ listed. It is case sensitive.
 A plain message sent with `steward-relay.py` goes through Agent Plus and reaches the conversation as the user's own
 message in the VS Code window where it is open. The script waits up to 55 seconds, about the longest a delivery takes,
 for Agent Plus to report whether it was delivered. `--rename`, `--suggest-title`, `--close`, `--resume` and `--archive`
-take the key and work as they do for a Claude Code conversation, with the same rules: you must be the conversation's
-lead to act on it; you may close or reopen it only at the user's request, add `--confirmed` to `--close` only after the
-user agrees to close a conversation that is working, waiting for an answer, or running background work, and archive it
-only if the user asked for that in this turn. Agent Plus closes the conversation in the VS Code window that shows it; if
-no window shows it, `--resume` opens it in a VS Code window whose session list includes it, regardless of the window's
-first folder. After `--resume`, the script prints that the conversation was opened "in a VS Code window" without naming
-the window or an editor tab; if the conversation is still loading when the script stops waiting, it prints "Still
-opening" and tells you to check later with `steward-peek.py` and the key to see whether it is open.
+take the key and work as they do for a Claude Code conversation. Use `--resume` only when no VS Code window shows the
+conversation. Any VS Code window that lists the conversation can open it, regardless of which folder is first. If the
+conversation is still loading when the script stops waiting, it prints "Still opening" and tells you to check later
+with `steward-peek.py` and the key.
 
 While the conversation waits for the user to approve a tool or answer a question, it does not accept your message.
 `steward-relay.py` prints the reason. Tell the user the prompt is waiting in that window and only they can answer it

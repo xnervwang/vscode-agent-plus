@@ -137,14 +137,14 @@ VS Code window that shows this steward to put it in Agent Plus's Answer view as 
 given by its number in the conversation's work plan, such as 3 or 2.1. It prints the window's reply and exits 0 only if
 the window drafted the answer. If no window showing this steward takes the request, the script prints that none did.
 
-A key "<source id>:<session id>" (steward_table.py) names another agent's conversation. Its lead acts on it as on a
-Claude Code conversation: a plain message, --rename, --close, --resume and --archive, and --take-lead, --hand-over and
---suggest-title. The request goes to the window that shows the steward, which passes it to Agent Plus: deliver() for a
-message, rename(), closeConversation(), resumeConversation() and archive() (Agent Plus's docs/protocol.md). Agent Plus
-sends a message as the user's in the window where the conversation is open, and refuses it while the conversation
-waits for the user to approve a tool or answer a question; it closes the conversation in the window that shows it, and
-opens one no window shows in a window whose session list has it. --resume skips the checks above that find a Claude
-Code conversation's folder. A rename, close or resume request carries "source", the key's source id.
+A key "<source id>:<session id>" (steward_table.py) names another agent's conversation. As with a Claude Code
+conversation, only the conversation's lead steward can send a plain message or run --rename, --close, --resume or
+--archive. The VS Code window that shows the steward carries these requests out through Agent Plus; Agent Plus's
+docs/protocol.md names the method for each. --take-lead, --hand-over and --suggest-title also accept the key. Agent Plus
+sends a message as the user's in the window where the conversation is open, and refuses it while the conversation waits
+for the user to approve a tool or answer a question. For --close, it closes the conversation's editor tab in the window
+that shows it. --resume applies only when no VS Code window shows the conversation, and Agent Plus opens it in a window
+whose session list includes it. A rename, close or resume request carries "source", the key's source id.
 
 A plain message, --rename, --take, --drop, --all, --new, --take-lead and --hand-over go through the shared functions in
 supervising.py, which Codex Plus's and OpenCode Agent Plus's supervisor tools call too. They make the checks above,
@@ -372,8 +372,8 @@ def input_given():
 
 
 def resume_said(r, name, text, other=False):
-    """What a resume's answer says, and whether it was all done. For another agent's conversation (`other`), Agent Plus
-    chose the window, and the agent where in it the conversation opened."""
+    """What a resume's answer says, and whether it was all done. For another agent's conversation (`other`), it names no
+    window or tab, because Agent Plus and that agent's extension choose them."""
     outcome, reason = r.get("outcome", ""), r.get("reason") or r.get("outcome", "")
     where = "a VS Code window" if other else 'the VS Code window "%s"' % name if name else "a VS Code window"
     place = "in %s" % where if other else "in an editor tab in %s" % where
