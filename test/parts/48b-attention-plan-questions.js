@@ -40,14 +40,14 @@ module.exports = async ({ eq, tmp, root }) => {
 
   eq([idle(plan([Q1, userAt + 1000])).waitingFor, idle(plan([Q1, userAt + 1000], [Q2, userAt + 3000], ['Asked before', userAt - 1000])).waitingFor],
     [{ kind: 'planQuestion', asked: userAt + 1000, text: Q1 }, { kind: 'planQuestion', asked: userAt + 3000, text: Q2 }],
-    'the wait on the plan carries the newest question put after the user\'s last message, when it was asked and its words');
+    'the wait on the plan carries the newest question put after the user\'s last message');
   const long = 'Pick one of these: ' + 'the first, the second, the third, '.repeat(8) + 'or none.';
   const said = at.message({ kind: 'waiting', title: 'T', source: 'Claude Code', waitingFor: { kind: 'planQuestion', asked: 1, text: long } }, { several: false });
   eq([at.message({ kind: 'waiting', title: 'T', source: 'Claude Code', waitingFor: { kind: 'planQuestion', asked: 1, text: 'Ship it' } }, { several: false }),
     said.endsWith('…'), said.length - '"T" has a question for you in its plan: '.length,
     at.message({ kind: 'waiting', title: 'T', source: 'Claude Code', waitingFor: { kind: 'planQuestion' } }, { several: false })],
   ['"T" has a question for you in its plan: Ship it.', true, 120, '"T" has a question for you in its plan.'],
-  'the notice quotes the question, cut to 120 characters, and a plan question without its words gets the plain notice');
+  'the notice quotes the question, cut to 120 characters');
 
   /* One window reports the conversation; the focused window tells the user. */
   {
@@ -124,7 +124,7 @@ module.exports = async ({ eq, tmp, root }) => {
     a.att.publish(lists(idle(plan([Q1, first.nodes[0].asked], [Q2, clock - 1000]))));
     await round(a, f1, f2);
     eq([before, moved, after, back, [fresh(f1), fresh(f2)]], [[[asks(Q1)], []], [[], []], [[], []], [[], []], [[asks(Q2)], []]],
-      'a plan question one window told the user of is not announced again by the other window, not even after the next turn');
+      'a plan question is not announced again by the other window, not even after the next turn');
     for (const w of [a, f1, f2]) w.att.dispose();
   }
 };
