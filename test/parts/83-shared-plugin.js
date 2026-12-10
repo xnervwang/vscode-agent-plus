@@ -73,7 +73,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     [true, [], [], [], [], false],
     'Claude Code\'s supervisor skill works through steward-relay.py and steward-peek.py, names none of the supervise tools, still covers every '
       + 'relay option a supervisor runs, and treats Codex conversations as it treats OpenCode ones: the codex: key, the list line, --close, '
-      + '--resume and --archive taking the key as for a Claude Code conversation, no SendMessage, and the link by source id');
+      + '--resume and --archive by key, no SendMessage, and the link by source id');
     for (const agent of ['codex', 'opencode']) {
       const s = made[agent];
       const [, description, version] = front(s);

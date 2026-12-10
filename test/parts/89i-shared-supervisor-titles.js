@@ -145,7 +145,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([renamed.code, /Renamed\./.test(renamed.out), req.action, req.to, req.source, refused.code, refused.asked.length, /the user named this conversation/.test(refused.out),
       close.code, [closing.action, closing.to, closing.source]],
     [0, true, 'rename', O, 'opencode-plus', 1, 0, true, 0, ['close', O, 'opencode-plus']],
-    'an OpenCode conversation is renamed through the window with its source, by the same rules, and its close goes to that window as well');
+    'an OpenCode conversation is renamed through the window with its source, by the same rules, and --close goes through that window as well');
   }
 
   {

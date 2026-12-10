@@ -17,9 +17,9 @@
  * For an answer to a conversation that is not running, a window asks the same way, with a request of kind 'answer'
  * (prepareElsewhere). The window that takes it opens the conversation in the background and says in <id>.done whether
  * the conversation can take messages. A request of kind 'close' (closeElsewhere) goes to the window that shows the
- * conversation, which closes it there and says in <id>.done how that went. A request with a kind has a format of its
- * own, KINDED, so that a window of a build that only brings conversations to the front leaves it alone, and a window
- * leaves alone a kind it does not know: every build that reads KINDED also checks the kind.
+ * conversation, which closes it and writes the outcome in <id>.done. A request with a kind has a format of its own,
+ * KINDED, so that a window of a build that only brings conversations to the front leaves it alone. Every build that
+ * reads KINDED also checks the kind.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -34,8 +34,8 @@ const KINDS = ['answer', 'close'];
 const WAIT_MS = 5000;
 const READY_MS = 120000;
 const READY_SLACK_MS = 5000;
-/* How long the window that took a close request has to say how it went: reading the source's list (3 seconds) and the
-   source's answer (20 seconds), with time to spare. */
+/* How long the asking window waits for <id>.done once a window has taken a close request: reading the source's list
+   (3 seconds) and the source's answer (20 seconds), with time to spare. */
 const CLOSE_MS = 25000;
 /* Files older than this are deleted. */
 const KEEP_MS = 600000;
@@ -52,7 +52,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * { ready, reason, opened, shown } once the conversation can take a message or the attempt fails: `opened` when it is
  * open here now, `shown` when it already was before the request. For closing, `canClose(sourceId, sessionId)` says
  * whether this window shows that conversation and can close it, and `close(sourceId, sessionId, confirmed)` resolves
- * { outcome, reason } as closeConversation() in src/views.js gives them.
+ * the { outcome, reason } of closeConversation() in src/views.js.
  */
 function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, here, reveal, front = () => {}, now = Date.now,
   waitMs = WAIT_MS, every = 200, log = () => {}, canPrepare = () => false,
@@ -89,8 +89,8 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
 
   /*
    * Writes a request of `kind` and waits for its <id>.done: for another window to take it within waitMs, then for its
-   * answer within `answerMs`. Resolves { taken: false } when no window took it, the <id>.done read by `said` when one
-   * came, else `late(closed)`.
+   * answer within `answerMs`. Resolves { taken: false } when no window took it, `said(<id>.done)` when that file came,
+   * else `late(closed)`.
    */
   async function ask(kind, fields, answerMs, said, late) {
     const id = fresh();
@@ -118,9 +118,9 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
   const reasonIn = (d) => (typeof d.reason === 'string' ? d.reason.slice(0, 200) : '');
 
   /*
-   * Asks another window to have the conversation ready for an answer. Resolves { taken: false } when no window took the
-   * request in time, else { taken: true, ready, reason, opened, shown }; a window of an earlier build writes no `opened`
-   * or `shown`, and they read as `ready` and false.
+   * Asks another window to have the conversation ready for an answer. A window that takes the request resolves the call
+   * with { taken: true, ready, reason, opened, shown }; a window of an earlier build writes no `opened` or `shown`, and
+   * they read as `ready` and false.
    */
   function prepareElsewhere(target) {
     return ask('answer', { sourceId: target.sourceId, sessionId: target.sessionId, title: String(target.title || ''), cwd: String(target.cwd || '') },
@@ -130,15 +130,11 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
         : `the window that took it did not answer within ${Math.round((readyMs + READY_SLACK_MS) / 1000)} seconds` }));
   }
 
-  /*
-   * Asks the window that shows the conversation to close it there. Resolves { taken: false } when no window took the
-   * request in time, else { taken: true, outcome, reason }, the outcome 'uncertain' when that window did not answer.
-   */
   function closeElsewhere(target) {
     return ask('close', { sourceId: target.sourceId, sessionId: target.sessionId, confirmed: target.confirmed === true }, closeMs,
       (d) => ({ taken: true, outcome: typeof d.outcome === 'string' ? d.outcome : 'failed', reason: reasonIn(d) }),
       (gone) => ({ taken: true, outcome: 'uncertain', reason: gone ? 'this window closed before the window that took the request answered'
-        : `the window that took it did not answer within ${Math.round(closeMs / 1000)} seconds; it may have closed it` }));
+        : `the window that took it did not answer within ${Math.round(closeMs / 1000)} seconds; it may have closed the conversation` }));
   }
 
   /* For a request this window has taken: the work is done in the background, so that the requests after it are not

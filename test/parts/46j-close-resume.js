@@ -6,10 +6,8 @@
 /*
  * Closing and reopening a conversation for another extension (docs/protocol.md, closeConversation and
  * resumeConversation; src/views.js; src/window-open.js closeElsewhere). A close goes to the window that shows the
- * conversation, which reads its source's list, refuses one still at work unless confirmed, and has the source close its
- * tab; a request of kind 'close' carries it to another window, and builds before it leave that request alone. A resume
- * opens a conversation no window shows, here or in the window that can, and sends the text once it can take messages.
- * archive() takes conversations of any agent.
+ * conversation, which reads its source's list, does not close a conversation still at work unless confirmed, and
+ * otherwise has the source close its tab.
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,35 +32,34 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         if (id === 'throws') throw new Error('the tab would not go');
         return { outcome: 'closed', reason: '' };
       } });
-    /* A window that shows every conversation but only brings them to the front, and one that opens any for an answer. */
     const fronting = make('c', { here: () => true, reveal: async (s, id) => { revealed.push(id); return true; } });
     const answering = make('d', { canPrepare: () => true, prepare: async (s, id) => { prepared.push(id); return { ready: true, reason: '' }; } });
     const pump = setInterval(() => { taker.take(); fronting.take(); answering.take(); }, 10);
     try {
       eq([await asker.closeElsewhere({ sourceId: 'codex', sessionId: 'shown', confirmed: true }), closed],
         [{ taken: true, outcome: 'closed', reason: '' }, [['codex', 'shown', true]]],
-        'the window that shows the conversation takes the close request, closes it with confirmed as asked, and the outcome comes back');
+        'the window that shows the conversation closes it');
       await asker.closeElsewhere({ sourceId: 'codex', sessionId: 'shown' });
       eq(closed[1], ['codex', 'shown', false], 'confirmed is false unless the request says true');
       const hung = await asker.closeElsewhere({ sourceId: 'codex', sessionId: 'hung' });
-      eq([hung.taken, hung.outcome, /^the window that took it did not answer within \d+ seconds; it may have closed it$/.test(hung.reason)], [true, 'uncertain', true],
-        'when the window that took it says nothing in time, the outcome is uncertain, since the tab may have closed');
+      eq([hung.taken, hung.outcome, /^the window that took it did not answer within \d+ seconds; it may have closed the conversation$/.test(hung.reason)], [true, 'uncertain', true],
+        'when the window that took it does not answer in time, the outcome is uncertain');
       eq(await asker.closeElsewhere({ sourceId: 'codex', sessionId: 'throws' }), { taken: true, outcome: 'failed', reason: 'the tab would not go' },
-        'a close that throws in the other window comes back failed, with its message');
-      eq([revealed, prepared], [[], []], 'a window that only brings conversations to the front, or opens them for answers, never takes a close request');
+        'a close that throws in the other window returns failed with the error\'s message');
+      eq([revealed, prepared], [[], []], 'the fronting and answering windows never take a close request');
     } finally { clearInterval(pump); }
 
-    /* No window takes it: the request is withdrawn, and its file is still there to read. */
+    /* The withdrawn request's file is still there to read. */
     const nobody = await asker.closeElsewhere({ sourceId: 'codex', sessionId: 'nobody', confirmed: true });
     const gone = fs.readdirSync(dir).filter((n) => n.endsWith('.gone')).map((n) => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')))
       .find((r) => r.sessionId === 'nobody');
     eq([nobody, fs.readdirSync(dir).filter((n) => n.endsWith('.json')), gone && [gone.format, gone.kind, gone.sourceId, gone.confirmed, gone.from]],
       [{ taken: false }, [], [2, 'close', 'codex', true, 'a-00000000']],
-      'a close request nobody takes is withdrawn; it has format 2, kind close, the conversation, confirmed and the asking window');
+      'a close request nobody takes is withdrawn');
     /* What each earlier build takes: format 1 until answers came, then also format 2 of kind answer. */
     const before = (r) => r.format === 1;
     const since = (r) => r.format === 1 || (r.format === 2 && r.kind === 'answer');
-    eq([before(gone), since(gone)], [false, false], 'so no earlier build of Agent Plus takes it, whether it brings conversations to the front only or opens them for answers too');
+    eq([before(gone), since(gone)], [false, false], 'so no earlier build of Agent Plus takes it');
   }
 
   /* ── Through the views ── */
@@ -119,23 +116,23 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const r = await close('c-idle');
     eq([b.api.features.includes('closeConversation'), r, Object.isFrozen(r), closesOf('c-idle')],
       [true, { outcome: 'closed', reason: '' }, true, [['close', ['c-idle'], {}]]],
-      'a conversation this window shows and that is not at work is closed: its source gets runSessionAction(\'close\')');
+      'an idle conversation this window shows is closed through its source\'s runSessionAction(\'close\')');
     const busy = await Promise.all(['c-working', 'c-background', 'c-waiting'].map((id) => close(id)));
     eq([busy, ['c-working', 'c-background', 'c-waiting'].flatMap(closesOf)],
       [[{ outcome: 'busy', reason: 'it is working' }, { outcome: 'busy', reason: 'it is running background work' }, { outcome: 'busy', reason: 'it is waiting for an answer' }], []],
-      'one that is working, running background work or waiting for an answer is not closed without confirmed, and the reason says which');
-    eq([await close('c-working', { confirmed: true }), closesOf('c-working').length], [{ outcome: 'closed', reason: '' }, 1], 'with confirmed it is closed all the same');
+      'a conversation that is working, running background work or waiting for an answer is not closed unless confirmed');
+    eq([await close('c-working', { confirmed: true }), closesOf('c-working').length], [{ outcome: 'closed', reason: '' }, 1], 'with confirmed: true it is closed');
     eq(await close('c-stopped'), { outcome: 'closed', reason: '' }, 'a conversation that is not running counts as at rest, whatever its activity says');
     eq(await close('c-sidebar'), { outcome: 'refused', reason: 'it is shown in the sidebar here, and only an editor tab can be closed' },
-      'when the source refuses, as for one shown only in its sidebar, the outcome is refused with its reason');
+      'when the source declines, as for a conversation shown only in its sidebar, the outcome is refused with the source\'s reason');
     eq(await b.api.closeConversation({ sourceId: 'opencode-plus', sessionId: 'o-1' }), { outcome: 'refused', reason: 'OpenCode cannot close conversations from here' },
-      'a source whose sessionActions has no close is not asked, and the call is refused');
-    eq(await close('r-open'), { outcome: 'notShown', reason: 'no VS Code window on this machine shows it' }, 'one no window shows is notShown');
+      'a source without sessionActions.close is not asked, and the call is refused');
+    eq(await close('r-open'), { outcome: 'notShown', reason: 'no VS Code window on this machine shows it' }, 'a conversation no window shows comes back notShown');
     eq(await Promise.all([{ sourceId: 'codex' }, null, { sourceId: 'codex', sessionId: ' x' }].map((x) => b.api.closeConversation(x))),
       [0, 1, 2].map(() => ({ outcome: 'refused', reason: 'the target has no usable sourceId and sessionId' })), 'an unusable target is refused');
   }
 
-  /* Another window shows it; and this window takes another window's request. */
+  /* A conversation another window shows, and a close request from another window. */
   {
     const theirs = [];
     const other = wo.createWindowOpen({ dir: path.join(b.home, 'open'), windowId: 'other-00000000', waitMs: 200, every: 10, here: () => false,
@@ -163,20 +160,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const here = await resume('r-here', { text: 'Go on.' });
     eq([b.api.features.includes('resumeConversation'), here, Object.isFrozen(here), opensOf('r-here'), typed],
       [true, { outcome: 'alreadyOpen', reason: 'a VS Code window shows it already; send it a message instead', opened: false }, true, [], []],
-      'a conversation this window shows is already open: nothing is opened and nothing sent');
+      'a conversation this window shows is already open, so nothing is opened or sent');
     eq([await resume('r-open'), opensOf('r-open'), typed], [{ outcome: 'opened', reason: '', opened: true }, [['open', ['r-open'], { where: 'tab' }]], []],
-      'one in this window\'s session list that no window shows is opened here as a click on its row would; with no text that is all');
+      'one in this window\'s session list that no window shows is opened here as a click on its row would');
     eq([await resume('r-blank', { text: '  \n ' }), typed], [{ outcome: 'opened', reason: '', opened: true }, []], 'a text of white space only counts as none');
     const text = 'Carry on with the parser.\nKeep the old tests.';
     eq([await resume('r-text', { text }), opensOf('r-text').length, typed], [{ outcome: 'submitted', reason: '', opened: true }, 1, [['r-text', text]]],
-      'with a text, it is opened, and once it can take messages the text goes through deliver(), its outcome the result');
+      'with a text, it is opened, the text goes through deliver() once it can take messages, and the result is deliver()\'s outcome');
     eq(await resume('r-slow', { text: 'Go on.' }), { outcome: 'notReceived', reason: 'it opened but could not take messages within 1 seconds; send the message again once it has loaded', opened: true },
-      'one that opens and cannot take a message in time is opened, and the text is not sent');
+      'if it opens but cannot take a message in time, the outcome is notReceived');
     eq([await resume('r-term'), opensOf('r-term')],
       [{ outcome: 'notOpened', reason: 'it could not be opened: it is open in terminal pts/3; close it there first, so that two programs do not write the same conversation', opened: false }, []],
-      'one another program has open is not opened, and the reason says where it is open');
+      'a conversation open in another program is not opened');
     eq(await resume('r-none'), { outcome: 'notOpened', reason: 'no VS Code window on this machine has its project open; open the folder it was started in, then ask again', opened: false },
-      'one no window lists is not opened, and the reason says what to open');
+      'a conversation no window lists is not opened');
     eq(await Promise.all([42, 'x'.repeat(answers.MAX_MESSAGE + 1)].map((x) => resume('r-open', { text: x }))),
       [0, 1].map(() => ({ outcome: 'refused', reason: `the text is not a string of at most ${answers.MAX_MESSAGE} characters`, opened: false })),
       'a text that is not a string, or is too long, is refused before anything opens');
@@ -202,9 +199,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     try {
       eq([await resume('x-far', { text: 'Rebase first.' }), theirs, typed.some((x) => x[0] === 'x-far')],
         [{ outcome: 'submitted', reason: '', opened: true }, ['Rebase first.'], false],
-        'the window that can open it takes the request, and the text goes to that window once it can take messages');
+        'the window that can open it takes the request, and the text goes to that window');
       eq([await resume('x-shown', { text: 'Go on.' }), theirs.length], [{ outcome: 'alreadyOpen', reason: 'a VS Code window shows it already; send it a message instead', opened: false }, 1],
-        'when the window that took the request already showed it, it is already open, and the text is not sent');
+        'when the window that took the request already showed it, the outcome is alreadyOpen');
       eq(await resume('x-old'), { outcome: 'opened', reason: '', opened: true }, 'a window of an earlier build that only says it is ready counts as having opened it');
     } finally { clearInterval(t); courier.dispose(); other.dispose(); }
   }
@@ -217,7 +214,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'archive() archives a Codex conversation as it does a Claude Code one');
   }
 
-  /* The source does not answer a close in time. */
   {
     const r = await close('c-hangs');
     eq([r.outcome, /^Codex did not answer within \d+ seconds$/.test(r.reason)], ['uncertain', true], 'a source that does not answer a close in time leaves the outcome uncertain');

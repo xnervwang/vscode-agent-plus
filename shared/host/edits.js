@@ -79,27 +79,25 @@ function applyEdits(src, edits, agent = 'agent') {
 }
 
 /*
- * Applies edits by group. A group with an edit that fits no shape is skipped, and so is every group that needs it; the
- * other groups are applied.
- *
  *   applyGroups(src, edits, groups, agent)
  *     edits    each names its group in `group`; they are applied in this order, as in applyEdits
  *     groups   [{ name, needs, required }]: `needs` lists the groups this one cannot work without; if a `required`
  *              group is skipped, nothing is written
  *   returns { out, chosen, applied, stopped } or { error }
- *     applied  names of the groups applied
+ *     applied  names of the groups whose edits are in `out`
  *     stopped  the groups skipped: { name, edit, error } when one of its edits did not fit, { name, needs } when a group
  *              it needs was skipped; both lists follow the order of `groups`
- *     error    the error of the edit that stopped a required group (notSupported recognises it), or what is wrong with
- *              `groups`
+ *     error    why nothing was written: the error of the edit that stopped a required group (notSupported recognises
+ *              it), or what is wrong with `groups`
  *
- * A group is all or nothing, for the reason applyEdits gives about a whole file. After a group is skipped, the
- * remaining groups are applied again from the original source, since an edit can match text another group's edit wrote.
+ * After a group is skipped, the remaining groups are applied again from the original source, since an edit can match
+ * text another group's edit wrote.
  */
 function applyGroups(src, edits, groups, agent = 'agent') {
   const byName = new Map();
   for (const g of groups || []) {
-    if (!g || typeof g.name !== 'string' || !g.name || byName.has(g.name)) return { error: `group ${JSON.stringify(g && g.name)} has no name or the name of another group` };
+    if (!g || typeof g.name !== 'string' || !g.name) return { error: 'a group has no name' };
+    if (byName.has(g.name)) return { error: `two groups are named ${JSON.stringify(g.name)}` };
     byName.set(g.name, g);
   }
   for (const g of byName.values()) {
@@ -115,7 +113,7 @@ function applyGroups(src, edits, groups, agent = 'agent') {
     state.set(name, 'done');
   };
   for (const name of byName.keys()) if (!cycle.length) visit(name, []);
-  if (cycle.length) return { error: `the groups need each other in a circle: ${cycle.join(' -> ')}` };
+  if (cycle.length) return { error: `the groups' needs form a cycle: ${cycle.join(' -> ')}` };
 
   const left = new Map();
   const leaveOut = () => {

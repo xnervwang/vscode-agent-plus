@@ -63,7 +63,8 @@ const ZONE_KEY = 'agentPlus.timeZone';
    shown can put text in its message box. */
 const PREFILL_KEY = 'agentPlus.workPlanCanPrefill';
 const PREFILL_WAIT_MS = 10000;
-/* How long a source has to answer a close (docs/protocol.md, closeConversation); a later answer counts as uncertain. */
+/* How long a source's runSessionAction('close') may take (docs/protocol.md, closeConversation); after that the outcome
+   is 'uncertain'. */
 const CLOSE_ANSWER_MS = 20000;
 const ROW_TITLE_CHARS = 80;
 /* A window shows a few conversations at a time, so the limit is far above what is ever in use. */
@@ -438,11 +439,8 @@ function create(host, opts = {}) {
     if (!source || !listed || drawnHere(sourceId, source)) return false;
     return sessionWindows.seenLater(sources.planDirOf(source), listed.listingWindows(sourceId, sessionId));
   };
-  /*
-   * Opens the conversation in this window, revealing it where this window shows it already, and with `ready` waits until
-   * it can take messages. Resolves { ready, reason, opened, shown }: `opened` once it is open here, `shown` when it was
-   * before this call. `what` names what is to be sent, for the reason given when it cannot take messages in time.
-   */
+  /* Resolves { ready, reason, opened, shown }: `opened` can be true while `ready` is false, and `shown` says this window
+     showed it before the call. */
   const openHereFor = async (sourceId, sessionId, row, ready, what = 'answer') => {
     const no = (reason, opened = false, shown = false) => ({ ready: false, reason, opened, shown });
     if (closing || !trusted() || !registry.get(sourceId)) return no('the window that was going to open it no longer can');
@@ -463,13 +461,12 @@ function create(host, opts = {}) {
     }
     return { ready: true, reason: '', opened: true, shown };
   };
-  /* For an answer: a conversation that can take messages here already is left as it is. */
   const readyHere = (sourceId, sessionId, row) => (registry.get(sourceId) && !closing && trusted() && canTake(sourceId, sessionId)
     ? Promise.resolve({ ready: true, reason: '', opened: true, shown: showsHere(sourceId, sessionId) })
     : openHereFor(sourceId, sessionId, row, true));
 
   /* ── Closing and reopening a conversation for another extension (docs/protocol.md) ── */
-  /* What a conversation as its source listed it is doing that a close would cut short, or ''. */
+  /* What a close would cut short; '' when nothing. */
   const busyOf = (c) => {
     if (!c || c.running === false) return '';
     const a = sources.ACTIVITIES.includes(c.activity) ? c.activity : sources.activityOfState(c.state);
@@ -477,11 +474,10 @@ function create(host, opts = {}) {
   };
   const CLOSE_OUTCOMES = ['closed', 'busy', 'notShown', 'refused', 'failed', 'uncertain'];
   const closeAnswerMs = Number.isFinite(opts.closeAnswerMs) ? opts.closeAnswerMs : CLOSE_ANSWER_MS;
-  /* In the window that shows the conversation: the source's list is read again, a conversation still at work is closed
-     only when `confirmed`, and the source closes its tab. */
+  /* Runs in the window that shows the conversation. */
   const closeHere = async (sourceId, sessionId, confirmed) => {
     const entry = registry.entry(sourceId);
-    if (closing || !trusted() || !entry || !listed) return { outcome: 'failed', reason: 'the window that was going to close it no longer can' };
+    if (closing || !trusted() || !entry || !listed) return { outcome: 'failed', reason: 'the window that shows it can no longer close it' };
     await Promise.race([ask(entry), new Promise((r) => after(r, listWait))]).catch(() => {});
     const busy = busyOf(listedBy(entry, sessionId) || listed.row(sourceId, sessionId));
     if (busy && !confirmed) return { outcome: 'busy', reason: busy };
@@ -493,8 +489,6 @@ function create(host, opts = {}) {
     if (!r) return { outcome: 'uncertain', reason: `${sources.labelOf(entry.source)} did not answer within ${Math.round(closeAnswerMs / 1000)} seconds` };
     return { outcome: r.outcome === 'done' ? 'closed' : r.outcome === 'refused' ? 'refused' : 'failed', reason: r.outcome === 'done' ? '' : r.reason };
   };
-  /* Why no window took a close request: no window shows the conversation, or, as far as its source's window entries
-     say, the one that does runs an earlier Agent Plus. */
   const nobodyCloses = (sourceId, sessionId) => (typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId)
     ? 'a VS Code window shows it but did not take the request; it may run an older Agent Plus, so reload that window'
     : 'no VS Code window on this machine shows it');
@@ -514,8 +508,9 @@ function create(host, opts = {}) {
     } catch (e) { return end('failed', String((e && e.message) || e)); }
   };
   /*
-   * resumeConversation({ sourceId, sessionId, text, title, cwd }). Opens it in this window when this window may (Opening
-   * here, docs/protocol.md), else asks the window that can, and sends `text` once it can take messages. Never rejects.
+   * resumeConversation({ sourceId, sessionId, text, title, cwd }). Opens the conversation in this window if the Opening
+   * here rule in docs/protocol.md allows it, else asks the other windows, and sends `text` once it can take messages.
+   * Never rejects.
    */
   const resumeConversation = async (target) => {
     const end = (outcome, reason, opened) => Object.freeze({ outcome, reason: String(reason || '').slice(0, 300), opened: opened === true });
@@ -1039,7 +1034,6 @@ function create(host, opts = {}) {
       answerView.setState(q.key, { kind: 'error' }, ticket);
     }
   };
-  /* `again` says what to do once the reader has done what the reason asks. */
   const nobodyOpens = (q, again = 'send the answer again') => {
     const labels = listed ? listed.listedElsewhere(q.sourceId, q.sessionId) : [];
     if (labels.length) {

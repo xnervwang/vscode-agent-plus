@@ -7,8 +7,9 @@
  * A Claude Code supervisor's --close, --resume and --archive for another agent's conversation, named by its key
  * (shared/plugin/claude/steward-relay.py): each writes its request for the window that shows the supervisor, which
  * passes it to Agent Plus, as for a Claude Code conversation; --resume skips the search for a Claude Code
- * conversation's folder, and --archive takes session ids and keys together. An observer is refused before anything is
- * written, as is a key of an agent a supervisor cannot act on. A small stand-in for a window answers the requests.
+ * conversation's folder, and --archive takes session ids and keys together. An observer's request is refused before
+ * anything is written, and so is one for a key whose agent a supervisor cannot act on. A small stand-in for a window
+ * answers the requests.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -43,7 +44,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   fs.mkdirSync(dir, { recursive: true });
 
   /* Runs steward-relay.py as supervisor `as`; with `answer`, a window takes each request and answers with what it
-     returns, and without, no window takes any, and the script waits a second rather than its usual time. */
+     returns. Without it, no window takes any request, and the script waits one second instead of its usual time. */
   const relay = async (as, args, { input = '', answer } = {}) => {
     const f = path.join(tmp('other-actions-input'), 'input.txt');
     fs.writeFileSync(f, input);
@@ -89,9 +90,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([closed.code, closed.out, pick(closed), confirmed.code, pick(confirmed)],
       [0, 'Closed: the conversation\'s tab was closed; it is not deleted and can be opened again from the session list.',
         ['close', CX, 'codex', false, LEAD, 3, ''], 0, ['close', OC, 'opencode-plus', true, LEAD, 2, '']],
-      '--close of a Codex or OpenCode conversation writes the request with its key, its source, the lead term and --confirmed, and says it was closed');
+      '--close of a Codex or OpenCode conversation writes a request for its key, with --confirmed when given, and prints that it was closed');
     eq([busy.code, busy.out], [1, 'Not done: busy: it is working; ask the user, and run --close --confirmed if they still want it closed'],
-      'a close the window refuses because the conversation is busy prints the window\'s reason, which says to ask and to add --confirmed');
+      'when the window refuses a close because the conversation is busy, the script prints the window\'s reason');
   }
 
   /* --resume */
@@ -127,7 +128,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const junk = await relay(LEAD, ['--archive', 'not a key']);
     eq([foreign.code, foreign.out, foreign.asked.length, junk.code, junk.out],
       [1, 'Not done: a supervisor cannot act on conversations of zed.', 0, 1, 'Not done: not a key is neither a Claude Code session id nor a key.'],
-      'a key of an agent a supervisor cannot act on, or a name that is no id or key, stops it before anything is written');
+      'a key whose agent a supervisor cannot act on, or a name that is neither an id nor a key, stops it before anything is written');
   }
 
   /* Refused before a request is written. */
@@ -140,7 +141,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'an observer\'s close, resume and archive of another agent\'s conversation are refused before anything is written, naming the lead');
     const foreign = await relay(LEAD, ['--close', 'zed:abc']);
     eq([foreign.code, foreign.out, foreign.asked.length], [1, 'Not done: a supervisor cannot send to conversations of zed.', 0],
-      'a close of a key of an agent a supervisor cannot act on is refused');
+      '--close refuses a key whose agent a supervisor cannot act on');
   }
 
   /* No window takes it. */

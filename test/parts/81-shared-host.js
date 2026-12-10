@@ -45,7 +45,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const all = applyGroups('[a][b][d][e]', edits, groups, 'Codex');
     eq([all.out, all.applied, all.stopped, all.chosen.map((c) => c.group)],
       ['[A][B][C][D][E]', ['core', 'dots', 'late', 'links', 'tail'], [], ['core', 'dots', 'late', 'links', 'tail']],
-      'every group is applied when every edit fits, and each chosen edit names its group');
+      'a text that fits all five edits gets all five groups');
     const noDots = applyGroups('[a][x][d][e]', edits, groups, 'Codex');
     eq([noDots.out, noDots.applied, noDots.stopped.map((s) => [s.name, s.edit || '', (s.needs || []).join()])],
       ['[A][x][d][E]', ['core', 'tail'], [['dots', 'b1', ''], ['late', 'c1', ''], ['links', '', 'dots']]],
@@ -56,14 +56,14 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       'a required group that does not fit leaves the file unpatched, and its error reads as an unsupported build');
     const needsReq = applyGroups('[x]', [{ name: 'a1', group: 'core', re: /\[a\]/g, to: '' }, { name: 'z1', group: 'z', re: /\[x\]/g, to: '' }],
       [{ name: 'core' }, { name: 'z', needs: ['core'], required: true }], 'Codex');
-    eq(needsReq.error, '"a1" matched 0 times (expected 1) - this Codex build is not supported yet', 'a required group skipped for a missing need reports that need\'s error');
+    eq(needsReq.error, '"a1" matched 0 times (expected 1) - this Codex build is not supported yet', 'a required group that needs a group that does not fit reports that group\'s error');
     eq([
       applyGroups('x', [{ name: 'a', group: 'nowhere', re: /x/g, to: 'y' }], [{ name: 'g' }]).error,
       applyGroups('x', [], [{ name: 'g' }, { name: 'g' }]).error,
       applyGroups('x', [], [{ name: 'g', needs: ['h'] }]).error,
       applyGroups('x', [], [{ name: 'g', needs: ['h'] }, { name: 'h', needs: ['g'] }]).error,
-    ], ['"a" is in no group', 'group "g" has no name or the name of another group', 'group "g" needs "h", which is not a group', 'the groups need each other in a circle: g -> h -> g'],
-    'groups are refused for an edit without a group, a repeated name, an unknown need or a cycle');
+    ], ['"a" is in no group', 'two groups are named "g"', 'group "g" needs "h", which is not a group', 'the groups\' needs form a cycle: g -> h -> g'],
+    'applyGroups refuses an edit without a group, two groups with one name, a group that needs an unknown group, and a cycle');
   }
 
   {

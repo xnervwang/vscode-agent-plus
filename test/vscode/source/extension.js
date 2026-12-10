@@ -290,7 +290,7 @@ function activate(context) {
     sessionActions: { open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: true, delete: true, close: true, own: [] },
     runSessionAction: async (action, ids, args) => {
       st.calls.push([action, ids, args]);
-      /* Its conversations are shown in the sidebar only, which a close leaves alone (docs/protocol.md, Actions). */
+      /* Its conversations are shown only in the sidebar, and 'close' closes only editor tabs (docs/protocol.md, Actions). */
       if (action === 'close') {
         return { results: ids.map((x) => ({ sessionId: x, outcome: 'refused', reason: st.sidebar.includes(x) ? 'it is shown in the sidebar here, and only an editor tab can be closed'
           : 'it is not shown in this window' })) };

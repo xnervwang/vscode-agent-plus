@@ -162,7 +162,8 @@ function start(context, log, opts = {}) {
     } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
   };
   /* closeConversation({ sourceId, sessionId, confirmed }) and resumeConversation({ sourceId, sessionId, text, title, cwd })
-     resolve to a frozen result and never reject (docs/protocol.md); `none(reason)` is the result when nothing is done. */
+     resolve to a frozen result and never reject (docs/protocol.md); `none(reason, outcome)` builds the result when
+     the call does not reach src/views.js or fails there. */
   const viewsDo = (name, target, none) => {
     if (closing) return Promise.resolve(none('this window is closing'));
     if (!host.trusted()) return Promise.resolve(none(`Agent Plus ${name === 'closeConversation' ? 'closes' : 'opens'} nothing in Restricted Mode`));
@@ -515,7 +516,8 @@ function start(context, log, opts = {}) {
     answerDraft: answerDraftTo,
     /* With 'closeConversation': closes the editor tab of a conversation in the window that shows it. */
     closeConversation: closeTo,
-    /* With 'resumeConversation': opens a conversation no window shows, in the window that can, and sends it `text`. */
+    /* With 'resumeConversation': opens a conversation that no window shows, in a window that has its project open, and
+       sends it `text`. */
     resumeConversation: resumeTo,
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(sourceId, sessionId, kind, text, details),

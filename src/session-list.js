@@ -884,8 +884,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { outcome: res.outcome, reason: res.outcome === 'done' ? '' : String(res.reason || res.outcome) };
   }
 
-  /* closeConversation() of the core's interface, once src/views.js has found the conversation shown here and not busy:
-     that source's runSessionAction('close'), whether or not this list shows the conversation. */
+  /* For closeConversation() of the core's interface: runs the source's runSessionAction('close') whether or not this
+     list shows the conversation. src/views.js calls it once it has found the conversation shown here and not busy. */
   async function closeFor(sourceId, sessionId) {
     const e = entryOf(sourceId);
     if (!e) return { outcome: 'refused', reason: 'its agent is not registered in this window' };
