@@ -122,7 +122,7 @@ module.exports = async ({ eq, tmp, root }) => {
     a.att.publish(lists(idle(plan([Q1, first.nodes[0].asked], [Q2, clock - 1000]))));
     await round(a, f1, f2);
     eq([before, moved, after, back, [fresh(f1), fresh(f2)]], [[[asks(Q1)], []], [[], []], [[], []], [[], []], [[asks(Q2)], []]],
-      'a plan question is not announced again by the other window, not even after the next turn');
+      'a plan question is not announced again by the other window');
     for (const w of [a, f1, f2]) w.att.dispose();
   }
 };
