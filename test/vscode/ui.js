@@ -117,10 +117,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   };
   const shut = async () => { if (w) await w.close(); w = null; };
   /* VS Code's own notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's native
-     module cannot load, and from VS Code 1.150 the notice comes after every start and reload, at the bottom right where
-     the steps that picture this extension's notifications look. It is not this extension's, and VS Code has no setting
-     that keeps the Agent Host from starting, so the notice is cleared as soon as it shows and again before each picture.
-     It is cleared with its own button, without moving the pointer; notifications.clearAll would also take the
+     module cannot load, and from VS Code 1.150 the notice comes after every start and reload, at the bottom right, over
+     the notifications of this extension that some steps take pictures of. It is not this extension's, and VS Code has no
+     setting that keeps the Agent Host from starting, so the notice is cleared as soon as it shows and again before each
+     picture. It is cleared with its own button, without moving the pointer; notifications.clearAll would also take the
      notifications those steps picture. */
   const AGENT_HOST_FAILED = 'The Agent Host failed to start.';
   let agentHostCleared = 0, agentHostWatching = true;
@@ -2157,7 +2157,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await dropConv('n-held');
   });
 
-  /* A conversation that a timer runs waits on the question in its plan after every turn. */
+  /* Turns end one after another with the same question in the plan unanswered, as they do for a conversation a timer
+     runs. */
   const NPLAN = 'Asks in its plan', QPLAN = 'Run the long benchmark tonight or tomorrow?', QNEWER = 'Keep the old numbers in the report?';
   await step('notify-plan-question', async () => {
     needs('notify-waiting');
@@ -2175,7 +2176,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       return;
     }
     const t = await toastWith(said, 10000);
-    check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), 'a conversation that stops with a question in its plan put after the user\'s last message is announced with the question, with Open and Dismiss', t || await toasts());
+    check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), 'the notification for a conversation that stops on a question in its plan, asked after the user\'s last message, quotes the question and has Open and Dismiss', t || await toasts());
     await look('notify-plan-question', { toasts: true, expect: `A notification at the bottom right with the buttons Open and Dismiss, reading ${said}` }, toastLoc(said));
     await press(said, 'Dismiss');
     await turn();
