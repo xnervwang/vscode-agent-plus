@@ -48,7 +48,6 @@ module.exports = async ({ eq, tmp, root }) => {
   ['"T" has a question for you in its plan: Ship it.', true, 120, '"T" has a question for you in its plan.'],
   'the notice quotes the question, cut to 120 characters');
 
-  /* One window reports the conversation; the focused window tells the user. */
   {
     const dir = path.join(tmp('plan-once'), 'attention');
     const a = make(dir, 'pa'), f = make(dir, 'pf', { focused: true });
