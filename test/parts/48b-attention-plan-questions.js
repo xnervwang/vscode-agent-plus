@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A question in a conversation's plan is announced once, with its words. A conversation that a timer runs waits on that
- * question again after each turn, and neither the window that told the user nor any other window announces it again.
+ * A question in a conversation's plan is announced once. A conversation that a timer runs waits on that question again
+ * after each turn, and neither the window that told the user nor any other window announces it again.
  * A newer question is announced, and a wait on the agent itself, such as an approval, is announced each time it starts.
  */
 const path = require('path');
@@ -68,7 +68,7 @@ module.exports = async ({ eq, tmp, root }) => {
       again.push(...fresh(f));
     }
     eq([told, again], [[asks(Q1)], []],
-      'a plan question waited on again after each later turn is announced only the first time');
+      'a plan question is announced only the first time');
 
     clock += 60000;
     const both = plan([Q1, userAt + 1000], [Q2, clock - 1000]);
@@ -124,7 +124,7 @@ module.exports = async ({ eq, tmp, root }) => {
     a.att.publish(lists(idle(plan([Q1, first.nodes[0].asked], [Q2, clock - 1000]))));
     await round(a, f1, f2);
     eq([before, moved, after, back, [fresh(f1), fresh(f2)]], [[[asks(Q1)], []], [[], []], [[], []], [[], []], [[asks(Q2)], []]],
-      'a plan question one window told the user of is not announced again by the other window, not even after the next turn, while a newer question is');
+      'a plan question one window told the user of is not announced again by the other window, not even after the next turn');
     for (const w of [a, f1, f2]) w.att.dispose();
   }
 };
