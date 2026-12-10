@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A question in a conversation's plan is announced once, with its words, however often the conversation waits on it
- * again after a later turn, as one that a timer runs does; in the window that told the user and in any other. A newer
- * question is announced again, and a wait on the agent itself is announced each time it starts.
+ * A question in a conversation's plan is announced once, with its words. A conversation that a timer runs waits on that
+ * question again after each turn, and neither the window that told the user nor any other window announces it again.
+ * A newer question is announced, and a wait on the agent itself, such as an approval, is announced each time it starts.
  */
 const path = require('path');
 
@@ -92,7 +92,7 @@ module.exports = async ({ eq, tmp, root }) => {
     a.att.publish(lists(idle(both)));
     await round(a, f);
     eq([newer, dialogs, fresh(f)], [[asks(Q2)], ['"Nightly benchmark" is waiting for you to approve Bash.', '"Nightly benchmark" is waiting for you to approve Bash.'], []],
-      'a newer question is announced; an approval the agent asks for is announced each time; and after those, the question told before is still not announced');
+      'a newer question is announced, and so is every approval the agent asks for; after those approvals, the newer question is not announced again');
     for (const w of [a, f]) w.att.dispose();
   }
 
@@ -124,7 +124,7 @@ module.exports = async ({ eq, tmp, root }) => {
     a.att.publish(lists(idle(plan([Q1, first.nodes[0].asked], [Q2, clock - 1000]))));
     await round(a, f1, f2);
     eq([before, moved, after, back, [fresh(f1), fresh(f2)]], [[[asks(Q1)], []], [[], []], [[], []], [[], []], [[asks(Q2)], []]],
-      'a plan question one window told of is not told again by another window, after the next turn either, and a newer one is');
+      'a plan question one window told the user of is not announced again by the other window, not even after the next turn, while a newer question is');
     for (const w of [a, f1, f2]) w.att.dispose();
   }
 };
