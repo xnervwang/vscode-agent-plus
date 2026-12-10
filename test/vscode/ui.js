@@ -4505,7 +4505,8 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     check(!!await slWait((r) => !!slFind(r, T.old, 'archived')), 'and the session list moves it to Archived', await slRows().catch(() => null));
     await slOpen('Archived');
     await look('conversation-actions-archived', { expect: `The session list in the side bar, its ARCHIVED section open with "${T.old}" among its rows. `
-      + `"${T.stored}", "${T.busy}" and "${T.idle}" are in a section above it, "${T.stored}" with the solid stripe of a conversation shown in this window. `
+      + `"${T.stored}", "${T.busy}" and "${T.idle}" are in a section above it, "${T.stored}" with the solid stripe of a conversation shown in this window, `
+      + `"${T.busy}" (with a green dot) and "${T.idle}" with the grey stripe of one closed in this window, and the collapsed RECENTLY CLOSED section counts them. `
       + 'Rows that earlier steps archived may be listed under ARCHIVED too.' }, sidebarBox());
     await src('return src.closeAll();');
   });
