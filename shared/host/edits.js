@@ -78,4 +78,78 @@ function applyEdits(src, edits, agent = 'agent') {
   return { out, chosen };
 }
 
-module.exports = { shapesOf, pickShape, applyEdits, notSupported };
+/*
+ * Applies edits by group. A group with an edit that fits no shape is skipped, and so is every group that needs it; the
+ * other groups are applied.
+ *
+ *   applyGroups(src, edits, groups, agent)
+ *     edits    each names its group in `group`; they are applied in this order, as in applyEdits
+ *     groups   [{ name, needs, required }]: `needs` lists the groups this one cannot work without; if a `required`
+ *              group is skipped, nothing is written
+ *   returns { out, chosen, applied, stopped } or { error }
+ *     applied  names of the groups applied
+ *     stopped  the groups skipped: { name, edit, error } when one of its edits did not fit, { name, needs } when a group
+ *              it needs was skipped; both lists follow the order of `groups`
+ *     error    the error of the edit that stopped a required group (notSupported recognises it), or what is wrong with
+ *              `groups`
+ *
+ * A group is all or nothing, for the reason applyEdits gives about a whole file. After a group is skipped, the
+ * remaining groups are applied again from the original source, since an edit can match text another group's edit wrote.
+ */
+function applyGroups(src, edits, groups, agent = 'agent') {
+  const byName = new Map();
+  for (const g of groups || []) {
+    if (!g || typeof g.name !== 'string' || !g.name || byName.has(g.name)) return { error: `group ${JSON.stringify(g && g.name)} has no name or the name of another group` };
+    byName.set(g.name, g);
+  }
+  for (const g of byName.values()) {
+    for (const n of g.needs || []) if (!byName.has(n)) return { error: `group "${g.name}" needs "${n}", which is not a group` };
+  }
+  for (const e of edits) if (!byName.has(e.group)) return { error: `"${e.name}" is in no group` };
+  const state = new Map(), cycle = [];
+  const visit = (name, path) => {
+    if (state.get(name) === 'done') return;
+    if (state.get(name) === 'open') { cycle.push(...path, name); return; }
+    state.set(name, 'open');
+    for (const n of byName.get(name).needs || []) if (!cycle.length) visit(n, [...path, name]);
+    state.set(name, 'done');
+  };
+  for (const name of byName.keys()) if (!cycle.length) visit(name, []);
+  if (cycle.length) return { error: `the groups need each other in a circle: ${cycle.join(' -> ')}` };
+
+  const left = new Map();
+  const leaveOut = () => {
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const g of byName.values()) {
+        if (left.has(g.name)) continue;
+        const gone = (g.needs || []).filter((n) => left.has(n));
+        if (gone.length) { left.set(g.name, { name: g.name, needs: gone }); changed = true; }
+      }
+    }
+  };
+  for (;;) {
+    leaveOut();
+    const required = [...left.values()].find((s) => byName.get(s.name).required);
+    if (required) {
+      const first = [...left.values()].find((s) => s.error) || {};
+      return { error: required.error || first.error || `required group "${required.name}" needs ${required.needs.map((n) => `"${n}"`).join(', ')}` };
+    }
+    let out = src, failed = null;
+    const chosen = [];
+    for (const e of edits) {
+      if (left.has(e.group)) continue;
+      const picked = pickShape(out, e, agent);
+      if (picked.error) { failed = { name: e.group, edit: e.name, error: picked.error }; break; }
+      const here = new RegExp(picked.shape.re.source, picked.shape.re.flags.replace(/[gy]/g, '') + 'y');
+      here.lastIndex = picked.at;
+      out = out.replace(here, picked.shape.to);
+      chosen.push({ name: e.name, group: e.group, index: picked.index, note: picked.note, total: picked.total });
+    }
+    if (failed) { left.set(failed.name, failed); continue; }
+    const names = [...byName.keys()];
+    return { out, chosen, applied: names.filter((n) => !left.has(n)), stopped: names.filter((n) => left.has(n)).map((n) => left.get(n)) };
+  }
+}
+
+module.exports = { shapesOf, pickShape, applyEdits, applyGroups, notSupported };

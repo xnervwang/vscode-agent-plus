@@ -32,6 +32,41 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     'an edit that fits no shape, of one shape or of several, reads as a build not supported yet; a pattern without the g flag and other failures do not');
 
   {
+    const { applyGroups } = mod('edits.js');
+    // "dots" rewrites [b] to [B]; "late" anchors on that [B]; "links" needs "dots"; "tail" stands alone.
+    const edits = [
+      { name: 'a1', group: 'core', re: /\[a\]/g, to: '[A]' },
+      { name: 'b1', group: 'dots', re: /\[b\]/g, to: '[B]' },
+      { name: 'c1', group: 'late', re: /\[B\]/g, to: '[B][C]' },
+      { name: 'd1', group: 'links', re: /\[d\]/g, to: '[D]' },
+      { name: 'e1', group: 'tail', re: /\[e\]/g, to: '[E]' },
+    ];
+    const groups = [{ name: 'core', required: true }, { name: 'dots' }, { name: 'late' }, { name: 'links', needs: ['dots'] }, { name: 'tail' }];
+    const all = applyGroups('[a][b][d][e]', edits, groups, 'Codex');
+    eq([all.out, all.applied, all.stopped, all.chosen.map((c) => c.group)],
+      ['[A][B][C][D][E]', ['core', 'dots', 'late', 'links', 'tail'], [], ['core', 'dots', 'late', 'links', 'tail']],
+      'every group is applied when every edit fits, and each chosen edit names its group');
+    const noDots = applyGroups('[a][x][d][e]', edits, groups, 'Codex');
+    eq([noDots.out, noDots.applied, noDots.stopped.map((s) => [s.name, s.edit || '', (s.needs || []).join()])],
+      ['[A][x][d][E]', ['core', 'tail'], [['dots', 'b1', ''], ['late', 'c1', ''], ['links', '', 'dots']]],
+      'a group that does not fit is skipped, along with the groups that need it or match its output');
+    eq(noDots.stopped[0].error, '"b1" matched 0 times (expected 1) - this Codex build is not supported yet', 'a skipped group carries its edit\'s error');
+    const noCore = applyGroups('[x][b][d][e]', edits, groups, 'Codex');
+    eq([noCore.out, noCore.error, notSupported(noCore.error)], [undefined, '"a1" matched 0 times (expected 1) - this Codex build is not supported yet', true],
+      'a required group that does not fit leaves the file unpatched, and its error reads as an unsupported build');
+    const needsReq = applyGroups('[x]', [{ name: 'a1', group: 'core', re: /\[a\]/g, to: '' }, { name: 'z1', group: 'z', re: /\[x\]/g, to: '' }],
+      [{ name: 'core' }, { name: 'z', needs: ['core'], required: true }], 'Codex');
+    eq(needsReq.error, '"a1" matched 0 times (expected 1) - this Codex build is not supported yet', 'a required group skipped for a missing need reports that need\'s error');
+    eq([
+      applyGroups('x', [{ name: 'a', group: 'nowhere', re: /x/g, to: 'y' }], [{ name: 'g' }]).error,
+      applyGroups('x', [], [{ name: 'g' }, { name: 'g' }]).error,
+      applyGroups('x', [], [{ name: 'g', needs: ['h'] }]).error,
+      applyGroups('x', [], [{ name: 'g', needs: ['h'] }, { name: 'h', needs: ['g'] }]).error,
+    ], ['"a" is in no group', 'group "g" has no name or the name of another group', 'group "g" needs "h", which is not a group', 'the groups need each other in a circle: g -> h -> g'],
+    'groups are refused for an edit without a group, a repeated name, an unknown need or a cycle');
+  }
+
+  {
     const { patchTarget, applyAll } = mod('patch-target.js');
     const dir = tmp('agent');
     const file = path.join(dir, 'main.js');
