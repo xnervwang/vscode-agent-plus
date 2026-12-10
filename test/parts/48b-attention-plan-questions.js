@@ -47,7 +47,7 @@ module.exports = async ({ eq, tmp, root }) => {
     said.endsWith('…'), said.length - '"T" has a question for you in its plan: '.length,
     at.message({ kind: 'waiting', title: 'T', source: 'Claude Code', waitingFor: { kind: 'planQuestion' } }, { several: false })],
   ['"T" has a question for you in its plan: Ship it.', true, 120, '"T" has a question for you in its plan.'],
-  'the notice quotes the question, cut to 120 characters, and without its words reads as before');
+  'the notice quotes the question, cut to 120 characters, and a plan question without its words gets the plain notice');
 
   /* One window reports the conversation; the focused window tells the user. */
   {
@@ -68,7 +68,7 @@ module.exports = async ({ eq, tmp, root }) => {
       again.push(...fresh(f));
     }
     eq([told, again], [[asks(Q1)], []],
-      'a conversation that a timer runs waits on the same plan question after every turn, and the question is announced once');
+      'a plan question waited on again after each later turn is announced only the first time');
 
     clock += 60000;
     const both = plan([Q1, userAt + 1000], [Q2, clock - 1000]);
@@ -92,11 +92,11 @@ module.exports = async ({ eq, tmp, root }) => {
     a.att.publish(lists(idle(both)));
     await round(a, f);
     eq([newer, dialogs, fresh(f)], [[asks(Q2)], ['"Nightly benchmark" is waiting for you to approve Bash.', '"Nightly benchmark" is waiting for you to approve Bash.'], []],
-      'a newer question is announced, and so is every approval the agent asks for; after those approvals, the newer question is not announced again');
+      'a newer question is announced once, and an approval each time it is asked');
     for (const w of [a, f]) w.att.dispose();
   }
 
-  /* Two windows the user moves between: what one told is not told again by the other. */
+  /* Two windows the user moves between: a question one window announced is not announced again by the other. */
   {
     const dir = path.join(tmp('plan-windows'), 'attention');
     const a = make(dir, 'qa'), f1 = make(dir, 'q1', { focused: true }), f2 = make(dir, 'q2');
