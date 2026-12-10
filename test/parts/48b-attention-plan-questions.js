@@ -6,7 +6,6 @@
 /*
  * A question in a conversation's plan is announced once. A conversation that a timer runs waits on that question again
  * after each turn, and neither the window that told the user nor any other window announces it again.
- * A newer question is announced, and a wait on the agent itself, such as an approval, is announced each time it starts.
  */
 const path = require('path');
 
