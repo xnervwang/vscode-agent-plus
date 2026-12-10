@@ -16,8 +16,10 @@
  *
  * For an answer to a conversation that is not running, a window asks the same way, with a request of kind 'answer'
  * (prepareElsewhere). The window that takes it opens the conversation in the background and says in <id>.done whether
- * the conversation can take messages. Such a request has a format of its own, so that a window of a build that only
- * brings conversations to the front leaves it alone.
+ * the conversation can take messages. A request of kind 'close' (closeElsewhere) goes to the window that shows the
+ * conversation, which closes it there and says in <id>.done how that went. A request with a kind has a format of its
+ * own, KINDED, so that a window of a build that only brings conversations to the front leaves it alone, and a window
+ * leaves alone a kind it does not know: every build that reads KINDED also checks the kind.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -26,11 +28,15 @@ const { writeAtomic, sharedHome } = require('./files');
 
 const OPEN_DIR = 'open';
 const FORMAT = 1;
-const ANSWER_FORMAT = 2;
+const KINDED = 2;
+const KINDS = ['answer', 'close'];
 /* How long an asking window waits for another to take its request. */
 const WAIT_MS = 5000;
 const READY_MS = 120000;
 const READY_SLACK_MS = 5000;
+/* How long the window that took a close request has to say how it went: reading the source's list (3 seconds) and the
+   source's answer (20 seconds), with time to spare. */
+const CLOSE_MS = 25000;
 /* Files older than this are deleted. */
 const KEEP_MS = 600000;
 const NAME = /^[0-9a-z]+-[0-9a-f]{8}$/;
@@ -43,11 +49,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * `reveal(sourceId, sessionId, row)` brings it to the front in this window, resolving to true on success; `front()`
  * brings this window itself to the front. For answers, `canPrepare(sourceId, sessionId)` is true also when this
  * window can open that conversation, and `prepare(sourceId, sessionId, row)` opens it here and resolves
- * { ready, reason } once the conversation can take a message or the attempt fails.
+ * { ready, reason, opened, shown } once the conversation can take a message or the attempt fails: `opened` when it is
+ * open here now, `shown` when it already was before the request. For closing, `canClose(sourceId, sessionId)` says
+ * whether this window shows that conversation and can close it, and `close(sourceId, sessionId, confirmed)` resolves
+ * { outcome, reason } as closeConversation() in src/views.js gives them.
  */
 function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, here, reveal, front = () => {}, now = Date.now,
   waitMs = WAIT_MS, every = 200, log = () => {}, canPrepare = () => false,
-  prepare = async () => ({ ready: false, reason: 'this window cannot open conversations for answers' }), readyMs = READY_MS }) {
+  prepare = async () => ({ ready: false, reason: 'this window cannot open conversations for answers' }), readyMs = READY_MS,
+  canClose = () => false, close = async () => ({ outcome: 'failed', reason: 'this window cannot close conversations' }), closeMs = CLOSE_MS }) {
   let closed = false;
   const fresh = () => `${now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
 
@@ -78,49 +88,77 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
   }
 
   /*
-   * Asks another window to have the conversation ready for an answer. Resolves
-   * { taken: false } when no window took the request in time, else { taken: true, ready, reason }.
+   * Writes a request of `kind` and waits for its <id>.done: for another window to take it within waitMs, then for its
+   * answer within `answerMs`. Resolves { taken: false } when no window took it, the <id>.done read by `said` when one
+   * came, else `late(closed)`.
    */
-  async function prepareElsewhere(target) {
+  async function ask(kind, fields, answerMs, said, late) {
     const id = fresh();
     const file = (ext) => path.join(dir, id + ext);
     try {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-      writeAtomic(file('.json'), JSON.stringify({ format: ANSWER_FORMAT, kind: 'answer', at: now(), from: windowId, sourceId: target.sourceId,
-        sessionId: target.sessionId, title: String(target.title || ''), cwd: String(target.cwd || '') }) + '\n', 0o600);
+      writeAtomic(file('.json'), JSON.stringify(Object.assign({ format: KINDED, kind, at: now(), from: windowId }, fields)) + '\n', 0o600);
     } catch (e) { log('open: writing the request: ' + ((e && e.message) || e)); return { taken: false }; }
-    const said = () => {
-      const d = readJson(file('.done'));
-      return d ? { taken: true, ready: d.ready === true, reason: typeof d.reason === 'string' ? d.reason.slice(0, 200) : '' } : null;
-    };
-    const takeBy = now() + waitMs, end = takeBy + readyMs + READY_SLACK_MS;
+    const answer = () => { const d = readJson(file('.done')); return d ? said(d) : null; };
+    const takeBy = now() + waitMs, end = takeBy + answerMs;
     let taken = false;
     while (!closed && now() < end) {
-      const d = said();
+      const d = answer();
       if (d) return d;
       if (!taken && now() >= takeBy) {
         try { fs.renameSync(file('.json'), file('.gone')); return { taken: false }; } catch (_) { taken = true; }
       }
       await sleep(every);
     }
-    const d = said();
+    const d = answer();
     if (d) return d;
     if (!taken) { try { fs.renameSync(file('.json'), file('.gone')); return { taken: false }; } catch (_) { /* taken after all */ } }
-    return { taken: true, ready: false, reason: closed ? 'this window closed before the window that took the request answered'
-      : `the window that took it did not answer within ${Math.round((readyMs + READY_SLACK_MS) / 1000)} seconds` };
+    return late(closed);
+  }
+  const reasonIn = (d) => (typeof d.reason === 'string' ? d.reason.slice(0, 200) : '');
+
+  /*
+   * Asks another window to have the conversation ready for an answer. Resolves { taken: false } when no window took the
+   * request in time, else { taken: true, ready, reason, opened, shown }; a window of an earlier build writes no `opened`
+   * or `shown`, and they read as `ready` and false.
+   */
+  function prepareElsewhere(target) {
+    return ask('answer', { sourceId: target.sourceId, sessionId: target.sessionId, title: String(target.title || ''), cwd: String(target.cwd || '') },
+      readyMs + READY_SLACK_MS,
+      (d) => ({ taken: true, ready: d.ready === true, reason: reasonIn(d), opened: typeof d.opened === 'boolean' ? d.opened : d.ready === true, shown: d.shown === true }),
+      (gone) => ({ taken: true, ready: false, opened: false, shown: false, reason: gone ? 'this window closed before the window that took the request answered'
+        : `the window that took it did not answer within ${Math.round((readyMs + READY_SLACK_MS) / 1000)} seconds` }));
   }
 
-  /* For an answer request this window has taken: the conversation is opened in the background, so that the requests
-     after it are not held up while it loads. */
-  function prepareTaken(id, r) {
-    const done = (ready, reason) => {
-      try { writeAtomic(path.join(dir, id + '.done'), JSON.stringify({ format: ANSWER_FORMAT, at: now(), by: windowId, ready, reason }) + '\n', 0o600); }
+  /*
+   * Asks the window that shows the conversation to close it there. Resolves { taken: false } when no window took the
+   * request in time, else { taken: true, outcome, reason }, the outcome 'uncertain' when that window did not answer.
+   */
+  function closeElsewhere(target) {
+    return ask('close', { sourceId: target.sourceId, sessionId: target.sessionId, confirmed: target.confirmed === true }, closeMs,
+      (d) => ({ taken: true, outcome: typeof d.outcome === 'string' ? d.outcome : 'failed', reason: reasonIn(d) }),
+      (gone) => ({ taken: true, outcome: 'uncertain', reason: gone ? 'this window closed before the window that took the request answered'
+        : `the window that took it did not answer within ${Math.round(closeMs / 1000)} seconds; it may have closed it` }));
+  }
+
+  /* For a request this window has taken: the work is done in the background, so that the requests after it are not
+     held up meanwhile, and `<id>.done` gets what `run` resolves, or `failed(reason)` when it throws. */
+  function carry(id, run, failed) {
+    const done = (fields) => {
+      try { writeAtomic(path.join(dir, id + '.done'), JSON.stringify(Object.assign({ format: KINDED, at: now(), by: windowId }, fields)) + '\n', 0o600); }
       catch (e) { log('open: writing the outcome: ' + ((e && e.message) || e)); }
     };
-    Promise.resolve().then(() => prepare(r.sourceId, r.sessionId, { title: String(r.title || ''), cwd: String(r.cwd || '') }))
-      .then((p) => done(!!p && p.ready === true, p && typeof p.reason === 'string' ? p.reason : ''),
-        (e) => done(false, String((e && e.message) || e).slice(0, 200)));
+    Promise.resolve().then(run).then(done, (e) => done(failed(String((e && e.message) || e).slice(0, 200))));
   }
+  const prepareTaken = (id, r) => carry(id, async () => {
+    const p = await prepare(r.sourceId, r.sessionId, { title: String(r.title || ''), cwd: String(r.cwd || '') });
+    const ready = !!p && p.ready === true;
+    return { ready, reason: p && typeof p.reason === 'string' ? p.reason : '', opened: p && typeof p.opened === 'boolean' ? p.opened : ready, shown: !!p && p.shown === true };
+  }, (reason) => ({ ready: false, reason, opened: false, shown: false }));
+  const closeTaken = (id, r) => carry(id, async () => {
+    const c = await close(r.sourceId, r.sessionId, r.confirmed === true);
+    return { outcome: c && typeof c.outcome === 'string' ? c.outcome : 'failed', reason: c && typeof c.reason === 'string' ? c.reason : '' };
+  }, (reason) => ({ outcome: 'failed', reason }));
 
   /* Takes the requests for conversations this window shows. Called on a change in the folder and on a timer. */
   async function take() {
@@ -137,14 +175,17 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
       if (now() - st.mtimeMs > KEEP_MS) { try { fs.unlinkSync(full); } catch (_) { /* gone */ } continue; }
       if (!n.endsWith('.json')) continue;
       const r = readJson(full);
-      const forAnswer = !!r && r.format === ANSWER_FORMAT && r.kind === 'answer';
-      if (!r || (r.format !== FORMAT && !forAnswer) || r.from === windowId || typeof r.sourceId !== 'string' || typeof r.sessionId !== 'string') continue;
+      const kind = !!r && r.format === KINDED && KINDS.includes(r.kind) ? r.kind : '';
+      if (!r || (r.format !== FORMAT && !kind) || r.from === windowId || typeof r.sourceId !== 'string' || typeof r.sessionId !== 'string') continue;
       if (now() - r.at > waitMs) continue;
       let mine = false;
-      try { mine = (forAnswer ? canPrepare(r.sourceId, r.sessionId) : here(r.sourceId, r.sessionId)) === true; } catch (_) { mine = false; }
+      try {
+        mine = (kind === 'answer' ? canPrepare(r.sourceId, r.sessionId) : kind === 'close' ? canClose(r.sourceId, r.sessionId) : here(r.sourceId, r.sessionId)) === true;
+      } catch (_) { mine = false; }
       if (!mine) continue;
       try { fs.renameSync(full, path.join(dir, id + '.taken')); } catch (_) { continue; }
-      if (forAnswer) { prepareTaken(id, r); taken++; continue; }
+      if (kind === 'answer') { prepareTaken(id, r); taken++; continue; }
+      if (kind === 'close') { closeTaken(id, r); taken++; continue; }
       let shown = false;
       try { shown = (await reveal(r.sourceId, r.sessionId, { title: String(r.title || ''), cwd: String(r.cwd || '') })) === true; } catch (_) { shown = false; }
       if (shown) { try { front(); } catch (e) { log('open: bringing this window to the front: ' + ((e && e.message) || e)); } }
@@ -154,7 +195,7 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
     return taken;
   }
 
-  return { open, prepareElsewhere, take, dispose() { closed = true; } };
+  return { open, prepareElsewhere, closeElsewhere, take, dispose() { closed = true; } };
 }
 
 /*
@@ -180,4 +221,4 @@ function bringToFront(vscode, log = () => {}) {
   return true;
 }
 
-module.exports = { createWindowOpen, bringToFront, OPEN_DIR, WAIT_MS, KEEP_MS, READY_MS };
+module.exports = { createWindowOpen, bringToFront, OPEN_DIR, WAIT_MS, KEEP_MS, READY_MS, CLOSE_MS, FORMAT, KINDED };

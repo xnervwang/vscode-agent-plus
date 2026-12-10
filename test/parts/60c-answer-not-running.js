@@ -60,9 +60,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const pump = setInterval(() => { taker.take(); showing.take(); }, 10);
     try {
       const ready = await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'ready', title: 'T', cwd: '/w' });
-      eq([ready, asked], [{ taken: true, ready: true, reason: '' }, [['codex', 'ready', { title: 'T', cwd: '/w' }]]],
+      eq([ready, asked], [{ taken: true, ready: true, reason: '', opened: true, shown: false }, [['codex', 'ready', { title: 'T', cwd: '/w' }]]],
         'the window that can open the conversation takes the request, opens it, and says once it can take a message; a window that only shows conversations to bring to the front leaves it');
-      eq(await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'slow' }), { taken: true, ready: false, reason: 'it opened but could not take messages in time' },
+      eq(await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'slow' }), { taken: true, ready: false, reason: 'it opened but could not take messages in time', opened: false, shown: false },
         'when it cannot take a message, the reason comes back to the asking window');
       eq(await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'nobody' }), { taken: false }, 'when no window takes the request in time, the asking window is told so');
       eq(fs.readdirSync(dir).filter((n) => n.endsWith('.json')), [], 'and it is withdrawn, so no window takes it afterwards');
@@ -218,7 +218,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const asker = wo.createWindowOpen({ dir: path.join(b.home, 'open'), windowId: 'asker-00000000', waitMs: 300, every: 10, readyMs: 2000,
       here: () => false, reveal: async () => false });
     const r = await asker.prepareElsewhere({ sourceId: 'codex', sessionId: 'taken', title: 'Task taken', cwd: ws });
-    eq([r, calls.filter((c) => c[1].includes('taken'))], [{ taken: true, ready: true, reason: '' }, [['open', ['taken'], { where: 'tab' }]]],
+    eq([r, calls.filter((c) => c[1].includes('taken'))], [{ taken: true, ready: true, reason: '', opened: true, shown: false }, [['open', ['taken'], { where: 'tab' }]]],
       'a request from another window for a conversation in this window\'s session list is taken here: opened as its row would be, and answered once it can take a message');
     asker.dispose();
   }
@@ -258,12 +258,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fs.unlinkSync(listing);
     fs.unlinkSync(theirs);
     const kept = await ask('kept');
-    eq([kept, opens('kept')], [{ taken: true, ready: true, reason: '' }, [['open', ['kept'], { where: 'tab' }]]],
+    eq([kept, opens('kept')], [{ taken: true, ready: true, reason: '', opened: true, shown: false }, [['open', ['kept'], { where: 'tab' }]]],
       'when no other window lists the conversation, this window takes the request and opens it');
     entry(process.ppid, silent - 60000);
     lists('older');
     const older = await ask('older');
-    eq([older, opens('older')], [{ taken: true, ready: true, reason: '' }, [['open', ['older'], { where: 'tab' }]]],
+    eq([older, opens('older')], [{ taken: true, ready: true, reason: '', opened: true, shown: false }, [['open', ['older'], { where: 'tab' }]]],
       'and it takes one listed only by a window whose page last reported in before its own did');
     for (const f of [own, theirs, listing]) { try { fs.unlinkSync(f); } catch (_) { /* removed above */ } }
     asker.dispose();

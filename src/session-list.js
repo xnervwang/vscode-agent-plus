@@ -125,11 +125,11 @@ function capsOf(source) {
      starts any. */
   const temporary = !sources.supports(source, 'temporary') ? [] : Array.isArray(sources.get(a, 'temporary')) ? places(sources.get(a, 'temporary')).filter((p) => create.includes(p)) : create;
   return { open: places(sources.get(a, 'open')), create, temporary, rename: sources.get(a, 'rename') === true,
-    delete: sources.get(a, 'delete') === true, own };
+    delete: sources.get(a, 'delete') === true, close: sources.get(a, 'close') === true, own };
 }
 
 /* For a row whose source is no longer registered. */
-const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false }, label: sources.labelOf(null), temp: false });
+const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false, close: false }, label: sources.labelOf(null), temp: false });
 
 const settle = (p, ms, fallback) => new Promise((resolve) => {
   let done = false;
@@ -884,6 +884,17 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { outcome: res.outcome, reason: res.outcome === 'done' ? '' : String(res.reason || res.outcome) };
   }
 
+  /* closeConversation() of the core's interface, once src/views.js has found the conversation shown here and not busy:
+     that source's runSessionAction('close'), whether or not this list shows the conversation. */
+  async function closeFor(sourceId, sessionId) {
+    const e = entryOf(sourceId);
+    if (!e) return { outcome: 'refused', reason: 'its agent is not registered in this window' };
+    if (!capsOf(e.source).close) return { outcome: 'refused', reason: `${sources.labelOf(e.source)} cannot close conversations from here` };
+    const [res] = await runAction(e, 'close', [sessionId], {});
+    schedule();
+    return { outcome: res.outcome, reason: res.outcome === 'done' ? '' : String(res.reason || res.outcome) };
+  }
+
   async function remove(keys) {
     const want = keys.map((k) => rows.get(k)).filter(Boolean);
     const blocked = want.map((r) => [r, rules.deleteBlocker(r)]).filter(([, why]) => why);
@@ -1295,6 +1306,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     quiet: () => quietList,
     /* Whether the list has a row for that conversation, hidden or not. */
     has: (sourceId, sessionId) => rows.has(keyOf(sourceId, sessionId)),
+    /* That row as of the last build, or null. */
+    row: (sourceId, sessionId) => rows.get(keyOf(sourceId, sessionId)) || null,
     opensHere: (sourceId, sessionId) => {
       const r = rows.get(keyOf(sourceId, sessionId));
       return !!r && !r.elsewhere.some((x) => x.kind === 'vscode');
@@ -1331,6 +1344,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     project: () => project,
     archiveFor,
     renameFor,
+    closeFor,
     dispose() {
       closed = true;
       if (timer) clearTimeout(timer);

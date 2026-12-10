@@ -141,10 +141,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
     record(oplan, 'user', oAt);
     const refused = await relay(LEAD, ['--rename', O], { input: 'Docs pass, part three' });
     const close = await relay(LEAD, ['--close', O]);
+    const closing = close.asked[0] || {};
     eq([renamed.code, /Renamed\./.test(renamed.out), req.action, req.to, req.source, refused.code, refused.asked.length, /the user named this conversation/.test(refused.out),
-      close.code, /can only send plain messages to OpenCode Agent Plus conversations and rename them/.test(close.out)],
-    [0, true, 'rename', O, 'opencode-plus', 1, 0, true, 1, true],
-    'an OpenCode conversation is renamed through the window with its source, by the same rules; it still cannot be closed from here');
+      close.code, [closing.action, closing.to, closing.source]],
+    [0, true, 'rename', O, 'opencode-plus', 1, 0, true, 0, ['close', O, 'opencode-plus']],
+    'an OpenCode conversation is renamed through the window with its source, by the same rules, and its close goes to that window as well');
   }
 
   {

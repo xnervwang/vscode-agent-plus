@@ -16,11 +16,11 @@
     <the title to suggest>
     <why, on one or more lines>
     EOF
-    python3 steward-relay.py --close [--confirmed] <session id> [<plugin data directory>]
+    python3 steward-relay.py --close [--confirmed] <session id or key> [<plugin data directory>]
     python3 steward-relay.py --open <folder> [--temp] [<plugin data directory>] <<'EOF'
     <the new conversation's first message>
     EOF
-    python3 steward-relay.py --resume <session id> [<plugin data directory>] [<<'EOF'
+    python3 steward-relay.py --resume <session id or key> [<plugin data directory>] [<<'EOF'
     <a message for it, sent once it is open>
     EOF]
     python3 steward-relay.py --windows [<plugin data directory>]
@@ -36,7 +36,7 @@
     python3 steward-relay.py --drop <session id, key or exact title> [<plugin data directory>]
     python3 steward-relay.py --all on|off [<plugin data directory>]
     python3 steward-relay.py --new on|off [<plugin data directory>]
-    python3 steward-relay.py --archive <session id> [<session id> ...] [<plugin data directory>]
+    python3 steward-relay.py --archive <session id or key> [<session id or key> ...] [<plugin data directory>]
     python3 steward-relay.py --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]
     python3 steward-relay.py --draft <session id or key> <row> [<plugin data directory>] <<'EOF'
     <the answer you suggest, worded as the user would send it>
@@ -101,8 +101,9 @@ key, or its exact title (in a here-document instead, when it is awkward in a com
 new ones" on or off, and --new "New conversations". The window that shows the steward makes the change only when the
 latest message before this command in the steward conversation is one the user typed there; otherwise it prints why.
 
---archive <session id> [<session id> ...] [<plugin data directory>] asks the window showing the steward to archive the
-named conversations in Agent Plus's session list. You can also give the session ids one per line in a here-document.
+--archive <session id or key> [<session id or key> ...] [<plugin data directory>] asks the window showing the steward to
+archive the named conversations in Agent Plus's session list; session ids and keys may be mixed. You can also give them
+one per line in a here-document.
 Give at most 50 per command; run it again for more. The window acts only when the user asked for the archive: the
 latest message before the command must be one the user typed in the steward conversation, not a message from another
 session, a notice or a handoff, and the command must not come from a subagent. It archives only conversations this
@@ -136,11 +137,14 @@ VS Code window that shows this steward to put it in Agent Plus's Answer view as 
 given by its number in the conversation's work plan, such as 3 or 2.1. It prints the window's reply and exits 0 only if
 the window drafted the answer. If no window showing this steward takes the request, the script prints that none did.
 
-A key "<source id>:<session id>" (steward_table.py) names another agent's conversation, which takes only a plain
-message and --rename from its lead, and --take-lead, --hand-over and --suggest-title. The request goes to Agent Plus
-through the window that shows the steward, and Agent Plus sends the message as the user's in the window where the
-conversation is open. Agent Plus refuses it while the conversation waits for the user to approve a tool or answer a
-question. A rename request carries "source", the key's source id, and the window passes it to Agent Plus's rename().
+A key "<source id>:<session id>" (steward_table.py) names another agent's conversation. Its lead acts on it as on a
+Claude Code conversation: a plain message, --rename, --close, --resume and --archive, and --take-lead, --hand-over and
+--suggest-title. The request goes to the window that shows the steward, which passes it to Agent Plus: deliver() for a
+message, rename(), closeConversation(), resumeConversation() and archive() (Agent Plus's docs/protocol.md). Agent Plus
+sends a message as the user's in the window where the conversation is open, and refuses it while the conversation
+waits for the user to approve a tool or answer a question; it closes the conversation in the window that shows it, and
+opens one no window shows in a window whose session list has it. --resume skips the checks above that find a Claude
+Code conversation's folder. A rename, close or resume request carries "source", the key's source id.
 
 A plain message, --rename, --take, --drop, --all, --new, --take-lead and --hand-over go through the shared functions in
 supervising.py, which Codex Plus's and OpenCode Agent Plus's supervisor tools call too. They make the checks above,
@@ -175,11 +179,9 @@ OPEN_WAIT_SECONDS = 50
 # it to take the message (20 seconds more). The script waits less, to stay inside a tool call's time; the window goes on.
 RESUME_WAIT_SECONDS = 110
 # Up to 5 seconds until a window's next pass takes the request, up to 6.5 more to find the steward's call, and about
-# 40 for Agent Plus's deliver() to settle.
+# 40 for Agent Plus's deliver() to settle; its closeConversation() takes about 30.
 OTHER_WAIT_SECONDS = 55
 TAIL_BYTES = 256 * 1024
-NO_ACTIONS = ("Not done: a supervisor can only send plain messages to %(label)s conversations and rename them; the user "
-              "closes or reopens one in %(label)s.")
 SUGGESTED = ('Not renamed: "%s" is kept as a suggestion for %s. Put it to the user once in your reply with the reason. If '
              "they agree, rename it with --rename %s --said-at <the time of their message>.")
 
@@ -369,18 +371,20 @@ def input_given():
         return False
 
 
-def resume_said(r, name, text):
-    """What a resume's answer says, and whether it was all done."""
+def resume_said(r, name, text, other=False):
+    """What a resume's answer says, and whether it was all done. For another agent's conversation (`other`), Agent Plus
+    chose the window, and the agent where in it the conversation opened."""
     outcome, reason = r.get("outcome", ""), r.get("reason") or r.get("outcome", "")
-    where = 'the VS Code window "%s"' % name if name else "a VS Code window"
+    where = "a VS Code window" if other else 'the VS Code window "%s"' % name if name else "a VS Code window"
+    place = "in %s" % where if other else "in an editor tab in %s" % where
     ticked = ticked_said(r)
     if outcome == "submitted":
-        return ("Opened: the conversation was opened in an editor tab in %s%s%s" % (where, (
+        return ("Opened: the conversation was opened %s%s%s" % (place, (
             ", and the message was typed into its input and sent as the user's message." if text else "."), ticked)), True
     if r.get("opened") is True:
         if outcome == "uncertain":
-            return "Opened in an editor tab in %s, but it is unclear whether the message was sent: %s.%s" % (where, reason, ticked), False
-        return "Opened in an editor tab in %s, but the message was not sent: %s.%s" % (where, reason, ticked), False
+            return "Opened %s, but it is unclear whether the message was sent: %s.%s" % (place, reason, ticked), False
+        return "Opened %s, but the message was not sent: %s.%s" % (place, reason, ticked), False
     if outcome == "uncertain":
         return "Unclear whether it was opened: %s" % reason, False
     return "Not done: %s" % reason, False
@@ -396,7 +400,7 @@ def read_input():
 
 
 USAGE = ("usage: steward-relay.py [--rename | --close [--confirmed] | --open [--temp] | --resume]"
-         " <session id or folder> [<plugin data directory>] < text\n"
+         " <session id, key or folder> [<plugin data directory>] < text\n"
          "       steward-relay.py --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n"
          "       steward-relay.py --suggest-title <session id or key> [<plugin data directory>] < title and reason\n"
          "       steward-relay.py --handoff [<plugin data directory>] < text\n"
@@ -404,7 +408,7 @@ USAGE = ("usage: steward-relay.py [--rename | --close [--confirmed] | --open [--
          "       steward-relay.py --hand-over <session id or key> [<plugin data directory>] < note\n"
          "       steward-relay.py --take | --drop <session id, key or title> [<plugin data directory>]\n"
          "       steward-relay.py --all | --new on|off [<plugin data directory>]\n"
-         "       steward-relay.py --archive <session id> [<session id> ...] [<plugin data directory>]\n"
+         "       steward-relay.py --archive <session id or key> [<session id or key> ...] [<plugin data directory>]\n"
          "       steward-relay.py --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]")
 
 
@@ -425,8 +429,11 @@ def archive(args):
     ids = []
     for n in names:
         sid = steward_table.managed_id(n)
-        if not sid or steward_table.is_other(sid):
-            print("Not done: %s is not a Claude Code session id." % n)
+        if not sid:
+            print("Not done: %s is neither a Claude Code session id nor a key." % n)
+            return 1
+        if steward_table.is_other(sid) and not steward_table.allowed(sid):
+            print("Not done: a supervisor cannot act on conversations of %s." % steward_table.label_of(sid))
             return 1
         if sid not in ids:
             ids.append(sid)
@@ -741,10 +748,6 @@ def main(argv):
     if other and not steward_table.allowed(target):
         print("Not done: a supervisor cannot send to conversations of %s." % steward_table.label_of(target))
         return 1
-    renaming = action == "--rename"
-    if other and action and not taking and not giving and not drafting and not renaming:
-        print(NO_ACTIONS % {"label": steward_table.label_of(target)})
-        return 1
     steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     if not SESSION_NAME.match(steward):
         print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from a Claude Code conversation."
@@ -774,7 +777,8 @@ def main(argv):
         if refused:
             print("Not done: %s" % refused)
             return 1
-    if resuming:
+    # Agent Plus finds the window that can open another agent's conversation.
+    if resuming and not other:
         found = windows(data)
         said, cwd = resume_check(data, target, table, found)
         if said:
@@ -792,6 +796,8 @@ def main(argv):
         request["term"] = steward_table.term_of(table, me if handing else target)
     if drafting:
         request["row"] = row
+    if other and action in ("--close", "--resume"):
+        request["source"] = steward_table.parse(target)[0]
     if confirmed:
         request["confirmed"] = True
     if temporary:
@@ -818,8 +824,8 @@ def main(argv):
             if resuming:
                 # `found` was read before the wait, so a window opened during it is looked for again.
                 named = lambda ws: next((w.get("name") or "(untitled)" for w in ws if w.get("pid") == r.get("window")), "")
-                name = named(found) or named(windows(data))
-                line, done = resume_said(r, name, text)
+                name = "" if other else named(found) or named(windows(data))
+                line, done = resume_said(r, name, text, other)
                 print(line)
                 return 0 if done else 1
             if handing:
@@ -856,6 +862,8 @@ def main(argv):
         if opening:
             print("Not done: no VS Code window whose first folder is that folder took the request. Run --windows to see the "
                   "open ones.")
+        elif other or drafting:
+            print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(data, me))
         elif resuming:
             print("Not done: no VS Code window whose first folder is its folder, %s, took the request. The open windows:" % cwd)
             for line in window_lines(windows(data)):
@@ -863,14 +871,16 @@ def main(argv):
         elif handing:
             print("Not done: no VS Code window showing its lead supervisor took the request." + old_build(data, target)
                   + NOT_HANDED)
-        elif other or drafting:
-            print("Not done: no VS Code window showing this supervisor conversation took the request." + old_build(data, me))
         else:
             older = old_build(data, target)
             print("Not done: no VS Code window that shows that conversation took the request."
                   + (older or " If no window has it open, --resume opens it."))
     except OSError:
-        if resuming:
+        if resuming and other:
+            print("Still opening: the VS Code window showing this supervisor conversation took the request, and Agent Plus is "
+                  "opening the conversation; a long one can take a few minutes to load, and %s. Check later with "
+                  "steward-peek.py %s whether it is open." % ("the message is sent once it has" if text else "nothing more is needed", target))
+        elif resuming:
             taker = taken_by(directory, rid)
             name = next((w.get("name") or "(untitled)" for w in windows(data) if str(w.get("pid")) == taker), "")
             print('Still opening: %s took the request and is opening the conversation; a long one can take a few minutes '

@@ -4460,6 +4460,56 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await src('return src.removeSupervisor();');
   });
 
+  /* Closing, reopening and archiving another agent's conversation (docs/protocol.md, closeConversation(),
+     resumeConversation() and archive()), called through the interface as a Claude Code Plus window calls them for a
+     supervisor's --close, --resume and --archive of a Codex conversation. */
+  await step('conversation-actions', async () => {
+    needs('first-start');
+    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-plus").exports.agentPlus;';
+    const core = (name, arg) => call(`${API} return api.${name}(arg);`, arg);
+    const T = { busy: 'Busy conversation', idle: 'Idle conversation', stored: 'Stored conversation', old: 'Old conversation' };
+    const WORDS = 'Carry on with the parser, then run the tests again.';
+    await src('return src.closeAll();');
+    await src('return src.configure({ canDeliver: "tabs", outcome: { outcome: "submitted" }, answers: [] });');
+    await conversations([conv('act-busy', T.busy, 'working', 'working'), conv('act-idle', T.idle, 'idle', 'stopped'),
+      conv('act-stored', T.stored, 'idle', 'stopped', false, { running: false }), conv('act-old', T.old, 'idle', 'stopped', false, { running: false })]);
+    await openConv('act-busy');
+    await openConv('act-idle');
+    await showSessions('agentPlus.sessions');
+    check(!!await slWait((r) => Object.values(T).every((t) => !!slFind(r, t))), 'the four conversations of this step are in the session list', await slRows().catch(() => null));
+    const tabsOpen = async () => (await src('return src.tabs();')).sort();
+    const idle = await core('closeConversation', { sourceId: 'codex', sessionId: 'act-idle' });
+    const afterIdle = await tabsOpen();
+    check(!!idle && idle.outcome === 'closed' && idle.reason === '' && !afterIdle.includes('act-idle') && afterIdle.includes('act-busy'),
+      'closeConversation() closes the tab of a conversation at rest, and only that one', { idle, afterIdle });
+    const busy = await core('closeConversation', { sourceId: 'codex', sessionId: 'act-busy' });
+    check(!!busy && busy.outcome === 'busy' && busy.reason === 'it is working' && (await tabsOpen()).includes('act-busy'),
+      'a working conversation is not closed without confirmed, and the reason says it is working', busy);
+    const forced = await core('closeConversation', { sourceId: 'codex', sessionId: 'act-busy', confirmed: true });
+    check(!!forced && forced.outcome === 'closed' && !(await tabsOpen()).includes('act-busy'), 'with confirmed it is closed', forced);
+    const again = await core('closeConversation', { sourceId: 'codex', sessionId: 'act-busy' });
+    check(!!again && again.outcome === 'notShown', 'once it is closed no window shows it, and closing it again says so', again);
+    const resumed = await core('resumeConversation', { sourceId: 'codex', sessionId: 'act-stored', text: WORDS, title: T.stored });
+    const typed = await src('return src.state.answers;');
+    check(!!resumed && resumed.outcome === 'submitted' && resumed.opened === true && (await tabsOpen()).includes('act-stored')
+      && typed.some((a) => a.sessionId === 'act-stored' && a.text === WORDS),
+    'resumeConversation() opens a conversation no window shows in a tab here and, once it can take messages, sends it the text', { resumed, typed });
+    const twice = await core('resumeConversation', { sourceId: 'codex', sessionId: 'act-stored', text: WORDS });
+    check(!!twice && twice.outcome === 'alreadyOpen' && twice.opened === false && (await src('return src.state.answers;')).length === typed.length,
+      'resuming it again finds it open and sends nothing', twice);
+    await look('conversation-actions-resumed', { expect: `The editor area, with the stand-in conversation tab "${T.stored}" in front and its page headed "${T.stored}". `
+      + `No tab is titled "${T.busy}" or "${T.idle}". Tabs left from earlier steps may be beside it.` }, page.locator('#workbench\\.parts\\.editor'));
+    const archived = await core('archive', { sourceId: 'codex', sessionIds: ['act-old'] });
+    check(Array.isArray(archived) && archived.length === 1 && archived[0].sessionId === 'act-old' && archived[0].outcome === 'archived',
+      'archive() archives a Codex conversation', archived);
+    check(!!await slWait((r) => !!slFind(r, T.old, 'archived')), 'and the session list moves it to Archived', await slRows().catch(() => null));
+    await slOpen('Archived');
+    await look('conversation-actions-archived', { expect: `The session list in the side bar, its ARCHIVED section open with "${T.old}" among its rows. `
+      + `"${T.stored}", "${T.busy}" and "${T.idle}" are in a section above it, "${T.stored}" with the solid stripe of a conversation shown in this window. `
+      + 'Rows that earlier steps archived may be listed under ARCHIVED too.' }, sidebarBox());
+    await src('return src.closeAll();');
+  });
+
   /* A later version of this extension is installed while the window runs an earlier one, first by the window's own
      install command, as the Extensions view and Install from VSIX do, then from the command line of the VS Code that
      runs it. The editor neither restarts the extension nor tells it, so the extension shows a notice that the window

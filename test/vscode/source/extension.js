@@ -167,9 +167,19 @@ function activate(context) {
       return { sessions: all.slice(from, from + limit), cursor: from + limit < all.length ? String(from + limit) : null };
     },
     onDidChangeSessions: changed.event,
-    sessionActions: { open: ['tab'], create: ['tab'], rename: true, delete: true, own: [{ id: 'goal.pause', title: 'Pause Goal' }] },
+    sessionActions: { open: ['tab'], create: ['tab'], rename: true, delete: true, close: true, own: [{ id: 'goal.pause', title: 'Pause Goal' }] },
     runSessionAction: async (action, ids, args) => {
       state.calls.push([action, ids, args]);
+      /* Closes the conversation's tab in this window; the conversation stays in the list. */
+      if (action === 'close') {
+        const results = ids.map((id) => {
+          const p = panels.get(id);
+          if (!p) return { sessionId: id, outcome: 'refused', reason: 'it is not shown in this window' };
+          p.dispose();
+          return { sessionId: id, outcome: 'done' };
+        });
+        return { results };
+      }
       if (action === 'create') {
         const id = `made-${++state.made}`;
         list.set(id, { sessionId: id, title: `New conversation ${state.made}`, state: 'idle', activity: 'stopped', running: false, lastActiveAt: Date.now(),
@@ -277,9 +287,14 @@ function activate(context) {
     listSessions: async () => ({ sessions: [...m.values()].map((c) => Object.assign(sessionDefaults(c), c)), cursor: null }),
     importSessions: async () => st.imported,
     onDidChangeSessions: ev.event,
-    sessionActions: { open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: true, delete: true, own: [] },
+    sessionActions: { open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: true, delete: true, close: true, own: [] },
     runSessionAction: async (action, ids, args) => {
       st.calls.push([action, ids, args]);
+      /* Its conversations are shown in the sidebar only, which a close leaves alone (docs/protocol.md, Actions). */
+      if (action === 'close') {
+        return { results: ids.map((x) => ({ sessionId: x, outcome: 'refused', reason: st.sidebar.includes(x) ? 'it is shown in the sidebar here, and only an editor tab can be closed'
+          : 'it is not shown in this window' })) };
+      }
       if (action === 'open' && args.where === 'sidebar') st.sidebar = ids.slice();
       if (action === 'delete') for (const x of ids) m.delete(x);
       if (action === 'rename') for (const x of ids) if (m.get(x)) m.get(x).title = String(args.title);

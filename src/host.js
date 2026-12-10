@@ -161,6 +161,18 @@ function start(context, log, opts = {}) {
       return Promise.resolve(views.answerDraft(target)).catch((e) => Object.freeze({ outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }));
     } catch (e) { return no(String((e && e.message) || e).slice(0, 200)); }
   };
+  /* closeConversation({ sourceId, sessionId, confirmed }) and resumeConversation({ sourceId, sessionId, text, title, cwd })
+     resolve to a frozen result and never reject (docs/protocol.md); `none(reason)` is the result when nothing is done. */
+  const viewsDo = (name, target, none) => {
+    if (closing) return Promise.resolve(none('this window is closing'));
+    if (!host.trusted()) return Promise.resolve(none(`Agent Plus ${name === 'closeConversation' ? 'closes' : 'opens'} nothing in Restricted Mode`));
+    try {
+      if (!views || typeof views[name] !== 'function') return Promise.resolve(none('nothing in this window uses Agent Plus'));
+      return Promise.resolve(views[name](target)).catch((e) => none(String((e && e.message) || e).slice(0, 200), 'failed'));
+    } catch (e) { return Promise.resolve(none(String((e && e.message) || e).slice(0, 200), 'failed')); }
+  };
+  const closeTo = (target) => viewsDo('closeConversation', target, (reason, outcome = 'refused') => Object.freeze({ outcome, reason }));
+  const resumeTo = (target) => viewsDo('resumeConversation', target, (reason, outcome = 'refused') => Object.freeze({ outcome, reason, opened: false }));
   const confirm = confirmRequest.create({ registry, trusted: () => host.trusted(), closing: () => closing, say });
   /* Asks only a source registered in this window; anything but an absolute path comes back as ''. */
   const planPathOf = (a, b) => {
@@ -483,7 +495,7 @@ function start(context, log, opts = {}) {
     version: core.version,
     protocol: core.protocol,
     accepts: core.accepts.slice(),
-    features: sources.FEATURES.concat('sessionList', 'archive', 'rename', 'temporary', 'answerDraft'),
+    features: sources.FEATURES.concat('sessionList', 'archive', 'rename', 'temporary', 'answerDraft', 'closeConversation', 'resumeConversation'),
     registerSource(source) {
       let r;
       try { r = register(source); } catch (e) { r = { accepted: false, code: sources.REFUSED.failed, reason: String((e && e.message) || e), registration: null }; }
@@ -501,6 +513,10 @@ function start(context, log, opts = {}) {
     deliver: deliverTo,
     /* With 'answerDraft'. */
     answerDraft: answerDraftTo,
+    /* With 'closeConversation': closes the editor tab of a conversation in the window that shows it. */
+    closeConversation: closeTo,
+    /* With 'resumeConversation': opens a conversation no window shows, in the window that can, and sends it `text`. */
+    resumeConversation: resumeTo,
     /* With 'confirmRequest' (src/confirm-request.js). */
     confirmRequest: (sourceId, sessionId, kind, text, details) => confirm(sourceId, sessionId, kind, text, details),
     /* With 'planPathOf'. */
