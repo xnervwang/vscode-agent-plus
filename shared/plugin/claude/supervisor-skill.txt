@@ -441,8 +441,8 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
    folder with each other supervisor's work plan summary and folder.
 
 2. If the conversation's title, messages, or folder names another supervisor's project, feature, or folder,
-   and no second supervisor's summary fits, move the conversation yourself, without asking the user. Use an
-   existing supervisor as the target. Give the reason in the here-document:
+   and no second supervisor's summary fits, move the conversation yourself with `--auto` (below), without
+   asking the user. Use an existing supervisor as the target. Give the reason in the here-document:
 
    ```bash
    python3 <this plugin>/hooks/steward-relay.py --transfer <target session id> --auto <session id or key> <<'EOF'
@@ -466,9 +466,8 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
    conversations to another supervisor" says for an existing target. Close your own rows about it as dropped
    and name the target.
 
-If no other supervisor fits or you cannot tell where the conversation belongs, leave it on your list and say
-nothing to the user. Raise each conversation only once: after you have moved it or asked the user about it, do
-not raise the move again.
+If you cannot recommend any other supervisor, leave it on your list and say nothing to the user. Raise each
+conversation only once: after you have moved it or asked the user about it, do not raise the move again.
 
 === leading-intro
 While you observe a conversation, read it and report on it as the rules above say, and do nothing else to it. When the
