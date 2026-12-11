@@ -38,6 +38,9 @@
     python3 steward-relay.py --new on|off [<plugin data directory>]
     python3 steward-relay.py --archive <session id or key> [<session id or key> ...] [<plugin data directory>]
     python3 steward-relay.py --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]
+    python3 steward-relay.py --transfer <session id> --auto <session id or key> [<plugin data directory>] <<'EOF'
+    <why it belongs to that supervisor, in a sentence or two>
+    EOF
     python3 steward-relay.py --draft <session id or key> <row> [<plugin data directory>] <<'EOF'
     <the answer you suggest, worded as the user would send it>
     EOF
@@ -132,6 +135,13 @@ conversation, then a line saying the target leads the moved conversations. It ex
 Code Plus sends the target one notice listing the moved conversations. The target's first message to each starts with a
 line saying this steward handed it over at the user's request.
 
+--transfer <target> --auto <session id or key> moves one conversation without the user's request: one that this steward's
+"New conversations" switch added to its list and that the user has not ticked, unticked or moved since (steward_table.py,
+"byNew"), to a target that is already a steward. The reason, read from standard input, goes to the window with the
+request (`auto`, `text`), and no --said-at is taken. The script refuses before writing a request when the conversation is
+not one of those, when the target is no steward or when no reason is given; the window checks again, and the first line
+the target's first message carries says that this steward moved it on its own judgment, with the reason.
+
 --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
 VS Code window that shows this steward to put it in Agent Plus's Answer view as a draft for the question on that row,
 given by its number in the conversation's work plan, such as 3 or 2.1. It prints the window's reply and exits 0 only if
@@ -193,6 +203,8 @@ ROW = re.compile(r"^[0-9]+(\.[0-9]+)*$")
 # Agent Plus archives at most this many in one call.
 ARCHIVE_MAX = 50
 TRANSFER_MAX = steward_table.MAX_MANAGED
+# The reason an --auto transfer gives, as much of it as the window passes on.
+MAX_REASON = 500
 LIST = ("--take", "--drop", "--all", "--new")
 SWITCHES = ("--all", "--new")
 # Each takes the next argument.
@@ -409,7 +421,8 @@ USAGE = ("usage: steward-relay.py [--rename | --close [--confirmed] | --open [--
          "       steward-relay.py --take | --drop <session id, key or title> [<plugin data directory>]\n"
          "       steward-relay.py --all | --new on|off [<plugin data directory>]\n"
          "       steward-relay.py --archive <session id or key> [<session id or key> ...] [<plugin data directory>]\n"
-         "       steward-relay.py --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]")
+         "       steward-relay.py --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]\n"
+         "       steward-relay.py --transfer <session id> --auto <session id or key> [<plugin data directory>] < reason")
 
 
 def gone(args):
@@ -507,9 +520,13 @@ def said_at(text):
 
 def transfer(args):
     """--transfer, as the paragraph about it at the top of this file says."""
-    rest, at, i = [], 0, 0
+    rest, at, i, auto = [], 0, 0, False
     while i < len(args):
         a = args[i]
+        if a == "--auto":
+            auto = True
+            i += 1
+            continue
         if a == "--said-at":
             if i + 1 >= len(args) or at:
                 print(USAGE)
@@ -530,6 +547,14 @@ def transfer(args):
     target = steward_table.managed_id(rest[0])
     if not target or steward_table.is_other(target):
         print("Not done: %s is not a Claude Code session id; only a Claude Code conversation can be a supervisor." % rest[0])
+        return 1
+    if auto and (at or len(rest) != 2):
+        print("Not done: --auto moves one conversation, named on the command line, without --said-at; give the reason in a "
+              "here-document.")
+        return 2
+    reason = (read_input() if not sys.stdin.isatty() else "") if auto else ""
+    if auto and not reason:
+        print("Not done: --auto needs the reason the conversation belongs to that supervisor, in a here-document.")
         return 1
     names = rest[1:] or (read_input().split() if not sys.stdin.isatty() else [])
     steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
@@ -555,12 +580,18 @@ def transfer(args):
         print("Not done: %d conversations were named; give at most %d at a time." % (len(keys), TRANSFER_MAX))
         return 1
     table = stewards_table(data)
+    if auto and target not in table:
+        print("Not done: %s is not a supervisor; --auto moves a conversation only to a supervisor that already is one." % target)
+        return 1
+    joined = steward_table.by_new(table, me) if auto else []
     refused = []
     for key in keys:
         lead = steward_table.lead_of(table, key)
         why = "it is the target" if key == target else "it is a supervisor" if key in table \
             else "it is not on your list" if not steward_table.manages(table, me, key) \
-            else "it is led by %s; you observe it" % steward_table.name_of(table, lead) if lead and lead != me else ""
+            else "it is led by %s; you observe it" % steward_table.name_of(table, lead) if lead and lead != me \
+            else ("it did not join your list through New conversations, or the user ticked, unticked or moved it since; "
+                  "only the user's request moves it") if auto and key not in joined else ""
         refused.append((key, why))
     for key, why in refused:
         if why:
@@ -572,7 +603,8 @@ def transfer(args):
     directory = os.path.join(data, RELAY_DIR)
     request_file, result = write_request(directory, {
         "id": str(uuid.uuid4()), "action": "transfer", "to": target, "ids": keys, "text": "", "steward": me,
-        "saidAt": at, "terms": {key: steward_table.term_of(table, key) for key in keys}, "at": int(time.time() * 1000)})
+        "saidAt": at, "terms": {key: steward_table.term_of(table, key) for key in keys}, "at": int(time.time() * 1000),
+        **({"auto": True, "text": reason[:MAX_REASON]} if auto else {})})
     deadline = time.time() + WAIT_SECONDS
     while time.time() < deadline:
         if os.path.exists(result):

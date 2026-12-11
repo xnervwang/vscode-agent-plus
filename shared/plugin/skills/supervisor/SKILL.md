@@ -177,6 +177,10 @@ another supervisor that manages it becomes its lead, one open in a window first;
 
 {{moving}}
 
+## Conversations that New conversations brought
+
+{{new-routing}}
+
 ## Leading and observing
 
 {{leading-intro}}
