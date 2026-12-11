@@ -224,7 +224,8 @@ conversations move only at the user's request, as "Moving conversations to anoth
    feature, or folder, even when the match is partial or two supervisors could fit. Ask in one sentence and
    tell the user where they can move it: "Would you move '<title>' to '<supervisor title>' in the Supervisor
    panel since it looks like work for that supervisor?" Put the question in your work plan as a row waiting on
-   the user. If you cannot recommend any other supervisor, leave it on your list and say nothing to the user.
+   the user. If you cannot recommend any other supervisor, leave the conversation on your list and say nothing
+   to the user.
 
 3. When the conversation moves, follow the notice asking you to hand it over, as "Moving conversations to
    another supervisor" says.
