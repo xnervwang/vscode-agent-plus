@@ -138,8 +138,8 @@ line saying this steward handed it over at the user's request.
 --transfer <target> --auto <session id or key> moves one conversation on this steward's "byNew" list (steward_table.py)
 to a target that is already a steward, without the user's request. It reads the reason from standard input and sends it
 with the request (`auto`, `text`); it takes no --said-at. The script refuses before writing a request when the
-conversation is not on that list, when the target is not a steward or when no reason is given. The window checks again. The
-target's first message to the moved conversation starts with a line saying that this steward moved it on its own
+conversation is not on that list, when the target is not a steward or when no reason is given. The window checks again.
+The target's first message to the moved conversation starts with a line saying that this steward moved it on its own
 judgment, and why.
 
 --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
