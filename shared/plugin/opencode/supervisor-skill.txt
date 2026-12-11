@@ -217,8 +217,8 @@ conversation in the panel or asked you to take it, do not suggest a move under t
 conversations move only at the user's request, as "Moving conversations to another supervisor" says.
 
 1. For each conversation the note says the switch added, use `supervise_peek` with `said` set to true, as
-   "Reading a conversation" says. Read the user's first messages. Compare the title, first messages, and
-   folder with each other supervisor's work plan summary and folder.
+   "Reading a conversation" says. Read the user's messages. Compare the title, the messages, and the folder
+   with each other supervisor's work plan summary and folder.
 
 2. Recommend a move if the conversation's title, messages, or folder points to another supervisor's project,
    feature, or folder, even when the match is partial or two supervisors could fit. Ask in one sentence and
