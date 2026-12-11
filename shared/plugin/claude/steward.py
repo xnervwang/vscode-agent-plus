@@ -128,7 +128,7 @@ TOLD_NOTE = "This note was left for you while no window had this conversation op
 JOINED = "joined through New conversations"
 ROUTE_NEW = ("The New conversations switch added these to your list since your previous turn: %s. Check whether each belongs to one of "
              "the other supervisors below, as the supervisor skill's \"Conversations added by the New conversations switch\" says.")
-NO_OTHERS = "No other supervisor is in the Supervisor panel, so it stays with you."
+NO_OTHERS = "No other supervisor is in the Supervisor panel, so these stay with you."
 NO_SUMMARY = "its plan has no summary"
 MAX_SUMMARY = 400
 MAX_ROUTED = 200
@@ -376,7 +376,7 @@ def folder_of(sid):
 
 
 def summary_of(directory, key):
-    """The summary from supervisor `key`'s plan ("brief"), or "" for another agent's supervisor, whose plan is not in `directory`."""
+    """The summary from supervisor `key`'s plan ("brief"), or "" for another agent's supervisor."""
     if steward_table.is_other(key):
         return ""
     try:
@@ -535,7 +535,7 @@ def turn_text(sid, directory, own=None, record=True):
         text += "\n" + route
     kept = {"states": {m: now.get(m, STOPPED) for m in ids}, "digest": digest, "compacted": compacted, "skill": version,
             "roles": {m: roles[m][0] for m in ids}}
-    # Only keys still on "byNew" are kept, so the file stays small; one that left it is never offered again.
+    # Only keys still on "byNew" are kept, so the file stays small; a key that left it is never offered again.
     offered = sorted((routed | set(fresh)) & joined)[:MAX_ROUTED]
     if offered:
         kept["routed"] = offered

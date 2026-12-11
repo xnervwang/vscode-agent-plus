@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Conversations that a supervisor's "New conversations" switch added ("byNew" in stewards.json): steward_table.py
- * reads them; steward.py marks them in the list and names each once in a note that also lists the other supervisors;
+ * reads them; steward.py marks them and names each once;
  * steward-relay.py --transfer --auto moves one of them without the user's request.
  */
 const cp = require('child_process');
@@ -94,7 +94,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     const d = world([N1], { others: false });
     const text = String(turn(d));
-    eq(text.split('\n').filter((l) => l.startsWith(JOINED)).map((l) => l.endsWith('No other supervisor is in the Supervisor panel, so it stays with you.')),
+    eq(text.split('\n').filter((l) => l.startsWith(JOINED)).map((l) => l.endsWith('No other supervisor is in the Supervisor panel, so these stay with you.')),
       [true], 'with no other supervisor, the note says the conversation stays with this one');
   }
 

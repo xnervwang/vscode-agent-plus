@@ -210,7 +210,7 @@ switch added. Only the first turn after it joins has a note that starts
 `The New conversations switch added these to your list since your previous turn:` and names the conversation
 by session id or key, with its folder when known. Below that line, the note lists each other supervisor the
 same way, with its title and the summary from its own work plan. If there is no other supervisor, the note
-says the conversation stays with you.
+says the conversations stay with you.
 
 You cannot move conversations yourself. The user moves them in the Supervisor panel. If the user ticked a
 conversation in the panel or asked you to take it, do not suggest a move under this section. Those
