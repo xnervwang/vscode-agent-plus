@@ -423,9 +423,9 @@ conversation's project.
 In the list you get at the start of each turn, `joined through New conversations` marks a conversation the
 switch added. Only the first turn after it joins has a note that starts
 `The New conversations switch added these to your list since your previous turn:` and names the conversation
-by session id or key, with its folder when known. Below that line, the note lists each other supervisor the
-same way, with its title and the summary from its own work plan. If there is no other supervisor, the note
-says the conversations stay with you.
+by session id or key, with its folder when known. Below that line, the note lists each other supervisor by
+session id or key, with its folder when known, its title, and the summary from its own work plan. If there is
+no other supervisor, the note says the conversations stay with you.
 
 If the user ticked a conversation in the Supervisor panel, asked you to take it, or had you open it with
 `--open` or `--resume`, do not suggest or start a move under this section. Move it only when the user asks, as
@@ -440,9 +440,9 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
    The command prints the user's last five messages, oldest first. Compare the title, the messages, and the
    folder with each other supervisor's work plan summary and folder.
 
-2. If any of these names another supervisor's project, feature, or folder, and no second supervisor's summary
-   fits, move the conversation yourself, without asking the user. Use an existing supervisor as the target.
-   Give the reason in the here-document:
+2. If the conversation's title, messages, or folder names another supervisor's project, feature, or folder,
+   and no second supervisor's summary fits, move the conversation yourself, without asking the user. Use an
+   existing supervisor as the target. Give the reason in the here-document:
 
    ```bash
    python3 <this plugin>/hooks/steward-relay.py --transfer <target session id> --auto <session id or key> <<'EOF'
@@ -468,7 +468,7 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
 
 If no other supervisor fits or you cannot tell where the conversation belongs, leave it on your list and say
 nothing to the user. Raise each conversation only once: after you have moved it or asked the user about it, do
-not bring it up again.
+not raise the move again.
 
 === leading-intro
 While you observe a conversation, read it and report on it as the rules above say, and do nothing else to it. When the
