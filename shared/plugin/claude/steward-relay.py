@@ -549,8 +549,7 @@ def transfer(args):
         print("Not done: %s is not a Claude Code session id; only a Claude Code conversation can be a supervisor." % rest[0])
         return 1
     if auto and (at or len(rest) != 2):
-        print("Not done: --auto moves one conversation, named on the command line, without --said-at; give the reason in a "
-              "here-document.")
+        print("Not done: --auto takes exactly one conversation and no --said-at.")
         return 2
     reason = (read_input() if not sys.stdin.isatty() else "") if auto else ""
     if auto and not reason:

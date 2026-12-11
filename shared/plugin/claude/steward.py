@@ -390,8 +390,7 @@ def summary_of(directory, key):
 
 
 def route_note(table, sid, ids, roles, names, directory, routed):
-    """(the note on the conversations in `fresh`, with the other supervisors and their summaries; `fresh`). turn_text
-    records those keys, so each is named once."""
+    """turn_text records the keys this returns, so each conversation is named once."""
     fresh = [m for m in steward_table.by_new(table, sid) if m in ids and roles.get(m, ("",))[0] == "lead" and m not in routed]
     if not fresh:
         return "", []

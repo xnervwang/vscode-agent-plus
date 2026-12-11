@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Conversations that a supervisor's "New conversations" switch added ("byNew" in stewards.json): steward_table.py
- * reads them, steward.py marks their lines and names each one once, with the other supervisors and the summaries of
- * their plans, and steward-relay.py --transfer --auto moves one of them without the user's request.
+ * reads them; steward.py marks them in the list and names each once in a note that also lists the other supervisors;
+ * steward-relay.py --transfer --auto moves one of them without the user's request.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -140,7 +140,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([moved.code, moved.out, moved.asked.length, r.action, r.to, r.ids, r.auto, r.text, r.saidAt],
       [0, [`Moved: "Engine export test" (${N1}).`, `"PE supervisor" (${PE}) leads them now; it was sent one notice listing them.`],
         1, 'transfer', PE, [N1], true, why, 0],
-      '--transfer --auto writes a single request with auto set, the reason in text and saidAt 0');
+      '--transfer --auto writes a single request');
     const runs = await Promise.all([
       relay(d, ['--transfer', PE, '--auto', T1], { input: 'It looks like PE work.\n' }),
       relay(d, ['--transfer', PE, '--auto', N1, N2], { input: 'Both.\n' }),
@@ -150,12 +150,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq(runs.map((x) => [x.code, x.out[0], x.asked.length]), [
       [1, `Not moved: "Ticked by the user" (${T1}): it did not join your list through New conversations, or the user ticked, unticked `
         + 'or moved it since; move it only at the user\'s request.', 0],
-      [2, 'Not done: --auto moves one conversation, named on the command line, without --said-at; give the reason in a here-document.', 0],
-      [2, 'Not done: --auto moves one conversation, named on the command line, without --said-at; give the reason in a here-document.', 0],
+      [2, 'Not done: --auto takes exactly one conversation and no --said-at.', 0],
+      [2, 'Not done: --auto takes exactly one conversation and no --said-at.', 0],
       [1, 'Not done: --auto needs a reason, in a here-document.', 0],
       [1, `Not done: ${NOBODY} is not a supervisor.`, 0]],
-    '--auto writes no request for a conversation the user ticked, for more than one conversation, with --said-at, without '
-      + 'a reason, or to a target that is no supervisor');
+    '--auto writes no request in any of these cases');
   }
 
   /* The skill section for each kind of supervisor. */
