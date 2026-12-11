@@ -177,7 +177,7 @@ another supervisor that manages it becomes its lead, one open in a window first;
 
 {{moving}}
 
-## Conversations that New conversations brought
+## Conversations added by the New conversations switch
 
 {{new-routing}}
 

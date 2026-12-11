@@ -226,8 +226,7 @@ class Table(dict):
 
 
 def by_new(table, sid):
-    """The conversations steward `sid` may move without the user's request: those its "New conversations" switch added
-    and the user has not ticked, unticked or moved since ("byNew")."""
+    """Steward `sid`'s "byNew" list (see the top of this file)."""
     e = table.get(sid) if table else None
     return list(e.get("byNew") or []) if e else []
 

@@ -417,32 +417,33 @@ When the user asks you here to move conversations, handle the move yourself, whe
 
 === new-routing
 While your "New conversations" switch is on, you manage every conversation that starts after you turn it on,
-except supervisors. This is how most new conversations reach your list, even when another supervisor works
-on the project.
+except supervisors. This is how most new conversations reach your list, even when another supervisor works on
+that conversation's project.
 
 In the list you get at the start of each turn, `joined through New conversations` marks a conversation the
 switch added. Only the first turn after it joins has a note that starts
-`Joined your list through New conversations since your previous turn:` and names the conversation by session
-id or key, with its folder when known. Below it, the note lists each other supervisor's title, session id,
-folder when known, and summary from its own work plan. The summary says what work that supervisor manages.
-If there is no other supervisor, the note says the conversation stays with you.
+`The New conversations switch added these to your list since your previous turn:` and names the conversation
+by session id or key, with its folder when known. Below that line, the note lists each other supervisor's
+title, session id, folder when known, and summary from its own work plan. If there is no other supervisor,
+the note says the conversation stays with you.
 
 Keep the user's choices. If the user ticked a conversation in the Supervisor panel, asked you to take it, or
 had you open it with `--open` or `--resume`, do not suggest or start a move under this section. Move it only
 when the user asks, as "Moving conversations to another supervisor" says.
 
-1. For each conversation named in the note, read the user's first messages. Run:
+1. For each conversation the note says the switch added, read the user's first messages. Run:
 
    ```bash
    python3 <this plugin>/hooks/steward-peek.py --said <session id or key>
    ```
 
-   The command prints the user's messages oldest first. Compare the title, first messages, and folder with
-   each other supervisor's work plan summary and folder.
+   The command prints the user's last five messages, oldest first; in a conversation that has just started,
+   these are its first ones. Compare the title, first messages, and folder with each other supervisor's work
+   plan summary and folder.
 
 2. If the title, first message, or folder names another supervisor's project, feature, or folder, and no
-   other supervisor's summary fits, move the conversation. Use an existing supervisor as the target. Do not
-   open a supervisor for this. Give the reason in the here-document:
+   second supervisor's summary fits, move the conversation yourself, without asking the user. Use an existing
+   supervisor as the target. Do not open a supervisor for this. Give the reason in the here-document:
 
    ```bash
    python3 <this plugin>/hooks/steward-relay.py --transfer <target session id> --auto <session id or key> <<'EOF'
@@ -453,23 +454,23 @@ when the user asks, as "Moving conversations to another supervisor" says.
    `--auto` takes exactly one conversation and no `--said-at`. The window accepts it only if you lead the
    conversation, the switch added it, and the user has not ticked, unticked, or moved it since. As with any
    `--transfer`, the window prints `Moved:` or `Not moved:` with a reason. On `Moved:`, tell the user in one
-   sentence which conversation you moved, to which supervisor, and why. Neither supervisor then counts it as
-   a conversation the switch added, so it cannot move again on a supervisor's own judgment. On `Not moved:`,
-   do not retry the command.
+   sentence which conversation you moved, to which supervisor, and why. After the move, neither supervisor can
+   use `--auto` on that conversation again. Move it again only if the user asks. On `Not moved:`, do not retry
+   the command.
 
 3. If you recommend a supervisor but the match is partial or two supervisors could fit, ask the user in one
-   sentence: "'<title>' looks like work for '<supervisor title>'. Move it there?" Use the same question if
-   the window refused the move and you still recommend it. Put the question in your work plan as a row
-   waiting on the user. If the user says yes, follow "Moving conversations to another supervisor" and use
-   `--transfer` without `--auto`. The user's yes is the request that `--transfer` needs.
+   sentence: "'<title>' looks like work for '<supervisor title>'. Move it there?" Use the same question if the
+   window refused the move and you still recommend it. Put the question in your work plan as a row waiting on
+   the user. If the user says yes, take the yes as the user's request and follow "Moving conversations to
+   another supervisor", using `--transfer` without `--auto`.
 
-4. After a move, use SendMessage to send the target your work plan rows about the conversation, as
-   "Moving conversations to another supervisor" says for an existing target. Close your own rows about it as
-   dropped and name the target.
+4. After a move, use SendMessage to send the target your work plan rows about the conversation, as "Moving
+   conversations to another supervisor" says for an existing target. Close your own rows about it as dropped
+   and name the target.
 
 If no other supervisor fits or you cannot tell where the conversation belongs, leave it on your list and say
-nothing to the user. Move or ask only once per conversation. If the user says to keep it or moves it back,
-leave it alone and do not raise it again.
+nothing to the user. Raise each conversation only once: after you have moved it or asked the user about it, do
+not bring it up again. If the user says to keep it or moves it back, leave it alone and do not raise it again.
 
 === leading-intro
 While you observe a conversation, read it and report on it as the rules above say, and do nothing else to it. When the

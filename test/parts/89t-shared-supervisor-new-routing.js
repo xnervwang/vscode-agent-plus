@@ -14,7 +14,7 @@ const path = require('path');
 
 const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
 const SUP = S(1), PE = S(2), N1 = S(4), N2 = S(5), T1 = S(6), N3 = S(7), NOBODY = S(9), CODEX = 'codex:thr-docs';
-const JOINED = 'Joined your list through New conversations since your previous turn:';
+const JOINED = 'The New conversations switch added these to your list since your previous turn:';
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
@@ -65,7 +65,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       [[N1, N2], [], []], 'byNew keeps only conversations on the supervisor\'s own list, and is empty for a supervisor without one');
   }
 
-  /* The list marks them, and names each new one once with the other supervisors and their summaries. */
+  /* The list and the note at the start of a turn. */
   {
     const d = world([N1, N2]);
     const first = turn(d);
@@ -80,16 +80,16 @@ module.exports = async ({ eq, note, tmp, root }) => {
       lineOf(first, T1).includes('joined through New conversations'), note(first)],
     [true, true, false, [
       `${JOINED} "Engine export test" (${N1}, in /work/pe-engine); "Lunch menu" (${N2}). Check whether each belongs to one of the other `
-        + 'supervisors below, as the supervisor skill\'s "Conversations that New conversations brought" says.',
+        + 'supervisors below, as the supervisor skill\'s "Conversations added by the New conversations switch" says.',
       `- "PE supervisor" (${PE}): Parallel export: engine changes, export tests and benchmarks.`,
       `- "Docs helper" (${CODEX}): its plan has no summary`]],
     'the lines of conversations the switch added say so, and the first turn names them, with a folder where known, followed by '
       + 'each other supervisor and the summary of its plan');
     eq([note(second), note(third).slice(0, 1), lineOf(fourth, N1).includes('joined through New conversations'), note(fourth), note(listed)],
       [[], [`${JOINED} "Another new one" (${N3}). Check whether each belongs to one of the other supervisors below, as the supervisor `
-        + 'skill\'s "Conversations that New conversations brought" says.'], false, [], []],
-      'each conversation is named once: not on the next turn, a newer one alone when it joins, none once the user ticked it, '
-        + 'and none in the list a tool asks for');
+        + 'skill\'s "Conversations added by the New conversations switch" says.'], false, [], []],
+      'the note names a conversation only on the first turn after it joins: not again, not once the user ticked it, and '
+        + 'not in the list a tool asks for');
   }
   {
     const d = world([N1], { others: false });
@@ -140,7 +140,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([moved.code, moved.out, moved.asked.length, r.action, r.to, r.ids, r.auto, r.text, r.saidAt],
       [0, [`Moved: "Engine export test" (${N1}).`, `"PE supervisor" (${PE}) leads them now; it was sent one notice listing them.`],
         1, 'transfer', PE, [N1], true, why, 0],
-      '--transfer --auto writes one request for one conversation the switch added, with auto and the reason and no user message');
+      '--transfer --auto writes a single request with auto set, the reason in text and saidAt 0');
     const runs = await Promise.all([
       relay(d, ['--transfer', PE, '--auto', T1], { input: 'It looks like PE work.\n' }),
       relay(d, ['--transfer', PE, '--auto', N1, N2], { input: 'Both.\n' }),
@@ -153,7 +153,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       [2, 'Not done: --auto moves one conversation, named on the command line, without --said-at; give the reason in a here-document.', 0],
       [2, 'Not done: --auto moves one conversation, named on the command line, without --said-at; give the reason in a here-document.', 0],
       [1, 'Not done: --auto needs the reason the conversation belongs to that supervisor, in a here-document.', 0],
-      [1, `Not done: ${NOBODY} is not a supervisor; --auto moves a conversation only to a supervisor that already is one.`, 0]],
+      [1, `Not done: ${NOBODY} is not a supervisor; with --auto, the target must already be one.`, 0]],
     '--auto refuses, before writing a request, a conversation the user ticked, more than one conversation, --said-at, '
       + 'a missing reason and a target that is no supervisor');
   }
@@ -163,9 +163,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const { render } = require(path.join(root, 'shared', 'build', 'sync-shared.js'));
     const skill = (agent) => render(fs.readFileSync(path.join(shared, 'skills', 'supervisor', 'SKILL.md'), 'utf8'),
       fs.readFileSync(path.join(shared, agent, 'supervisor-skill.txt'), 'utf8'));
-    eq(['claude', 'codex', 'opencode'].map((a) => { const s = skill(a); return [s.includes('## Conversations that New conversations brought'),
+    eq(['claude', 'codex', 'opencode'].map((a) => { const s = skill(a); return [s.includes('## Conversations added by the New conversations switch'),
       s.includes('--transfer <target session id> --auto'), s.includes('when a conversation joins your list through New conversations')]; }),
     [[true, true, true], [true, false, true], [true, false, true]],
-    'every supervisor skill has the section on conversations New conversations brought; only Claude Code\'s moves them itself');
+    'every supervisor skill has the section on conversations the New conversations switch adds; only Claude Code\'s moves them itself');
   }
 };

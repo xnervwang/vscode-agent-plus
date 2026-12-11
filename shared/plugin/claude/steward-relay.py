@@ -135,12 +135,12 @@ conversation, then a line saying the target leads the moved conversations. It ex
 Code Plus sends the target one notice listing the moved conversations. The target's first message to each starts with a
 line saying this steward handed it over at the user's request.
 
---transfer <target> --auto <session id or key> moves one conversation without the user's request: one that this steward's
-"New conversations" switch added to its list and that the user has not ticked, unticked or moved since (steward_table.py,
-"byNew"), to a target that is already a steward. The reason, read from standard input, goes to the window with the
-request (`auto`, `text`), and no --said-at is taken. The script refuses before writing a request when the conversation is
-not one of those, when the target is no steward or when no reason is given; the window checks again, and the first line
-the target's first message carries says that this steward moved it on its own judgment, with the reason.
+--transfer <target> --auto <session id or key> moves one conversation on this steward's "byNew" list (steward_table.py)
+to a target that is already a steward, without the user's request. It reads the reason from standard input and sends it
+with the request (`auto`, `text`); it takes no --said-at. The script refuses before writing a request when the
+conversation is not on that list, when the target is no steward or when no reason is given. The window checks again. The
+target's first message to the moved conversation starts with a line saying that this steward moved it on its own
+judgment, and why.
 
 --draft <session id or key> <row> [<plugin data directory>] reads a suggested answer from standard input and asks the
 VS Code window that shows this steward to put it in Agent Plus's Answer view as a draft for the question on that row,
@@ -203,7 +203,7 @@ ROW = re.compile(r"^[0-9]+(\.[0-9]+)*$")
 # Agent Plus archives at most this many in one call.
 ARCHIVE_MAX = 50
 TRANSFER_MAX = steward_table.MAX_MANAGED
-# The reason an --auto transfer gives, as much of it as the window passes on.
+# How much of an --auto transfer's reason goes into the request.
 MAX_REASON = 500
 LIST = ("--take", "--drop", "--all", "--new")
 SWITCHES = ("--all", "--new")
@@ -581,7 +581,7 @@ def transfer(args):
         return 1
     table = stewards_table(data)
     if auto and target not in table:
-        print("Not done: %s is not a supervisor; --auto moves a conversation only to a supervisor that already is one." % target)
+        print("Not done: %s is not a supervisor; with --auto, the target must already be one." % target)
         return 1
     joined = steward_table.by_new(table, me) if auto else []
     refused = []

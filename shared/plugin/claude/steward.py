@@ -126,8 +126,8 @@ FIRST_LINE = '`Sent by the supervisor "<title>" (<session id>) for the user:`'
 FIRST_LINE_KEY = '`Sent by the supervisor "<title>" (<source id>:<session id>) for the user:`'
 TOLD_NOTE = "This note was left for you while no window had this conversation open:"
 JOINED = "joined through New conversations"
-ROUTE_NEW = ("Joined your list through New conversations since your previous turn: %s. Check whether each belongs to one of "
-             "the other supervisors below, as the supervisor skill's \"Conversations that New conversations brought\" says.")
+ROUTE_NEW = ("The New conversations switch added these to your list since your previous turn: %s. Check whether each belongs to one of "
+             "the other supervisors below, as the supervisor skill's \"Conversations added by the New conversations switch\" says.")
 NO_OTHERS = "No other supervisor is in the Supervisor panel, so it stays with you."
 NO_SUMMARY = "its plan has no summary"
 MAX_SUMMARY = 400
@@ -376,7 +376,7 @@ def folder_of(sid):
 
 
 def summary_of(directory, key):
-    """The summary in the brief of supervisor `key`'s plan, or "" (another agent's plan is not found from here)."""
+    """The summary in the brief of supervisor `key`'s plan, or "" for another agent's supervisor, whose plan is not in `directory`."""
     if steward_table.is_other(key):
         return ""
     try:
@@ -390,8 +390,9 @@ def summary_of(directory, key):
 
 
 def route_note(table, sid, ids, roles, names, directory, routed):
-    """(the note on conversations that "New conversations" added and the steward leads, which it has not been told of
-    before, with the other supervisors and their summaries; those keys). Each is offered once (turn_text keeps them)."""
+    """(the note naming the conversations that "New conversations" added, that the steward leads and that it has not
+    been told of, followed by the other supervisors and their summaries; the keys it names). turn_text records those
+    keys, so each is named once."""
     fresh = [m for m in steward_table.by_new(table, sid) if m in ids and roles.get(m, ("",))[0] == "lead" and m not in routed]
     if not fresh:
         return "", []
