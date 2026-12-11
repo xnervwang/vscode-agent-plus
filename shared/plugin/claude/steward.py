@@ -376,7 +376,7 @@ def folder_of(sid):
 
 
 def summary_of(directory, key):
-    """The summary in the brief of supervisor `key`'s plan, or "" for another agent's supervisor, whose plan is not in `directory`."""
+    """The summary from supervisor `key`'s plan ("brief"), or "" for another agent's supervisor, whose plan is not in `directory`."""
     if steward_table.is_other(key):
         return ""
     try:
@@ -390,9 +390,8 @@ def summary_of(directory, key):
 
 
 def route_note(table, sid, ids, roles, names, directory, routed):
-    """(the note naming the conversations that "New conversations" added, that the steward leads and that it has not
-    been told of, followed by the other supervisors and their summaries; the keys it names). turn_text records those
-    keys, so each is named once."""
+    """(the note on the conversations in `fresh`, with the other supervisors and their summaries; `fresh`). turn_text
+    records those keys, so each is named once."""
     fresh = [m for m in steward_table.by_new(table, sid) if m in ids and roles.get(m, ("",))[0] == "lead" and m not in routed]
     if not fresh:
         return "", []

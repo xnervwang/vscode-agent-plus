@@ -138,7 +138,7 @@ line saying this steward handed it over at the user's request.
 --transfer <target> --auto <session id or key> moves one conversation on this steward's "byNew" list (steward_table.py)
 to a target that is already a steward, without the user's request. It reads the reason from standard input and sends it
 with the request (`auto`, `text`); it takes no --said-at. The script refuses before writing a request when the
-conversation is not on that list, when the target is no steward or when no reason is given. The window checks again. The
+conversation is not on that list, when the target is not a steward or when no reason is given. The window checks again. The
 target's first message to the moved conversation starts with a line saying that this steward moved it on its own
 judgment, and why.
 
@@ -554,7 +554,7 @@ def transfer(args):
         return 2
     reason = (read_input() if not sys.stdin.isatty() else "") if auto else ""
     if auto and not reason:
-        print("Not done: --auto needs the reason the conversation belongs to that supervisor, in a here-document.")
+        print("Not done: --auto needs a reason, in a here-document.")
         return 1
     names = rest[1:] or (read_input().split() if not sys.stdin.isatty() else [])
     steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
@@ -581,7 +581,7 @@ def transfer(args):
         return 1
     table = stewards_table(data)
     if auto and target not in table:
-        print("Not done: %s is not a supervisor; with --auto, the target must already be one." % target)
+        print("Not done: %s is not a supervisor." % target)
         return 1
     joined = steward_table.by_new(table, me) if auto else []
     refused = []
@@ -591,7 +591,7 @@ def transfer(args):
             else "it is not on your list" if not steward_table.manages(table, me, key) \
             else "it is led by %s; you observe it" % steward_table.name_of(table, lead) if lead and lead != me \
             else ("it did not join your list through New conversations, or the user ticked, unticked or moved it since; "
-                  "only the user's request moves it") if auto and key not in joined else ""
+                  "move it only at the user's request") if auto and key not in joined else ""
         refused.append((key, why))
     for key, why in refused:
         if why:

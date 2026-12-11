@@ -6,7 +6,7 @@
 /*
  * Conversations that a supervisor's "New conversations" switch added ("byNew" in stewards.json): steward_table.py
  * reads them, steward.py marks their lines and names each one once, with the other supervisors and the summaries of
- * their plans, and steward-relay.py --transfer --auto moves one of them, and nothing else, without the user's request.
+ * their plans, and steward-relay.py --transfer --auto moves one of them without the user's request.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -83,13 +83,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
         + 'supervisors below, as the supervisor skill\'s "Conversations added by the New conversations switch" says.',
       `- "PE supervisor" (${PE}): Parallel export: engine changes, export tests and benchmarks.`,
       `- "Docs helper" (${CODEX}): its plan has no summary`]],
-    'the lines of conversations the switch added say so, and the first turn names them, with a folder where known, followed by '
-      + 'each other supervisor and the summary of its plan');
+    'lines of conversations the switch added are marked; the first turn\'s note names them with any known folder, then each '
+      + 'other supervisor with its plan\'s summary');
     eq([note(second), note(third).slice(0, 1), lineOf(fourth, N1).includes('joined through New conversations'), note(fourth), note(listed)],
       [[], [`${JOINED} "Another new one" (${N3}). Check whether each belongs to one of the other supervisors below, as the supervisor `
         + 'skill\'s "Conversations added by the New conversations switch" says.'], false, [], []],
-      'the note names a conversation only on the first turn after it joins: not again, not once the user ticked it, and '
-        + 'not in the list a tool asks for');
+      'the note names a conversation only on the first turn after it joins, not once the user ticked it, and not in the '
+        + 'list a tool asks for');
   }
   {
     const d = world([N1], { others: false });
@@ -149,13 +149,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
       relay(d, ['--transfer', NOBODY, '--auto', N1], { input: 'x\n' })]);
     eq(runs.map((x) => [x.code, x.out[0], x.asked.length]), [
       [1, `Not moved: "Ticked by the user" (${T1}): it did not join your list through New conversations, or the user ticked, unticked `
-        + 'or moved it since; only the user\'s request moves it.', 0],
+        + 'or moved it since; move it only at the user\'s request.', 0],
       [2, 'Not done: --auto moves one conversation, named on the command line, without --said-at; give the reason in a here-document.', 0],
       [2, 'Not done: --auto moves one conversation, named on the command line, without --said-at; give the reason in a here-document.', 0],
-      [1, 'Not done: --auto needs the reason the conversation belongs to that supervisor, in a here-document.', 0],
-      [1, `Not done: ${NOBODY} is not a supervisor; with --auto, the target must already be one.`, 0]],
-    '--auto refuses, before writing a request, a conversation the user ticked, more than one conversation, --said-at, '
-      + 'a missing reason and a target that is no supervisor');
+      [1, 'Not done: --auto needs a reason, in a here-document.', 0],
+      [1, `Not done: ${NOBODY} is not a supervisor.`, 0]],
+    '--auto writes no request for a conversation the user ticked, for more than one conversation, with --said-at, without '
+      + 'a reason, or to a target that is no supervisor');
   }
 
   /* The skill section for each kind of supervisor. */
@@ -166,6 +166,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq(['claude', 'codex', 'opencode'].map((a) => { const s = skill(a); return [s.includes('## Conversations added by the New conversations switch'),
       s.includes('--transfer <target session id> --auto'), s.includes('when a conversation joins your list through New conversations')]; }),
     [[true, true, true], [true, false, true], [true, false, true]],
-    'every supervisor skill has the section on conversations the New conversations switch adds; only Claude Code\'s moves them itself');
+    'every supervisor skill has the New conversations section; only Claude Code\'s moves conversations itself');
   }
 };
