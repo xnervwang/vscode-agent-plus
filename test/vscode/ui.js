@@ -1627,13 +1627,15 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
         const tidy = (l) => !!l && l.compact && (l.hidden || (l.inBar && l.room >= -0.5 && l.compass && (!l.dim || (l.dim.whole && l.dim.text === 'not open'))
           && (l.title ? l.title.text === 'Plus supervisor' && (l.title.sw <= l.title.cw + 1 || l.title.cw >= l.title.least - 0.5) : l.fit === 'icon')));
         const whole = (l) => l.title.sw <= l.title.cw + 1;
-        const holds = (l) => (l.hidden ? 'no supervisor capsule'
-          : !l.title ? 'the light grey capsule holding only the compass, centred in it'
-          : `the light grey capsule holding a compass and Plus supervisor${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
+        /* The capsule's grey is the same in every dark theme, and over high contrast's black bar it is only a shade lighter. */
+        const capsule = (name) => (name === THEMES.hcDark ? 'the capsule, a shade lighter than the black bar,' : 'the light grey capsule');
+        const holds = (l, name) => (l.hidden ? 'no supervisor capsule'
+          : !l.title ? `${capsule(name)} holding only the compass, centred in it`
+          : `${capsule(name)} holding a compass and Plus supervisor${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
             + (l.dim ? 'then not open in grey' : 'and nothing else'));
         const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} CSS pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
           + `the four bubbles and a solid amber pill with a question mark and 1${l.askInBar ? '' : ', the pill cut off at the bar\'s right edge'}, and no arrow; `
-          + `then ${holds(l)}.${l.hidden ? '' : ' Everything in the capsule stays clear of its rounded right end.'}`
+          + `then ${holds(l, name)}.${l.hidden ? '' : ' Everything in the capsule stays clear of its rounded right end.'}`
           + `${name === THEMES.hcDark ? ` The bubbles${l.hidden ? ' are' : ' and the capsule are'} outlined in the theme's contrast border.` : ''}` });
         /* Each name written out, as test/parts/77-ui-features.js finds a feature's pictures by look('<name>'. */
         const picture = (name, width, at, box) => (width === 280
@@ -2724,7 +2726,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       .map((r) => [r.querySelector('.sl-title').textContent, r.querySelector('.sl-away').dataset.away]).sort());
     check(sameList(away.map((x) => x.join(':')), [`${SLT.other}:window`, `${SLT.ocTerm}:terminal`].sort()),
       'a row open in another VS Code window ends in a windows icon and one open in a terminal ends in a terminal icon; no other row has one', away);
-    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Plus in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it, chips All with the count of every conversation, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
+    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Plus in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it, chips All with the count of every conversation, Open 1, Running 5, Needs you 3, Pinned 0, then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. All, the chosen chip, has the colour of VS Code\'s buttons; Open, Running, Needs you and Pinned are grey. Review archive sweep has a small envelope icon just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-row[data-stripe="elsewhere"]')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
