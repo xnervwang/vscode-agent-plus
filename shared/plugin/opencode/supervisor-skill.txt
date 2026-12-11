@@ -220,7 +220,7 @@ conversations move only at the user's request, as "Moving conversations to anoth
    "Reading a conversation" says. Read the user's first messages. Compare the title, first messages, and
    folder with each other supervisor's work plan summary and folder.
 
-2. Recommend a move if what you read points to another supervisor's project, feature, or folder, even when the
+2. Recommend a move if any of these points to another supervisor's project, feature, or folder, even when the
    match is partial or two supervisors could fit. Ask in one sentence and tell the user where they can move
    it: "Would you move '<title>' to '<supervisor title>' in the Supervisor panel since it looks like work for
    that supervisor?" Put the question in your work plan as a row waiting on the user. If no other supervisor
