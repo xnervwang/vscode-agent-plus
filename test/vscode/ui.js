@@ -41,7 +41,7 @@ const SW = 'out/vs/workbench/contrib/webview/browser/pre/service-worker.js';
 const HOUR = 3600e3;
 const ASK_TOKEN = 'Some features add text to the agent\'s context and use tokens.';
 const ASK_LIMIT = 'VS Code lets webview tabs';
-const ALONE = 'Agent Plus is used by Claude Code Plus and Codex Plus, which install it themselves.';
+const ALONE = 'Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves.';
 const LONG = 'A long title that is cut short in a narrow panel, while the envelope at the end of the row stays in view';
 const Q1 = 'Release from main or from the hotfix branch?';
 const Q2 = 'Should the log keep JSON lines or plain text?';
@@ -422,7 +422,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await open('alone', []);
   await step('alone', async () => {
     const notice = await toastWith(ALONE, 30000);
-    check(!!notice && sameList(notice.buttons, ['Install Claude Code Plus', 'Install Codex Plus']),
+    check(!!notice && sameList(notice.buttons, ['Install Claude Code Plus', 'Install Codex Plus', 'Install OpenCode Agent Plus']),
       'installed with no extension that uses it, Agent Plus shows one notice with a button to install each extension that would', notice || await toasts());
     const first = stampOf(notice && notice.text);
     check(!!first && isNow(first.time) && !!first.zone, 'it starts with the time and names this machine\'s zone, since no page has reported the reader\'s zone yet', notice && notice.text);
@@ -439,7 +439,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     /* toasts: keep the notice on screen, as the next picture is of it. */
     await look('alone-window', { toasts: true, expect: 'The whole window with only Agent Plus installed. The activity bar on the left has VS Code\'s own icons only, without the icon of Agent Plus - Conversations (a box over two boxes) or the list icon of Agent Plus. If the bottom panel is open, it has no Conversations or Answer tab; neither the status bar nor the top right of the editor shows anything of Agent Plus. A notification may show at the bottom right.' });
     check(!!await toastWith(ALONE, 5000), 'the notice is still on screen after the whole-window picture', await toasts());
-    await look('alone-notice', { toasts: true, expect: 'A notification at the bottom right saying that Agent Plus is used by Claude Code Plus and Codex Plus, which install it themselves, and does nothing on its own, with the buttons Install Claude Code Plus and Install Codex Plus. No Agent Plus icon in the activity bar on the left, and no Conversations, bell or token mode entry in the status bar.' },
+    await look('alone-notice', { toasts: true, expect: 'A notification at the bottom right saying that Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves, and does nothing on its own, with the buttons Install Claude Code Plus, Install Codex Plus and Install OpenCode Agent Plus. No Agent Plus icon in the activity bar on the left, and no Conversations, bell or token mode entry in the status bar.' },
       toastLoc(ALONE));
   });
   await shut();

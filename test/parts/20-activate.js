@@ -81,9 +81,9 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     /* Each extension is called what it is called in the Extensions view: a reader told to look for something else
        finds nothing. */
     const names = require(path.join(root, 'src', 'dependents.js')).KNOWN.map((k) => k.name);
-    eq(said, [[`Agent Plus is used by ${names.join(' and ')}`.slice(0, 40), names.map((n) => 'Install ' + n)]],
+    eq(said, [[`Agent Plus is used by ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`.slice(0, 40), names.map((n) => 'Install ' + n)]],
       'alone, it says once what it is for, with a button naming each extension as the Extensions view does');
-    eq(names, ['Claude Code Plus', 'Codex Plus'], 'and those are the marketplace names');
+    eq(names, ['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus'], 'and those are the marketplace names');
     eq(fs.readdirSync(b.storage).concat(fs.existsSync(b.home) ? fs.readdirSync(b.home) : []), [], 'and writes nothing');
     b.close();
     const again = boot(root, tmp, { extensions: [], views: false, memento });

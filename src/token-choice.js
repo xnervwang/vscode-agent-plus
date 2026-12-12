@@ -12,7 +12,7 @@
  */
 const tokenMode = require('./token-mode');
 const { claimAsk } = require('./request-limit');
-const { KNOWN } = require('./dependents');
+const { KNOWN, nameList } = require('./dependents');
 const noticeTime = require('./notice-time');
 
 /* 'new' from a first install until the notice is shown, then 'asked'; 'migrated' once an earlier install's settings
@@ -188,7 +188,7 @@ function create(host, opts = {}) {
     const items = pickItems(now);
     const qp = vscode.window.createQuickPick();
     qp.title = 'Token mode';
-    qp.placeholder = 'What Claude Code Plus and Codex Plus may add to the agent\'s context';
+    qp.placeholder = `What ${nameList(KNOWN.map((k) => k.name))} may add to the agent's context`;
     qp.matchOnDetail = true;
     qp.items = items;
     qp.activeItems = items.filter((i) => i.mode === now);

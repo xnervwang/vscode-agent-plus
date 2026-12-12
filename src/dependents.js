@@ -23,6 +23,7 @@ const SELF = 'xnervwang.agent-plus';
 const KNOWN = [
   { id: 'xnervwang.claude-code-plus', name: 'Claude Code Plus' },
   { id: 'xnervwang.codex-plus', name: 'Codex Plus' },
+  { id: 'xnervwang.opencode-agent-plus', name: 'OpenCode Agent Plus' },
 ];
 /** "A, B and C" for a list of names. */
 const nameList = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
