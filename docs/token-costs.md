@@ -47,7 +47,7 @@ In other modes, per-feature settings have no effect. Switching modes keeps your 
 
 If you change a per-feature setting outside **Custom**, its extension shows a notice such as `Codex Plus: the token mode is All features, so codexPlus.wakeUps has no effect until the mode is Custom.` Select **Switch to Custom** to make the setting apply.
 
-In **Custom**, the work plan plugin stays loaded even with every per-feature setting off, and the image and supervisor notes, which have no setting, stay on. **Interface features** turns the plugin off, as in the table above, and both notes with it.
+In **Custom**, the work plan plugin stays loaded even with every per-feature setting off, and the image and supervisor notes, which have no setting, stay on. In OpenCode Agent Plus, the note naming a supervised conversation's lead comes with the work plan, so it needs `opencodeAgentPlus.workPlan` on. **Interface features** turns the plugin off, as in the table above, and both notes with it.
 
 ## What each feature adds
 
