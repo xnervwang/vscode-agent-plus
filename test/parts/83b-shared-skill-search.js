@@ -161,7 +161,9 @@ print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffix
       [0, 'Best matches for pdf tables among the 2 skills this conversation can use:', '1. docs:pdf-tools (named pdf-tools)',
         '   Extract text and tables from PDF files.', `   ${pdf}`, true],
       `${agent}: a search lists the best match first: the name to load it by and its own name, its description and its SKILL.md; a listed file that is gone is reported apart`);
-    eq(search([SID, '日志']).out.split('\n')[1], '1. log-rotate', `${agent}: a Chinese keyword matches as a substring, and a skill whose name is the one to load it by is named once`);
+    const chinese = search([SID, '日志'], { PYTHONIOENCODING: 'ascii' });
+    eq([chinese.status, chinese.out.split('\n')[1], chinese.out.split('\n')[2]], [0, '1. log-rotate', '   Rotate log files and compress the old ones (回收旧日志).'],
+      `${agent}: a Chinese keyword matches as a substring, a skill whose name is the one to load it by is named once, and its description comes out in UTF-8 whatever the pipe's encoding`);
     const self = search([SID, 'search', 'skills']);
     eq([self.status, /^No skill matched search skills among the 2 skills/.test(self.out)], [0, true], `${agent}: the skill-search skill itself is never a result`);
     const logged = fs.readFileSync(path.join(cache, 'searches.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
