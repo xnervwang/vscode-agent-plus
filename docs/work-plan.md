@@ -24,7 +24,7 @@ Each row has a number for its place in the plan and an icon and colour for its s
 | to do | Purple circle | Agreed, not started |
 | doing | Blue triangle | Under way |
 | waiting | Grey clock | Held up: on you, a build, someone else, another conversation or something else |
-| parked | Faint grey pause | Set aside |
+| parked | Faint grey pause | Set aside, with the reason in its note |
 | done | Green check | Finished |
 | dropped | Grey slashed circle | Given up, with the reason |
 | A row that waits for your answer | Amber question mark | It has a question for you; the question mark takes the place of its state's icon |
@@ -75,11 +75,17 @@ From the **Work plan** title bar, you can open the plan file, read every plan ag
 
 Choose **Agent Plus: Open the Work Plan File** to open the plan's JSON file in an editor. You can also right-click a row and choose the same command. If there's no plan, you see `The conversation in front has no work plan.`
 
-Rows closed more than a day ago move out of the plan file into `closed/<conversation id>.json` beside it. The view shows those rows in their places in the plan.
+When a row and all the rows under it have been closed for more than a day, the next change the agent writes moves them into `closed/<conversation id>.json` beside the plan file. The plan file keeps a placeholder with the row's state and up to the first 80 characters of its title, so row numbers stay the same. If the agent changes a moved row or adds a row under it, it first moves the row back into the plan. The **Work plan** view reads both files, so you see the moved rows in their places.
 
 **Agent Plus: Refresh** reads every plan again, even if a rewrite leaves the file's size and modification time unchanged.
 
 **Agent Plus: Show Conversations** opens the [**Conversations** view](conversations-panel.md) in the panel.
+
+## Edit the plan by hand
+
+Open the plan with **Agent Plus: Open the Work Plan File** to edit it yourself, for example to correct a row the agent got wrong. Before each change, the agent reads the file again and holds a lock from that read until it writes. This preserves edits you save before the agent reads the file.
+
+The **Work plan** view reads the file again when it changes on disk. If the file is not valid JSON, you see `This work plan could not be read`. See [When the plan looks wrong](#when-the-plan-looks-wrong).
 
 ## When the plan looks wrong
 
@@ -111,13 +117,28 @@ Your agent keeps the plan by following instructions from the extension. You stee
 | It is held up | Moves the row to waiting, saying on whom, with a question when it waits on you |
 | It finishes or gives up a task | Marks the row done, or dropped with the reason |
 
-Each conversation has one plan once there's work to record. Each row is a piece of work. Rows stay in the plan even after they close; the agent never deletes them.
+Work the agent proposes starts in discussing and stays there until you agree. Only your agreement moves a row to to do. You also decide when to park or drop a row. If you say to leave something for later, the agent parks it. It records the reason in the note for a parked row or in the description for a dropped row. Once you agree to a task, the agent moves its row to doing, waiting or done on its own to report what happens.
 
-A row waiting on you carries one question you can answer. If you need to make several decisions, the agent gives each one its own row.
+You can refer to several rows by number in one message, in any order. The agent sees the same numbers in front of the open rows in its plan.
+
+```text
+2.1: not now
+3: go ahead
+```
+
+Each conversation has one plan once there's work to record. Each row is a piece of work. The agent never deletes a row, even after it closes.
 
 The agent also keeps a short summary and status for the conversation. You can read both in [the conversation's brief](conversations-panel.md#see-where-a-conversation-stands).
 
 The instructions and the plan both [add to the agent's context](token-costs.md).
+
+## How the agent changes a row
+
+The agent changes the plan with `plan-row.py`, a command that comes with the work plan plugin. In Codex, the plugin's plan tools run the same command. It reads the clock and records the time with each change. If the agent names a row number your plan does not have, the command refuses the change and writes nothing.
+
+Only discussing and waiting rows can wait on someone. To move a row to waiting, the agent must say who or what it waits for: you, a build, someone such as a reviewer, another conversation, or something else. A discussing row can wait on you when the agent needs your decision before you can agree to the task.
+
+A row waiting on you must have one question. A question can have at most 200 characters and at most one question mark, whether ASCII or full-width. Each further decision goes on its own row, under the row it belongs to. If a change breaks any of these rules, the command writes nothing.
 
 ## Settings
 
@@ -129,6 +150,7 @@ The instructions and the plan both [add to the agent's context](token-costs.md).
 
 - The waiting words (`waiting for ...`) and the pen's text are in Simplified Chinese when VS Code's display language is Simplified Chinese, for example `关于第 2.1 行（Rewrite the parser）：`, and in English otherwise. The states, the hover and the dialog are in English.
 - A plan file over 8 MB is read as no plan, with no notice.
+- In a remote window, row times are in the remote machine's time zone until the **Answer** view or the agent's extension reports yours.
 
 ## See also
 

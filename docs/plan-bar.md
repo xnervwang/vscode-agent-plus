@@ -17,19 +17,23 @@ From left to right, you see the plan's states, then your questions, the supervis
 | The supervisor label | The lead supervisor, or in a supervisor what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor; in a supervisor, shows the conversations it manages where the extension can |
 | The arrow | | | Shows the plan in the Work plan view |
 
+You see state bubbles in this order: doing, waiting, discussing, to do. Parked rows have no bubble, and states with no open rows have none. At the top of the `Plan` hover, you see the conversation's current row: the most deeply nested doing row, or the first in plan order if several are equally deep. If no row is doing, the conversation has no current row and the list starts with `N rows not done`. Parked rows appear in a fainter grey in the hover lists.
+
+A list opens after you rest your pointer on the bar for a moment. It opens above the bar if there is room, or below it otherwise.
+
 You see no bar if the conversation has no plan or its plan file is unreadable. The counts in the state bubbles and `to decide` add up to the number of open rows that are not parked.
 
 You can also use Enter or Space to activate the bar, a state bubble or the `to decide` capsule.
 
 ## Rows that wait in the hover lists
 
-When a row waits for another conversation or another row, a second line in the hover list tells you which one.
+When a row waits for another conversation or another row, a second line in the hover list tells you which one. The second line starts under the row's title both in its state bubble's list and in the `Plan` list. You can click the line if the extension that draws the bar supports links. A list with a link stays open briefly after your pointer leaves the bar so you can reach the link.
 
-For a conversation, the line reads `waiting for "<title>"`. Rest your pointer on it to see `It is doing: <row>`. For a row, the line reads `waiting for row 3 "<title>"` and can include `(done)`, `(dropped)` or `(no such row)`.
+For a conversation, the line reads `waiting for "<title>"`, with the same title you see in the **Work plan** view (see [Rows that wait for something](work-plan.md#rows-that-wait-for-something)). Rest your pointer on the line to see `It is doing: <title>`, with the title of the first doing row in that conversation's plan. If it has no doing row, nothing appears.
 
-Where your extension supports links, you can click the line to go to the conversation or select the row in the **Work plan** view.
+Click the conversation link to bring the window that shows it to the front, just as you do with the arrow on its row in the **Conversations** view. If no VS Code window on this machine shows the conversation, you see `"<title>" is not open in any VS Code window on this machine.` The message includes an **Open it here** button if the conversation's agent extension can open it in this window.
 
-A list opens after you rest your pointer on the bar for a moment. It opens above the bar if there is room, or below it otherwise. A list with a link stays open briefly after your pointer leaves the bar so you can reach the link.
+For a row, the line reads `waiting for row 3 "<title>"`. Once row 3 closes, the line ends with `(done)` or `(dropped)`. Click the row link to show this conversation's plan in the **Work plan** view, with row 3 selected and the rows above it expanded. If the plan has no row 3, the line reads `waiting for row 3 (no such row)` and clicking it shows the plan with no row selected.
 
 ## The supervisor label
 
@@ -53,7 +57,17 @@ Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows d
 
 ## Colours
 
-The state bubbles use the same colours as the [rows in the **Work plan** view](work-plan.md#rows-and-states): blue for doing, grey for waiting, amber for discussing and purple for to do. The `to decide` capsule is solid amber.
+The bubbles use the same icons and colours as the [rows in the **Work plan** view](work-plan.md#rows-and-states), so they follow your VS Code colour theme.
+
+| Part | Icon or text | Fill |
+| --- | --- | --- |
+| doing bubble | Blue icon (`charts.blue`) | A light tint of the icon's colour |
+| waiting bubble | Grey icon (`descriptionForeground`) | A tint half as strong as the other bubbles' |
+| discussing bubble | Amber icon (`charts.yellow`) | A light tint of the icon's colour |
+| to do bubble | Purple icon (`charts.purple`) | A light tint of the icon's colour |
+| `N to decide` | Dark text; white in the light high contrast theme | Solid amber (`charts.yellow`) |
+| `All rows done` | Green check (`charts.green`) and grey text | |
+| The supervisor label | Text colour, with `not open` in grey | A faint grey capsule |
 
 In light themes, the doing and discussing icons are darker. In high contrast themes, each bubble and the supervisor label have an outline.
 

@@ -101,6 +101,8 @@ At the top, you see the title and **Go to the conversation**. While the conversa
 
 `Where it stands` shows `Doing`, `Latest` and `Next` in the conversation's words, with `written <age> ago`. If the conversation's last activity is more than 5 minutes after it wrote the status, you see `May be out of date: the conversation has run since this was written.` If there's no status from the conversation, you see the rows it's working on and when it was last active.
 
+The conversation has up to 400 columns for the summary, 80 for `Doing`, 100 for `Latest` and 60 for `Next`. A Chinese, Japanese or Korean character takes two columns; any other character takes one. Text over its limit is refused, and the agent writes a shorter version.
+
 Text drawn from the plan is marked `Put together from the work plan, not written by the conversation.` If the conversation leaves the list, its last brief stays visible with `This conversation is no longer in the list. This is how it stood when it last was.`
 
 The conversation [uses tokens](token-costs.md) to write its own summary and status. The conversation brief is on in **All features**.
