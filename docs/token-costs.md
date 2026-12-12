@@ -63,6 +63,7 @@ For each feature, you can see what it adds to the agent's context, when it adds 
 | Image note | Where to save an image so that the panel shows it in a reply: once in a conversation and after compaction, while the extension shows images in replies | 440 | Off | On | On | No setting: on |
 | Supervisor note | In a supervisor, the conversations it looks after and what changed; in a supervised conversation, who its lead is. Only while supervisors are in use | 300, plus 160 for each conversation managed; 1,200 the first time in a supervised conversation, then 320 | Off | On | On | No setting: on |
 | Note on a message from another conversation | Who sent the message, and that it is not your request; only on a turn that brings one | 450 | Off | On | On | No setting: on |
+| [Skill search](skill-search.md) | A note with the command that searches every skill the conversation can use: once in a conversation, after compaction, and when search turns on. The `skill-search` skill's entry in the agent's list of skills: always in Claude Code and Codex, only while search is on in OpenCode. The results of each search the model runs | 410 for the note; 235 for the skill's entry; 1,000 to 2,000 for each search | Off | `agentPlus.skillSearch` | `agentPlus.skillSearch` | `agentPlus.skillSearch` |
 
 For details on the features your extension adds, see its handbook, such as [Token costs for Claude Code Plus](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/token-costs.md).
 
@@ -77,6 +78,7 @@ The change loads or unloads the work plan plugin and its tool definitions only i
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentPlus.tokenMode` | `all` | Which features may add to the agent's context: `interface`, `essential`, `all` or `custom`; a user setting |
+| `agentPlus.skillSearch` | `auto` | Where skill search is on: `auto`, `on` or `off`; off in **Interface features**; a user setting ([Skill search](skill-search.md)) |
 
 ## See also
 

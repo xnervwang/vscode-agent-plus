@@ -23,8 +23,11 @@ module.exports = async (h) => {
   const files = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) walk(path.join(d, e.name)); else files.push(path.relative(root, path.join(d, e.name)).split(path.sep).join('/')); } };
   walk(shared);
-  eq(files.filter((f) => !fs.readFileSync(path.join(root, f), 'utf8').includes(sync.sourceLine(f))), [],
-    `each of the ${files.length} files in shared/ names itself as the source its copies come from`);
+  /* shared/vendor/ holds another project's files as it released them, and their record; 83b-shared-skill-search.js checks
+     them against it. */
+  const own = files.filter((f) => !f.startsWith('shared/vendor/'));
+  eq(own.filter((f) => !fs.readFileSync(path.join(root, f), 'utf8').includes(sync.sourceLine(f))), [],
+    `each of the ${own.length} files in shared/ outside shared/vendor/ names itself as the source its copies come from`);
 
   await require(path.join(shared, 'test', 'pack-check.js'))(h, root);
   const rules = pack.ignoreRules(root);

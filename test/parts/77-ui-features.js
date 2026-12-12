@@ -64,7 +64,8 @@ module.exports = async ({ eq, root }) => {
 
   const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const bodies = (f) => f.steps.map((s) => byName.get(s) || '');
-  eq(features.flatMap((f) => f.settings.filter((key) => !bodies(f).some((b) => new RegExp(`\\bsetting\\(\\s*'${quoted(key)}'`).test(b)))
+  /* A feature the window cannot show has no step to change its setting; its notInWindow names the part that covers it. */
+  eq(features.filter((f) => !f.notInWindow).flatMap((f) => f.settings.filter((key) => !bodies(f).some((b) => new RegExp(`\\bsetting\\(\\s*'${quoted(key)}'`).test(b)))
     .map((key) => `${f.id}: ${key}`)), [], 'every setting a feature lists is changed by one of its steps');
   eq(features.flatMap((f) => f.commands.filter((c) => !bodies(f).some((b) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${quoted(c)}'`).test(b)))
     .map((c) => `${f.id}: ${c}`)), [], 'every command a feature lists is run by one of its steps, from the window or through the API');

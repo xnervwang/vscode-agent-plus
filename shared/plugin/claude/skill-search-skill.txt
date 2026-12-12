@@ -1,0 +1,9 @@
+# Source: vscode-agent-plus shared/plugin/claude/skill-search-skill.txt; sync-shared.js copies it, so edit it there.
+# What Claude Code puts in each {{name}} line of shared/plugin/skills/skill-search/SKILL.md: each block runs from its "=== name"
+# line to the blank line before the next one.
+
+=== run
+Run the command with the Bash tool. In PowerShell, prefix the command with `&` and a space when the note calls for it.
+
+=== load
+Use the Skill tool to load the skill you picked by the name on the result's first line.

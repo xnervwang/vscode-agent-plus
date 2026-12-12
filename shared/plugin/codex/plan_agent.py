@@ -372,3 +372,9 @@ def fixture_session_meta(originator, cwd="/work/repo"):
     return json.dumps({"timestamp": "2026-01-01T00:00:00Z", "type": "session_meta", "payload": {
         "id": EXAMPLE_SESSION_ID, "cwd": cwd, "originator": originator,
         "base_instructions": {"text": "x" * 2000}}})
+
+
+"""Skill search (tell-skill-search.py): how the model runs the search command, and what it does with the skill it
+picks."""
+SKILL_SEARCH_RUN = "in a shell command"
+SKILL_SEARCH_LOAD = "open its SKILL.md and follow it"

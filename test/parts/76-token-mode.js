@@ -47,8 +47,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const table = section ? section[1].split('\n').filter((l) => l.startsWith('|')).join('\n') : '';
     eq(!!table && tm.MODES.every((m) => table.includes(`| ${m.label} |`)), true,
       'the token chapter has a table of what each feature adds, with a column for each of the four modes');
-    const named = [...table.matchAll(/`(\w+Plus\.\w+)`/g)].map((m) => m[1]);
+    /* Skill search follows Agent Plus's own setting in every mode but Interface, so its row names that setting instead. */
+    const named = [...table.matchAll(/`(\w+Plus\.\w+)`/g)].map((m) => m[1]).filter((k) => !k.startsWith('agentPlus.'));
     eq(named.sort(), tm.SWITCHES.map((sw) => sw.key).sort(), 'whose Custom column names each extension\'s setting for each feature, once');
+    const skillRow = table.split('\n').find((l) => l.startsWith('| [Skill search](skill-search.md) |')) || '';
+    eq(skillRow.split('|').slice(-5, -1).map((c) => c.trim()), ['Off', '`agentPlus.skillSearch`', '`agentPlus.skillSearch`', '`agentPlus.skillSearch`'],
+      'and a row for skill search, off in Interface features and following agentPlus.skillSearch in the other three modes');
     eq(/\| `agentPlus\.tokenMode` \| `all` \|/.test(settingsDoc), true, 'and the settings chapter has a row for it');
     const cmd = pkg.contributes.commands.find((c) => c.command === choice.COMMAND);
     eq([!!cmd, (pkg.contributes.menus.commandPalette.find((c) => c.command === choice.COMMAND) || {}).when],
@@ -57,6 +61,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fake.fresh(root);
     eq(require(path.join(root, 'src', 'host.js')).COMMANDS.includes('chooseTokenMode'), true, 'and registered with the others');
     undo();
+  }
+
+  /* ── Skill search ── */
+  {
+    const s = pkg.contributes.configuration.properties[tm.SKILL_SEARCH] || {};
+    eq([tm.SKILL_SEARCH, s.type, s.scope, s.enum, s.default, (s.enumDescriptions || []).length],
+      ['agentPlus.skillSearch', 'string', 'application', tm.SKILL_SEARCH_VALUES, tm.SKILL_SEARCH_DEFAULT, 3],
+      'agentPlus.skillSearch is an application setting with the values auto, on and off, auto by default, each described');
+    eq(/\]\(https:\/\/github\.com\/xnervwang\/vscode-agent-plus\/blob\/main\/docs\/skill-search\.md\)/.test(s.markdownDescription || ''), true,
+      'and its description links to the handbook\'s skill search chapter');
+    const value = (config) => tm.skillSearchValue(settings(config).vscode);
+    eq(MODES.map((mode) => ['auto', 'on', 'off'].map((v) => value({ 'agentPlus.tokenMode': mode, 'agentPlus.skillSearch': v }))),
+      [['off', 'off', 'off'], ['auto', 'on', 'off'], ['auto', 'on', 'off'], ['auto', 'on', 'off']],
+      'the value written for the plugins is off in Interface features and the setting in every other mode');
+    eq([value({}), value({ 'agentPlus.skillSearch': 'always' }), value({ 'agentPlus.skillSearch': null })], ['auto', 'auto', 'auto'],
+      'nothing set is auto, and so is a value the setting does not have');
+    const changed = (keys) => tm.affectsSkillSearch({ affectsConfiguration: (k) => keys.includes(k) });
+    eq([changed(['agentPlus.skillSearch']), changed(['agentPlus.tokenMode']), changed(['agentPlus.workPlanView'])], [true, true, false],
+      'a change of the setting or of the token mode is one to write config.json again for, another setting is not');
+    eq(/\| `agentPlus\.skillSearch` \| `auto` \|/.test(settingsDoc), true, 'and the settings chapter has a row for it');
   }
 
   /* ── What each mode turns on ── */

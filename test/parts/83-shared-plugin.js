@@ -34,7 +34,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
 
   {
     const sync = require(path.join(root, 'shared', 'build', 'sync-shared.js'));
-    for (const skill of ['maintain', 'retitle', 'messages', 'supervisor']) {
+    for (const skill of ['maintain', 'retitle', 'messages', 'supervisor', 'skill-search']) {
       const template = fs.readFileSync(path.join(shared, 'skills', skill, 'SKILL.md'), 'utf8');
       for (const agent of AGENTS.filter((a) => fs.existsSync(path.join(shared, a, `${skill}-skill.txt`)))) {
         let out = '', err = '';
@@ -121,7 +121,8 @@ print(json.dumps(missing))`, path.join(shared, 'hooks'), shared, JSON.stringify(
 
   const imageTests = {};
   for (const agent of AGENTS) {
-    for (const hook of ['changes.py', 'resume-work-plan.py', 'tell-time-zone.py', 'tell-reply-images.py', 'tell-message-from.py', 'hook_runner.py']
+    for (const hook of ['changes.py', 'resume-work-plan.py', 'tell-time-zone.py', 'tell-reply-images.py', 'tell-message-from.py', 'tell-skill-search.py',
+      'hook_runner.py']
       .filter((h) => !ONLY[h] || ONLY[h].includes(agent))) {
       const r = run([path.join(hooksOf[agent], hook), '--selftest'], '', { TZ: 'UTC' });
       if (hook === 'tell-reply-images.py') imageTests[agent] = r.stdout.split('\n');

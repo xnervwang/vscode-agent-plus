@@ -352,6 +352,22 @@
           "default": "all",
           "markdownDescription": "Choose which Claude Code Plus, Codex Plus and OpenCode Agent Plus features may add text to the agent's context, which costs tokens. Outside Custom, each feature's own setting has no effect. [Token costs](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md)"
         },
+        "agentPlus.skillSearch": {
+          "type": "string",
+          "scope": "application",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "enumDescriptions": [
+            "On only in a conversation whose agent leaves skills out of its own list, or cuts their descriptions short.",
+            "On in every conversation.",
+            "Off in every conversation."
+          ],
+          "default": "auto",
+          "markdownDescription": "Let the model search for skills by keyword when the agent's list omits a skill or cuts its description short. The **Interface features** token mode turns search off. [Skill search](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/skill-search.md)"
+        },
         "agentPlus.workPlanView": {
           "type": "boolean",
           "default": true,

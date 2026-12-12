@@ -15,6 +15,7 @@
 - [Conversations panel](conversations-panel.md): the questions your plans ask, the Answer view, and a conversation's brief
 - [Notifications and the status bar](notifications.md): the count of conversations that need you, and notifications
 - [Messages between conversations](messages.md): how one conversation messages another, and the limit on messages in a row
+- [Skill search](skill-search.md): a command the agent runs to find the skills its own list leaves out or cuts short
 - [VS Code's request limit](request-limit.md): raising the limit that can leave a webview tab blank
 
 ## Reference
@@ -33,6 +34,7 @@ Claude Code Plus, Codex Plus and OpenCode Agent Plus install Agent Plus and link
 - [Conversations sidebar](conversations.md)
 - [Notifications and the status bar](notifications.md)
 - [Messages between conversations](messages.md)
+- [Skill search](skill-search.md)
 - [Token costs](token-costs.md)
 
 ## For extension authors

@@ -22,6 +22,7 @@ The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the wo
 - [Conversations panel](docs/conversations-panel.md): questions from the plans, the Answer view, and briefs
 - [Notifications and the status bar](docs/notifications.md): the count of conversations that need you, and notifications
 - [Messages between conversations](docs/messages.md): one conversation messaging another
+- [Skill search](docs/skill-search.md): a command the agent runs to find the skills its own list leaves out
 - [VS Code's request limit](docs/request-limit.md): the limit that can leave a webview tab blank
 - [Settings and commands](docs/settings.md): every setting and command, with the chapter that explains it
 - [Token costs](docs/token-costs.md): what each feature adds to the agent's context, and the token mode

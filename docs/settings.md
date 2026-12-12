@@ -7,6 +7,7 @@ Every Agent Plus setting and command, with the chapter that explains it.
 | Setting | Default | Explained in |
 | --- | --- | --- |
 | `agentPlus.tokenMode` | `all` | [Token costs](token-costs.md#choose-a-token-mode) |
+| `agentPlus.skillSearch` | `auto` | [Skill search](skill-search.md#settings) |
 | `agentPlus.workPlanView` | `true` | [Work plan](work-plan.md#settings) |
 | `agentPlus.conversationsView` | `true` | [Conversations panel](conversations-panel.md#settings), [Notifications and the status bar](notifications.md#see-which-conversations-need-you) |
 | `agentPlus.notifications.enabled` | `true` | [Notifications and the status bar](notifications.md#turn-notifications-off) |
@@ -21,7 +22,7 @@ Every Agent Plus setting and command, with the chapter that explains it.
 | `agentPlus.temporaryConversations.deleteAfterMinutes` | `10` | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
 | `agentPlus.messages.maxInARow` | `5` | [Messages between conversations](messages.md#limit-the-messages-in-a-row) |
 
-`agentPlus.tokenMode` and `agentPlus.webviewRequestLimit` are user settings; the others can also be set for a workspace.
+`agentPlus.tokenMode`, `agentPlus.skillSearch` and `agentPlus.webviewRequestLimit` are user settings; the others can also be set for a workspace.
 
 ## Commands
 

@@ -284,3 +284,9 @@ def fixture_scratch_suffix(session_id):
 def fixture_session_meta(originator, cwd="/work/repo"):
     """Claude Code's transcript has no record of where it runs; the self-tests set the environment instead."""
     return ""
+
+
+"""Skill search (tell-skill-search.py): how the model runs the search command, and what it does with the skill it
+picks."""
+SKILL_SEARCH_RUN = "with the Bash tool"
+SKILL_SEARCH_LOAD = "load it with the Skill tool"
