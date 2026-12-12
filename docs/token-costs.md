@@ -27,7 +27,7 @@ The features are described in [What each feature adds](#what-each-feature-adds).
 | Interface features | Nothing: it adds nothing to the agent's context. Claude Code and Codex stop loading the work plan plugin in conversations started after the switch; in OpenCode the plugin stays loaded but gives the model no tools |
 | Essential features | The work plan, the time-zone note, the image note, the supervisor note and the note on a message from another conversation |
 | All features (default) | Essential features, plus the conversation brief, wake-ups and detached-command notices |
-| Custom | Each feature with a setting follows it, and all are on until you turn one off; the notes without a setting stay on |
+| Custom | Each feature with a setting follows it, and all are on until you turn one off; the notes without a setting stay on. The conversation brief comes with the work plan, so it needs the work plan on too |
 
 ![The token mode entry's hover, listing what the mode adds to the agent's context](../images/shots/token-mode-hover.png)
 

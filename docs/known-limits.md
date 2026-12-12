@@ -33,7 +33,7 @@ If VS Code disables the agent's extension in an untrusted window, Agent Plus sho
 
 ## What depends on the agent's extension
 
-- In the Conversations sidebar: opening a new conversation in VS Code's side bar with **New in sidebar**, temporary conversations, renaming and deleting conversations, account and usage information, and the agent's own menu items
+- In the Conversations sidebar: opening a new conversation in VS Code's sidebar with **New in sidebar**, temporary conversations, renaming and deleting conversations, account and usage information, and the agent's own menu items
 - In the work plan and the Conversations panel: the pen on a plan row, the brief, and a supervisor's suggested answers
 - Messages between conversations
 

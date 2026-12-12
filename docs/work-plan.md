@@ -8,7 +8,7 @@ Once your conversation's agent has work to record, it writes a plan with a row f
 
 The **Work plan** view shows the plan for the conversation in front. It's the only view under the **Agent Plus** icon.
 
-The view follows a conversation you open in an editor tab or bring to the front in an agent's side bar. This works across agents. If you switch to a tab that isn't a conversation, such as a file, the view keeps showing the same plan. You can also [use the plan bar](plan-bar.md#read-the-bar) to bring a conversation's plan into the view.
+The view follows a conversation you open in an editor tab or bring to the front in an agent's sidebar. This works across agents. If you switch to a tab that isn't a conversation, such as a file, the view keeps showing the same plan. You can also [use the plan bar](plan-bar.md#read-the-bar) to bring a conversation's plan into the view.
 
 If the conversation is new or has no work to record yet, the view says `No work plan for the conversation in front.`
 

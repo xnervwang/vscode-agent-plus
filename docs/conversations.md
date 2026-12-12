@@ -99,7 +99,7 @@ Click a row or press Enter on a highlighted row to open its conversation. If it'
 
 | Where it is now | What opening the row does |
 | --- | --- |
-| Open in this window | Brings it to the front, in its tab or in the side bar |
+| Open in this window | Brings it to the front, in its tab or in the sidebar |
 | Open in another VS Code window on this machine | That window shows it and comes to the front, except in the cases in [Known limits](known-limits.md#bringing-another-window-to-the-front). If that window does not answer within 5 seconds: `"<title>" is open in <place>, which did not answer. Close it there, or reload that window, to open it here.` |
 | Open only in a terminal or another program | Nothing opens. A notification asks you to close it there first, so that two programs do not write the same conversation |
 | Not open | It opens in this window, where you last had it, else where its agent opens conversations first, usually a tab |
