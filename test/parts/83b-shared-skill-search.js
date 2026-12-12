@@ -145,9 +145,10 @@ print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffix
     fs.mkdirSync(data, { recursive: true });
     const cache = tmp(`skill-search-cache-${agent}`);
     const SID = SIDS[agent];
+    /* Python writes \r\n for each line on Windows. */
     const search = (words, more = {}) => {
       const r = run([path.join(hooks, 'skill-search.py'), ...words], '', { ...env, SKILLFIND_CACHE_DIR: cache, SKILLFIND_NO_LOG: '', SKILLFIND_CONFIG: path.join(cache, 'none.json'), ...more });
-      return { status: r.status, out: r.stdout, err: r.stderr };
+      return { status: r.status, out: String(r.stdout).replace(/\r\n/g, '\n'), err: r.stderr };
     };
     const none = search([SID, 'pdf']);
     eq([none.status, /has no skill list yet/.test(none.out), none.out.includes(path.join(data, `${SID}.skills`))], [0, true, true],
