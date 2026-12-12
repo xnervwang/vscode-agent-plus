@@ -361,12 +361,12 @@
             "off"
           ],
           "enumDescriptions": [
-            "On only in a conversation whose agent leaves skills out of its own list, or cuts their descriptions short.",
+            "On in a conversation only when the agent's own list does not show every skill in full.",
             "On in every conversation.",
             "Off in every conversation."
           ],
           "default": "auto",
-          "markdownDescription": "Let the model search for skills by keyword when the agent's list omits a skill or cuts its description short. The **Interface features** token mode turns search off. [Skill search](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/skill-search.md)"
+          "markdownDescription": "In which conversations the model may search its skills by keyword. The **Interface features** token mode turns search off. [Skill search](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/skill-search.md)"
         },
         "agentPlus.workPlanView": {
           "type": "boolean",

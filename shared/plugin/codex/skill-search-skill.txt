@@ -6,4 +6,4 @@
 Run it as a shell command. In PowerShell, prefix the command with `&` and a space when the note calls for it.
 
 === load
-Open the `SKILL.md` at the path on the result's third line. Read it and follow its instructions.
+Open the `SKILL.md` at the path on the result's last line. Read it and follow its instructions.

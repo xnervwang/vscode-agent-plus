@@ -6,4 +6,4 @@
 Run the command with the Bash tool. In PowerShell, prefix the command with `&` and a space when the note calls for it.
 
 === load
-Use the Skill tool to load the skill you picked by the name on the result's first line.
+Load it with the Skill tool, using the name that follows the result number.

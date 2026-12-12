@@ -47,7 +47,7 @@ In other modes, per-feature settings have no effect. Switching modes keeps your 
 
 If you change a per-feature setting outside **Custom**, its extension shows a notice such as `Codex Plus: the token mode is All features, so codexPlus.wakeUps has no effect until the mode is Custom.` Select **Switch to Custom** to make the setting apply.
 
-In **Custom**, the work plan plugin stays loaded even with every per-feature setting off, and the image and supervisor notes, which have no setting, stay on. In OpenCode Agent Plus, the note naming a supervised conversation's lead comes with the work plan, so it needs `opencodeAgentPlus.workPlan` on. **Interface features** turns the plugin off, as in the table above, and both notes with it.
+In **Custom**, the work plan plugin stays loaded even with every per-feature setting off, and the image and supervisor notes, which have no setting, stay on. In OpenCode Agent Plus, the work plan tells a supervised conversation which conversation leads it, so turning off `opencodeAgentPlus.workPlan` in **Custom** leaves out that part of the supervisor note. **Interface features** turns the plugin off, as in the table above, and both notes with it.
 
 ## What each feature adds
 
@@ -63,7 +63,7 @@ Sizes are in characters of English text, measured from the plugin code with a sm
 | Image note | Where to save an image so that the extension's conversation page shows it in a reply: once in a conversation and after compaction, while the extension shows images in replies | 440 | Off | On | On | No setting: on |
 | Supervisor note | In a supervisor, the conversations it looks after and what changed; in a supervised conversation, which conversation leads it. Only while supervisors are in use | 300, plus 160 for each conversation managed; 1,200 the first time in a supervised conversation, then 320 | Off | On | On | No setting: on |
 | Note on a message from another conversation | Who sent the message, and that it is not your request; only on a turn that brings one | 450 | Off | On | On | No setting: on |
-| [Skill search](skill-search.md) | A note with the command that searches every skill the conversation can use: once in a conversation, after compaction, and when search turns on. The `skill-search` skill's entry in the agent's list of skills: always in Claude Code and Codex, only while search is on in OpenCode. The results of each search the model runs | 410 for the note; 235 for the skill's entry; 1,000 to 2,000 for each search | Off | `agentPlus.skillSearch` | `agentPlus.skillSearch` | `agentPlus.skillSearch` |
+| [Skill search](skill-search.md) | A note with the command that searches every skill the conversation can use: once in a conversation, after compaction, and when search turns on. The `skill-search` skill's entry in the agent's list of skills: in Claude Code and Codex whenever the plugin is loaded (by default Codex lists it without its description), in OpenCode only while search is on. The results of each search the model runs | 420 for the note; 235 for the skill's description; 1,000 to 2,000 for each search | Off | `agentPlus.skillSearch` | `agentPlus.skillSearch` | `agentPlus.skillSearch` |
 
 Each extension's handbook has the details of its own features, for example [Token costs for Claude Code Plus](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/token-costs.md).
 
@@ -78,7 +78,7 @@ In Claude Code and Codex, the change loads or unloads the work plan plugin and i
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentPlus.tokenMode` | `all` | Which features may add to the agent's context: `interface`, `essential`, `all` or `custom`; a user setting |
-| `agentPlus.skillSearch` | `auto` | Where skill search is on: `auto`, `on` or `off`; off in **Interface features**; a user setting ([Skill search](skill-search.md)) |
+| `agentPlus.skillSearch` | `auto` | Where skill search is on: `auto` (where the agent's list leaves skills out or cuts descriptions short), `on` or `off`; applies in every mode but **Interface features**, which turns search off; a user setting ([Skill search](skill-search.md)) |
 
 ## See also
 
