@@ -34,8 +34,9 @@ sys.dont_write_bytecode = not getattr(sys, "pycache_prefix", None)
 # The script's folder on the import path: see inject-work-plan.py.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plan_path import (SKILL_SEARCH_LOAD, SKILL_SEARCH_RUN, SKILL_SEARCH_TOLD_SUFFIX, latest_reply_matches,  # noqa: E402
-                       open_tail, plan_file, read_payload, read_skills, settings, side_file, write_quietly)
+from plan_path import (SKILL_SEARCH_LOAD, SKILL_SEARCH_RUN, SKILL_SEARCH_SKILL, SKILL_SEARCH_TOLD_SUFFIX,  # noqa: E402
+                       latest_reply_matches, open_tail, plan_file, read_payload, read_skills, settings, side_file,
+                       write_quietly)
 
 SEARCH_TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "skill-search.py")
 
@@ -60,10 +61,9 @@ def command_for(session):
 
 def note(command, quoted):
     return ("To find a skill for a new task, or for a procedure you do not know well, run `%s <keywords>` %s: it lists "
-            "the skills here that match best; pick the one that fits and %s.%s The skill-search skill says how to pick "
-            "keywords."
+            "the skills here that match best; pick the one that fits and %s.%s The %s skill says how to pick keywords."
             % (command, SKILL_SEARCH_RUN, SKILL_SEARCH_LOAD,
-               " In PowerShell, put & and a space in front of the command." if quoted else ""))
+               " In PowerShell, put & and a space in front of the command." if quoted else "", SKILL_SEARCH_SKILL))
 
 
 def told_file(plan):
@@ -167,7 +167,8 @@ def selftest():
               command_for(a)[0] in said and os.path.isabs(SEARCH_TOOL) and SEARCH_TOOL in said and a in said
               and shlex.quote(sys.executable) in said)
         check("  how this agent runs it and loads a skill, and where to read how to pick keywords",
-              SKILL_SEARCH_RUN in said and SKILL_SEARCH_LOAD in said and "skill-search skill says how to pick keywords" in said)
+              SKILL_SEARCH_RUN in said and SKILL_SEARCH_LOAD in said
+              and ("The %s skill says how to pick keywords." % SKILL_SEARCH_SKILL) in said)
         check("the next message is not told again", ask(a) == "")
         check("a compaction tells it again", ask(a, "SessionStart") == said)
         check("and the message after it is not told a third time", ask(a) == "")

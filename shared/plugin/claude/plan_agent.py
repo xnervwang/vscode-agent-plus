@@ -292,3 +292,5 @@ def fixture_session_meta(originator, cwd="/work/repo"):
 picks."""
 SKILL_SEARCH_RUN = "with the Bash tool"
 SKILL_SEARCH_LOAD = "load it with the Skill tool"
+# The skill-search skill, as the note names it; the plugin ships it as a skill of its own.
+SKILL_SEARCH_SKILL = "agent-work-plan:skill-search"

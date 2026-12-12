@@ -294,3 +294,5 @@ def fixture_session_meta(originator, cwd="/work/repo"):
 picks."""
 SKILL_SEARCH_RUN = "with the shell tool"
 SKILL_SEARCH_LOAD = "load it with the skill tool"
+# The skill-search skill, as the note names it; the plugin registers it under this id while skill search is on.
+SKILL_SEARCH_SKILL = "skill-search"
