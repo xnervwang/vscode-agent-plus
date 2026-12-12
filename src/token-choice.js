@@ -55,6 +55,9 @@ function settingsQuery(installed = []) {
 /* Notes the work plan plugin adds whenever it is loaded. They have no setting of their own, and the plugin is loaded in
    every mode but Interface. */
 const PLUGIN_NOTES = Object.freeze(['image note', 'supervisor note']);
+/* Skill search, last in the hover: on, on only where an agent cuts its skill list (auto), or left out. */
+const SKILL_SEARCH_NAME = 'skill search';
+const skillSearchItem = (value) => (value === 'auto' ? `${SKILL_SEARCH_NAME} (auto)` : SKILL_SEARCH_NAME);
 
 /*
  * What runs in `mode`, as [on, off] lists of feature names, for the extensions in `installed` (ids), or for all of them
@@ -165,6 +168,8 @@ function create(host, opts = {}) {
   const describe = () => {
     const mode = tokenMode.modeNow(vscode);
     const [on, off] = features(mode, value, installed(), seen());
+    const search = tokenMode.skillSearchValue(vscode);
+    (search === 'off' ? off : on).push(skillSearchItem(search));
     return { mode, on, off };
   };
   const item = vscode.window.createStatusBarItem('agentPlus.tokenMode', vscode.StatusBarAlignment.Right, PRIORITY);
@@ -179,7 +184,7 @@ function create(host, opts = {}) {
     item.tooltip = tipLines(mode, on, off).join('\n');
     item.show();
   };
-  const watched = [tokenMode.SETTING, ...tokenMode.SWITCHES.map((s) => s.key)];
+  const watched = [tokenMode.SETTING, tokenMode.SKILL_SEARCH, ...tokenMode.SWITCHES.map((s) => s.key)];
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (watched.some((k) => e.affectsConfiguration(k))) paint(); }));
 
   /* The list of modes, the current one selected. Resolves to the mode picked, or '' when the list was closed. */

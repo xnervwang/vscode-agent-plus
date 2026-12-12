@@ -299,7 +299,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([!!item, item && item.shown, item && item.text, item && item.command], [true, true, '$(dashboard) All', 'agentPlus.chooseTokenMode'],
       'the status bar entry shows the mode\'s short name and opens the list');
     eq(item.tooltip.split('\n'), ['Token mode: All features',
-      'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note',
+      'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)',
       'What the extensions show in VS Code costs no tokens.', 'Click to choose another mode.'],
     'its hover says what the mode adds to the agent\'s context, and that the rest costs nothing');
     const texts = {};
@@ -309,15 +309,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       texts[mode] = [item.text, item.tooltip.split('\n')[1], item.tooltip.split('\n')[2]];
     }
     eq(texts, {
-      interface: ['$(dashboard) Interface', 'Adds to the agent\'s context: nothing', 'Left out: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note'],
-      essential: ['$(dashboard) Essential', 'Adds to the agent\'s context: work plan, time-zone note, image note, supervisor note', 'Left out: conversation brief, wake-ups, notices when a detached command stops'],
-      all: ['$(dashboard) All', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note', 'What the extensions show in VS Code costs no tokens.'],
-      custom: ['$(dashboard) Custom', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note', 'What the extensions show in VS Code costs no tokens.'],
+      interface: ['$(dashboard) Interface', 'Adds to the agent\'s context: nothing', 'Left out: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search'],
+      essential: ['$(dashboard) Essential', 'Adds to the agent\'s context: work plan, time-zone note, image note, supervisor note, skill search (auto)', 'Left out: conversation brief, wake-ups, notices when a detached command stops'],
+      all: ['$(dashboard) All', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)', 'What the extensions show in VS Code costs no tokens.'],
+      custom: ['$(dashboard) Custom', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)', 'What the extensions show in VS Code costs no tokens.'],
     }, 'each mode is drawn as soon as it is chosen');
     a.control.state.config['claudeCodePlus.conversationBrief'] = false;
     a.control.state.config['codexPlus.wakeUps'] = false;
     a.control.changeConfig(['codexPlus.wakeUps']);
-    eq(item.tooltip.split('\n').slice(1, 3), ['Adds to the agent\'s context: work plan, time-zone note, conversation brief (Codex Plus), notices when a detached command stops, image note, supervisor note',
+    eq(item.tooltip.split('\n').slice(1, 3), ['Adds to the agent\'s context: work plan, time-zone note, conversation brief (Codex Plus), notices when a detached command stops, image note, supervisor note, skill search (auto)',
       'Left out: conversation brief (Claude Code Plus), wake-ups'], 'in Custom it follows each extension\'s own settings, naming the extension where they differ');
     a.control.state.config['agentPlus.tokenMode'] = 'essential';
     a.control.changeConfig(['agentPlus.tokenMode']);
@@ -355,7 +355,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     }
     a.control.state.config['agentPlus.tokenMode'] = 'essential';
     const lines = await a.control.state.handlers['agentPlus.showStatus']();
-    eq(lines.filter((l) => l.startsWith('Token mode:')), ['Token mode: Essential features (agentPlus.tokenMode); adds to the agent\'s context: work plan, time-zone note, image note, supervisor note'],
+    eq(lines.filter((l) => l.startsWith('Token mode:')), ['Token mode: Essential features (agentPlus.tokenMode); adds to the agent\'s context: work plan, time-zone note, image note, supervisor note, skill search (auto)'],
       'Show Status says the mode and what it adds');
     a.close();
     eq(item.disposed, true, 'the entry goes with the window');
@@ -364,11 +364,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const a = host({ memento: earlier(), extensions: [CLAUDE()] });
     await wait(20);
     const item = a.control.state.status.find((s) => s.id === 'agentPlus.tokenMode');
-    eq(item.tooltip.split('\n')[1], 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, notices when a detached command stops, image note, supervisor note', 'with only Claude Code Plus installed, only its features are listed');
+    eq(item.tooltip.split('\n')[1], 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, notices when a detached command stops, image note, supervisor note, skill search (auto)', 'with only Claude Code Plus installed, only its features are listed');
     a.close();
     const oc = host({ memento: earlier(), extensions: [OPENCODE()] });
     await wait(20);
-    eq(oc.control.state.status.find((s) => s.id === 'agentPlus.tokenMode').tooltip.split('\n')[1], 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, image note, supervisor note',
+    eq(oc.control.state.status.find((s) => s.id === 'agentPlus.tokenMode').tooltip.split('\n')[1], 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, image note, supervisor note, skill search (auto)',
       'with only OpenCode Agent Plus installed, only its three are listed');
     oc.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'custom'));
     await oc.control.state.handlers['agentPlus.chooseTokenMode']();
@@ -378,9 +378,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const both = host({ memento: earlier(), extensions: [CODEX(), OPENCODE()], config: { 'agentPlus.tokenMode': 'custom', 'opencodeAgentPlus.workPlan': false } });
     await wait(20);
     eq(both.control.state.status.find((s) => s.id === 'agentPlus.tokenMode').tooltip.split('\n').slice(1, 3), [
-      'Adds to the agent\'s context: work plan (Codex Plus), time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note',
+      'Adds to the agent\'s context: work plan (Codex Plus), time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto)',
       'Left out: work plan (OpenCode Agent Plus)'], 'an extension not offered when this one is alone is named as its manifest names it');
     both.close();
+    const searching = host({ memento: earlier(), extensions: [CLAUDE()] });
+    await wait(20);
+    const sItem = searching.control.state.status.find((s) => s.id === 'agentPlus.tokenMode');
+    const lastOf = () => sItem.tooltip.split('\n').slice(1, 3).join(' | ');
+    const said = {};
+    for (const v of ['on', 'off', 'auto']) {
+      searching.control.state.config['agentPlus.skillSearch'] = v;
+      searching.control.changeConfig(['agentPlus.skillSearch']);
+      said[v] = lastOf();
+    }
+    eq([/supervisor note, skill search \|/.test(said.on), /Left out: skill search$/.test(said.off), /skill search \(auto\) \|/.test(said.auto)], [true, true, true],
+      'skill search ends the list: on, left out when off, and marked auto when it depends on the conversation; the hover is drawn again when that setting changes');
+    searching.close();
     const alone = host({ memento: earlier(), extensions: [] });
     await wait(20);
     eq(alone.control.state.status.find((s) => s.id === 'agentPlus.tokenMode').shown, false, 'with nothing that uses this extension the entry is hidden, as the views are');

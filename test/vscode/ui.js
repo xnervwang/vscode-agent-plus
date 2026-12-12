@@ -49,6 +49,8 @@ const Q2 = 'Should the log keep JSON lines or plain text?';
 const ALL_FEATURES = ['work plan', 'time-zone note', 'conversation brief', 'wake-ups', 'notices when a detached command stops'];
 /* What the work plan plugin adds in every mode that loads it, listed after the features. */
 const PLUGIN_NOTES = ['image note', 'supervisor note'];
+/* Skill search ends the hover's list; agentPlus.skillSearch is auto in these steps, so on the side of what is added it reads (auto). */
+const SEARCH_AUTO = 'skill search (auto)';
 const CODEX_SWITCHES = ['codexPlus.workPlan', 'codexPlus.tellCodexYourTimeZone', 'codexPlus.conversationBrief', 'codexPlus.wakeUps',
   'codexPlus.detachedEndNotices'];
 
@@ -2346,10 +2348,10 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
   await step('token-mode-entry', async () => {
     const e = await until(() => entry('tokenMode'), 10000, 300);
     check(!!e && e.text === 'All', 'the token mode entry in the status bar shows the mode\'s short name', e);
-    const want = tipFor('All features', [...ALL_FEATURES, ...PLUGIN_NOTES], []);
+    const want = tipFor('All features', [...ALL_FEATURES, ...PLUGIN_NOTES, SEARCH_AUTO], []);
     const t = await tip();
     check(t.replace(/\r/g, '') === want, 'its hover says what the mode adds to the agent\'s context', { got: t, want });
-    await look('token-mode-hover', { pointer: true, toasts: true, expect: 'A hover box over the token mode entry All at the bottom right: Token mode: All features, then Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, then What the extensions show in VS Code costs no tokens. and Click to choose another mode.' },
+    await look('token-mode-hover', { pointer: true, toasts: true, expect: 'A hover box over the token mode entry All at the bottom right: Token mode: All features, then Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto), then What the extensions show in VS Code costs no tokens. and Click to choose another mode.' },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
   });
@@ -2369,14 +2371,14 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await pick('Interface features');
     check(!!await until(async () => (await userValue('agentPlus.tokenMode')) === 'interface', 5000, 200), 'picking Interface features sets the mode');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Interface'; }, 5000, 200), 'and the entry says Interface', await entry('tokenMode'));
-    check(!!await tipIs(tipFor('Interface features', [], [...ALL_FEATURES, ...PLUGIN_NOTES])), 'and its hover says it adds nothing and lists every feature under Left out', await tip());
+    check(!!await tipIs(tipFor('Interface features', [], [...ALL_FEATURES, ...PLUGIN_NOTES, 'skill search'])), 'and its hover says it adds nothing and lists every feature under Left out', await tip());
     await unhover();
     await clearToasts();
     await viaUi('agentPlus.chooseTokenMode', () => entryLoc('tokenMode').click());
     await pickRows();
     await pick('Essential features');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Essential'; }, 5000, 200), 'choosing Essential features the same way shows Essential', await entry('tokenMode'));
-    check(!!await tipIs(tipFor('Essential features', [...ALL_FEATURES.slice(0, 2), ...PLUGIN_NOTES], ALL_FEATURES.slice(2))), 'with the work plan, the time-zone note and the plugin\'s notes only', await tip());
+    check(!!await tipIs(tipFor('Essential features', [...ALL_FEATURES.slice(0, 2), ...PLUGIN_NOTES, SEARCH_AUTO], ALL_FEATURES.slice(2))), 'with the work plan, the time-zone note and the plugin\'s notes only', await tip());
     await unhover();
     await setting('agentPlus.tokenMode', 'all');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'All'; }, 5000, 200), 'and the entry follows the setting changed by hand back to All', await entry('tokenMode'));
@@ -2408,9 +2410,9 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
       await page.keyboard.press('Escape');
       if (await page.evaluate(() => { const ed = document.querySelector('.settings-editor'); return !!ed && !!ed.offsetParent; })) await exec('workbench.action.closeActiveEditor');
       await openNotes();
-      check(!!await tipIs(tipFor('Custom', [...ALL_FEATURES, ...PLUGIN_NOTES], [])), 'in Custom, with every feature setting at its default, the hover lists every feature', await tip());
+      check(!!await tipIs(tipFor('Custom', [...ALL_FEATURES, ...PLUGIN_NOTES, SEARCH_AUTO], [])), 'in Custom, with every feature setting at its default, the hover lists every feature', await tip());
       await setting('codexPlus.wakeUps', false);
-      check(!!await tipIs(tipFor('Custom', [...ALL_FEATURES.filter((f) => f !== 'wake-ups'), ...PLUGIN_NOTES], ['wake-ups'])), 'and a feature turned off there is left out', await tip());
+      check(!!await tipIs(tipFor('Custom', [...ALL_FEATURES.filter((f) => f !== 'wake-ups'), ...PLUGIN_NOTES, SEARCH_AUTO], ['wake-ups'])), 'and a feature turned off there is left out', await tip());
       await unhover();
     } finally {
       await setting('codexPlus.wakeUps', undefined);
