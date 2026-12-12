@@ -1,20 +1,20 @@
 # Uninstall
 
-You can uninstall Agent Plus once you remove the extensions that depend on it. You choose whether to delete the files and settings it leaves behind.
+Before you can uninstall Agent Plus, you must remove the extensions that depend on it.
 
 ## Before you uninstall
 
-If you let Agent Plus raise VS Code's request limit, put it back before you uninstall. Uninstalling Agent Plus cannot restore the limit.
+If you let Agent Plus raise VS Code's request limit, put it back.
 
-To [put the limit back](request-limit.md#put-the-limit-back), run **Agent Plus: Put Back VS Code's Request Limit** from the **Command Palette**. The command stays there after you uninstall the extensions that use Agent Plus.
+Run [**Agent Plus: Put Back VS Code's Request Limit**](request-limit.md#put-the-limit-back) from the **Command Palette**. The command stays there after you uninstall the extensions that use Agent Plus.
 
-Agent Plus has no uninstall script. In a remote window, an uninstall script would run on the remote machine where the extension is installed, but the limit is in VS Code on your own computer. By the time VS Code turns off an extension, the extension has already lost its connection to the window.
+Agent Plus has no uninstall script. In a remote window, an uninstall script would run on the remote machine where the extension is installed, but the limit is in VS Code on your own computer. By the time VS Code turns off an extension, it has already lost its connection to the window.
 
 ## Uninstall it
 
-Uninstall Claude Code Plus, Codex Plus and OpenCode Agent Plus first. VS Code keeps Agent Plus installed while an installed extension depends on it. Uninstalling the last of those extensions leaves Agent Plus installed.
+Uninstall Claude Code Plus, Codex Plus and OpenCode Agent Plus first.
 
-When no installed extension uses Agent Plus, you see this notice: `Agent Plus does nothing on its own, and no extension that uses it is installed here any more. You can uninstall it in the Extensions view.` If the request limit is still raised, the notice also says so and offers **Put Back the Request Limit**.
+Agent Plus then shows this notice: `Agent Plus does nothing on its own, and no extension that uses it is installed here any more. You can uninstall it in the Extensions view.` If the request limit is still raised, the notice also says so and offers **Put Back the Request Limit**.
 
 Then uninstall Agent Plus in the **Extensions** view.
 
@@ -30,13 +30,13 @@ Then uninstall Agent Plus in the **Extensions** view.
 
 VS Code removes Agent Plus's own storage folder, which holds the icons for the conversation lists, with the extension.
 
-Work plans and the agents' plugin files belong to Claude Code Plus, Codex Plus and OpenCode Agent Plus. Each extension sets up the plugin for its own agent. See their handbooks for removal instructions.
+Work plans and the agents' plugin files belong to the extensions that use Agent Plus. See their handbooks for removal instructions.
 
-Any temporary conversation that has not yet been deleted stays in its agent's storage. Archived conversations waiting for deletion also stay there. Nothing deletes them once Agent Plus is gone.
+When you uninstall Agent Plus, any remaining temporary conversations and any archived conversations waiting for deletion stay in their agent's storage. Nothing deletes them after that.
 
 ## Remove what is left
 
-Delete `~/.agent-work-plan/` on each machine, including remotes, only after you uninstall Agent Plus, Claude Code Plus, Codex Plus and OpenCode Agent Plus from that machine. All four extensions use the directory. On Linux and macOS, run `rm -rf ~/.agent-work-plan`; on Windows, run `Remove-Item -Recurse -Force ~\.agent-work-plan` in PowerShell.
+On each machine, including remote machines, uninstall Agent Plus, Claude Code Plus, Codex Plus and OpenCode Agent Plus before you delete `~/.agent-work-plan/`. On Linux and macOS, run `rm -rf ~/.agent-work-plan`; on Windows, run `Remove-Item -Recurse -Force ~\.agent-work-plan` in PowerShell.
 
 You can also remove the `agentPlus.*` entries from your settings.
 

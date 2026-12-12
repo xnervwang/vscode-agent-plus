@@ -10,11 +10,11 @@ Agent Plus gives you a work plan, conversation lists and notifications in Claude
 
 ## Install
 
-Install Claude Code Plus, Codex Plus or OpenCode Agent Plus from the Visual Studio Marketplace or Open VSX. VS Code installs Agent Plus with it.
+Install one of the three extensions above from the Visual Studio Marketplace or Open VSX. VS Code installs Agent Plus with it.
 
-Agent Plus also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus). If you install Agent Plus on its own, it shows no view. It shows this notice once, with a button to install each extension it names: `Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves. On its own it does nothing.`
+Agent Plus also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus). If you install Agent Plus on its own, no view appears. You see this notice once, with one install button for each extension it names: `Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves. On its own it does nothing.`
 
-If you install from `.vsix` files, install Agent Plus first, then install the extension that uses it. To build a `.vsix` file, follow [the build instructions](../CONTRIBUTING.md).
+If you install from `.vsix` files, start with Agent Plus, then the extension that uses it. To build a `.vsix` file, follow [the build instructions](../CONTRIBUTING.md).
 
 ## What you see after installing
 
@@ -39,19 +39,24 @@ If the plan asks you a question, you can [answer it in the **Conversations** pan
 
 ## Check that it works
 
-Run **Agent Plus: Show Status** to see what Agent Plus reports in the **Agent Plus** output channel.
+Run **Agent Plus: Show Status** to see the report in the **Agent Plus** output channel:
 
-You can check the Agent Plus version and protocol, whether VS Code trusts the workspace, and which extensions use Agent Plus, with their versions. The output also shows your token mode and what it adds, the paths to the answers and messages folders, and which conversation is in front.
-
-For each registered agent, you can see which extension registers it and where its plans are. For the **Conversations** sidebar, you can check which project it shows and whether it archives and deletes conversations automatically in this window.
+- Agent Plus version and protocol
+- VS Code's trust status for the workspace
+- Extensions that use Agent Plus and their versions
+- Token mode and what it adds to the agent's context
+- Paths to the answers and messages folders
+- Conversation in front
+- Each registered agent, with the extension that registers it and where its plans are
+- Project shown in the **Conversations** sidebar, and whether the sidebar archives and deletes conversations on its own in this window
 
 If no extension in the window uses Agent Plus, the output says `The views are not built: nothing here uses this extension.`
 
 ## Updates
 
-VS Code updates Agent Plus like any other extension. Updating an extension that uses Agent Plus does not update Agent Plus.
+VS Code updates Agent Plus like any other extension. It stays at the same version when you update Claude Code Plus, Codex Plus or OpenCode Agent Plus.
 
-Your window keeps running the version of Agent Plus it starts with until you reload it. In a trusted workspace, each window running an earlier version shows this notice once per later version: `Agent Plus <new> is installed. Reload the window once to start it; until then this window runs <old>.` Select **Reload Window** to start the new version.
+Your window keeps running the version of Agent Plus it starts with until you reload it. In a trusted workspace, if your window still runs an older version of Agent Plus, you see this notice once for each newer version installed, with a **Reload Window** button: `Agent Plus <new> is installed. Reload the window once to start it; until then this window runs <old>.`
 
 If an extension needs a newer version, you see the warning `<extension> needs a newer Agent Plus: ... Its conversations stay out of the work plan views until Agent Plus is updated.` Select **Update Agent Plus** to install the newest release from the Visual Studio Marketplace (Open VSX in other editors). If the button cannot install the release, it opens the Agent Plus page and gives you the reason.
 

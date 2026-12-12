@@ -12,22 +12,22 @@ The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the wo
 
 ## Handbook
 
-- [Getting started](docs/getting-started.md): what you need, installing, and what you see afterwards
-- [Conversations sidebar](docs/conversations.md): every agent's conversations of this workspace in one list
+- [Getting started](docs/getting-started.md): what you need, how to install, and what you see afterwards
+- [Conversations sidebar](docs/conversations.md): this workspace's conversations from every agent, and how to start, find and open them
 - [Organize conversations](docs/organize-conversations.md): pins, title colours, read marks and groups
-- [Archive and delete conversations](docs/archive-and-delete.md): archiving by hand and on its own, and deleting
+- [Archive and delete conversations](docs/archive-and-delete.md): archiving and restoring, what the list archives and deletes on its own, and deleting by hand
 - [Temporary conversations](docs/temporary-conversations.md): conversations deleted a few minutes after you close them
 - [Work plan](docs/work-plan.md): the plan of the conversation in front, its rows and states
 - [Plan bar](docs/plan-bar.md): the summary of the plan above an agent's message box
 - [Conversations panel](docs/conversations-panel.md): questions from the plans, the Answer view, and briefs
-- [Notifications and the status bar](docs/notifications.md): the count of conversations that need you, and notifications
-- [Messages between conversations](docs/messages.md): one conversation messaging another
+- [Notifications and the status bar](docs/notifications.md): the count of conversations that need you, and when and in which window a notification appears
+- [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages in a row
 - [VS Code's request limit](docs/request-limit.md): the limit that can leave a webview tab blank
 - [Settings and commands](docs/settings.md): every setting and command, with the chapter that explains it
-- [Token costs](docs/token-costs.md): what each feature adds to the agent's context, and the token mode
+- [Token costs](docs/token-costs.md): the token mode, and what each feature adds to the agent's context
 - [Known limits](docs/known-limits.md): windows of one machine, Restricted Mode, languages
 - [Uninstall](docs/uninstall.md): putting the request limit back, and what stays on disk
-- [FAQ](docs/faq.md): common questions, each with the chapter to read
+- [FAQ](docs/faq.md): questions such as why a conversation is missing from the list or a tab stays blank
 - [For extension authors](docs/protocol.md): how an extension shows its agent's conversations in Agent Plus
 
 ## Contributing

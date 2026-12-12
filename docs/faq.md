@@ -2,7 +2,7 @@
 
 ### Why does Agent Plus do nothing on its own?
 
-Agent Plus shows the views for Claude Code Plus, Codex Plus and OpenCode Agent Plus. If you don't have one of those extensions installed, Agent Plus has no conversations and shows no view. It tells you once which extensions use it; you can find them in the [installation instructions](getting-started.md#install).
+Agent Plus shows the views for Claude Code Plus, Codex Plus and OpenCode Agent Plus. If you don't have one of those extensions installed, Agent Plus has no conversations and hides its views. It tells you once which extensions use it; you can find them in the [installation instructions](getting-started.md#install).
 
 ### A conversation is missing from the Conversations sidebar. Where is it?
 
@@ -10,15 +10,15 @@ Check the chips, the search box and the agent filter in the **Conversations** si
 
 ### Why did I get no notification?
 
-Only the focused window shows notifications, and it skips conversations you can see in that window. You get at most one notification for a question in the plan. You don't get a notification for a reply to a turn you didn't start. Check the three settings in [Turn notifications off](notifications.md#turn-notifications-off), and see [when you get a notification](notifications.md#when-a-notification-is-shown).
+Only the focused window shows notifications, and it skips conversations you can see in that window. You get at most one notification for a question in the plan, and none for a reply to a turn you didn't start. Check the three settings in [Turn notifications off](notifications.md#turn-notifications-off), and see [when you get a notification](notifications.md#when-a-notification-is-shown).
 
 ### Why do the status bar and the sidebar's badge show different numbers?
 
-The status bar counts conversations that need you across all projects on this machine. The sidebar's badge and its **Needs you** chip count only conversations in this window's project. See [the status bar count](notifications.md#the-status-bar-count).
+The [status bar](notifications.md#the-status-bar-count) counts conversations that need you across all projects on this machine. The sidebar's badge and its **Needs you** chip count only conversations in this window's project.
 
 ### Where is a conversation's plan file?
 
-In the **Work plan** view's title bar, select **Agent Plus: Open the Work Plan File**. Rows that have been closed for more than a day, with all the rows under them, move to a second file beside the [plan file](work-plan.md#open-the-plan-file) the next time the agent changes the plan.
+In the **Work plan** view's title bar, select **Agent Plus: Open the Work Plan File**. Rows closed for more than a day can move to a second file beside the [plan file](work-plan.md#open-the-plan-file).
 
 ### My Claude Code or Codex tab stays blank.
 
@@ -26,7 +26,7 @@ The likely cause is VS Code's limit of 32 requests in flight across all webview 
 
 ### How do I keep the agent from spending tokens on these features?
 
-In the status bar, select the token mode entry with the dashboard icon and the mode's short name. Choose **Interface features** to add nothing, or **Essential features** to leave out the brief, wake-ups and detached-command notices. To turn features off one by one, choose **Custom**. See [token costs](token-costs.md).
+Click the token mode entry in the status bar, which shows a dashboard icon and the mode's short name. Choose **Interface features** to add nothing to the agent's context, or **Essential features** to leave out the brief, wake-ups and detached-command notices. To turn features off one by one, choose **Custom**. See [token costs](token-costs.md).
 
 ### Does it work over Remote-SSH?
 
@@ -42,7 +42,7 @@ Open **Recently closed** in the sidebar and choose the conversation. Right after
 
 ### A row says "this version of Agent Plus does not know this state".
 
-A newer version of Agent Plus wrote the plan. Your version counts that row in no state. Update Agent Plus; see [when the plan looks wrong](work-plan.md#when-the-plan-looks-wrong).
+A newer version of Agent Plus wrote the plan. Your version leaves that row out of the counts by state. Update Agent Plus; see [when the plan looks wrong](work-plan.md#when-the-plan-looks-wrong).
 
 ### Can I answer a question in another window's conversation?
 

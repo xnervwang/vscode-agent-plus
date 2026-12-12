@@ -1,6 +1,6 @@
 # Settings and commands
 
-Every Agent Plus setting and command, with the chapter that explains it.
+Every Agent Plus setting and command, with the chapter that explains it. In VS Code's Settings editor, search for `agentPlus` to find the settings under **Agent Plus**.
 
 ## Settings
 
@@ -19,13 +19,11 @@ Every Agent Plus setting and command, with the chapter that explains it.
 | `agentPlus.sessions.recentlyClosed` | `10` | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | `agentPlus.sessions.hideBackground` | `true` | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
 | `agentPlus.temporaryConversations.deleteAfterMinutes` | `10` | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
-| `agentPlus.messages.maxInARow` | `5` | [Messages between conversations](messages.md#limit-the-messages-in-a-row) |
+| `agentPlus.messages.maxInARow` | `5` | [Messages between conversations](messages.md#limit-messages-in-a-row) |
 
 `agentPlus.tokenMode` and `agentPlus.webviewRequestLimit` are user settings; the others can also be set for a workspace.
 
 ## Commands
-
-The commands marked "no" are not in the Command Palette: they run from the place given.
 
 | Command | In the Command Palette | Where else | Explained in |
 | --- | --- | --- | --- |
@@ -52,4 +50,4 @@ The commands marked "no" are not in the Command Palette: they run from the place
 | **Agent Plus: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Plus: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
 
-The commands marked "yes" show in the Command Palette while an extension that uses Agent Plus is installed. **Agent Plus: Show Status**, **Agent Plus: Put Back VS Code's Request Limit** and the last six commands in the table show also when none is, and then only the first two do anything.
+When an extension that uses Agent Plus is installed, the Command Palette lists every command marked "yes". Without an extension that uses Agent Plus, only **Agent Plus: Show Status** and **Agent Plus: Put Back VS Code's Request Limit** work. The Command Palette lists both, along with the six commands from **Agent Plus: Search Conversations** through **Agent Plus: New Temporary Conversation**.

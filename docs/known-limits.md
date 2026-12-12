@@ -4,9 +4,9 @@ These limits apply across Agent Plus features; for limits specific to one featur
 
 ## Windows of one machine
 
-Your VS Code windows share conversation states, notifications, the status bar count, answers, messages and requests to open a conversation. They use `~/.agent-work-plan` in your home folder on the machine where Agent Plus runs. VS Code Stable and Insiders share this folder on the same machine.
+Your VS Code windows keep each other up to date on each conversation's state, notifications and the status bar count through files in `~/.agent-work-plan`, in your home folder on the machine where Agent Plus runs. The windows also pass along answers you send from the Answer view, deliver messages between conversations and request that another window open a conversation. VS Code Stable and VS Code Insiders share that folder when both run on the same machine.
 
-In a Remote-SSH window, Agent Plus uses the remote machine's folder. The window shares updates only with windows connected to the same remote machine. Your local windows do not receive those updates.
+In a Remote-SSH window, Agent Plus uses the remote machine's folder, so the window shares updates only with windows connected to that machine.
 
 ## Bringing another window to the front
 
@@ -24,8 +24,6 @@ If VS Code disables the agent's extension in an untrusted window, Agent Plus sho
 
 ## Languages
 
-The languages you see depend on which part of Agent Plus you use.
-
 | Part | Languages |
 | --- | --- |
 | The Conversations panel and its Answer view, the status bar entry, the waiting words of plan rows, and the pen's text and title | English, or Simplified Chinese when VS Code's display language is Simplified Chinese |
@@ -35,8 +33,6 @@ The languages you see depend on which part of Agent Plus you use.
 
 ## What depends on the agent's extension
 
-Agent Plus shows what each agent's extension reports. Your agent's extension determines which of these features you can use:
-
 - In the Conversations sidebar: opening a new conversation in VS Code's side bar with **New in sidebar**, temporary conversations, renaming and deleting conversations, account and usage information, and the agent's own menu items
 - In the work plan and the Conversations panel: the pen on a plan row, the brief, and a supervisor's suggested answers
 - Messages between conversations
@@ -45,12 +41,10 @@ Agent Plus shows what each agent's extension reports. Your agent's extension det
 
 You need VS Code 1.96 or later to use Agent Plus. The [request limit](request-limit.md) is in VS Code's files in version 1.130 and later.
 
-## Limits of one feature
-
-Each of these concerns one feature, and the link leads to its chapter.
+## Limits in other chapters
 
 - The envelope in the Conversations panel is hidden while `explorer.decorations.badges` is off: [Conversations panel](conversations-panel.md#limits).
-- A remote window changes the request limit only in a VS Code installed in the usual place: [Remote windows](request-limit.md#remote-windows).
-- The times in a row's details are in the remote machine's time zone in a remote window: [Conversations sidebar](conversations.md#limits).
-- A plan file over 8 MB is read as no plan: [Work plan](work-plan.md#limits).
+- A remote window changes the request limit only in a VS Code installed in one of the standard folders: [Remote windows](request-limit.md#remote-windows).
+- In a remote window, the times in a row's details use the remote machine's time zone: [Conversations sidebar](conversations.md#limits).
+- Agent Plus shows no plan for a plan file over 8 MB: [Work plan](work-plan.md#limits).
 - Notifications appear only in a focused VS Code window, and there are no system notifications: [Notifications and the status bar](notifications.md#which-window-shows-a-notification).
