@@ -114,7 +114,7 @@ Your agent keeps the plan by following instructions from the extension.
 | It finishes a task | Marks the row done |
 | You decide against a task | Moves it to dropped, with the reason |
 
-Work the agent proposes starts in discussing and stays there until you agree to it. Rows are parked or dropped only when you say so; telling the agent to leave something for later parks it. The agent records the reason in the note for a parked row or in the description for a dropped row. Once you agree to a task, the agent moves its row to doing, waiting or done on its own to report what happens.
+Work the agent proposes starts in discussing and stays there until you agree to it or decide against it. Rows are parked or dropped only when you say so; telling the agent to leave something for later parks it. The agent records the reason in the note for a parked row or in the description for a dropped row. Once you agree to a task, the agent moves its row to doing, waiting or done on its own to report what happens.
 
 You can refer to several rows by number in one message, in any order. The agent sees the same numbers in front of the open rows in its plan.
 

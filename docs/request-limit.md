@@ -4,7 +4,7 @@ VS Code shares a limit of 32 requests in flight across all webview tabs in all y
 
 ## When Agent Plus asks
 
-About 8 seconds after you open a window, Agent Plus checks the limit. While the setting `agentPlus.webviewRequestLimit` is `ask`, its default, it offers to raise it once for each VS Code build on your computer. If you open several windows at once, only one asks. You see the notice only in a trusted workspace and only when VS Code's files contain the limit (VS Code 1.130 and later).
+About 8 seconds after you open a window, Agent Plus checks the limit. While the setting `agentPlus.webviewRequestLimit` is `ask`, its default, Agent Plus offers to raise it once for each VS Code build on your computer. If you open several windows at once, only one asks. You see the notice only in a trusted workspace and only when VS Code's files contain the limit (VS Code 1.130 and later).
 
 `Across all windows, VS Code lets webview tabs such as Claude Code's and Codex's have 32 requests in flight at once, and a tab can stay blank waiting for one. Raise the limit to 1000000 in VS Code's own files?`
 
@@ -24,7 +24,7 @@ The file is `out/vs/workbench/contrib/webview/browser/pre/service-worker.js` und
 
 After the edit, you see: `VS Code's request limit is now 1000000. Quit and reopen VS Code for this to apply.` Reloading the window is not enough.
 
-A VS Code update replaces the file and restores the limit of 32. With `agentPlus.webviewRequestLimit` set to `raise`, Agent Plus raises the limit again the next time you start VS Code.
+A VS Code update replaces the file and restores the limit of 32. With `agentPlus.webviewRequestLimit` set to `raise`, Agent Plus raises the limit again the next time you start VS Code, except on Linux, where it asks first.
 
 Only one window on your computer can change the limit at a time. A window that tries while another is changing it shows `Another window is changing VS Code's request limit. Try again in a minute.`
 
@@ -53,7 +53,7 @@ The limit belongs to the copy of VS Code on your computer. A remote window can c
 From a Remote-SSH window, Agent Plus reaches files on your computer through VS Code. It looks for a copy of the same build as your window in these locations:
 
 - macOS: `/Applications` and each user's `~/Applications`, for both VS Code and VS Code Insiders
-- Linux: `/usr/share/code`, `/usr/share/code-insiders`, `/opt/visual-studio-code`, and the snap installation
+- Linux: `/usr/share/code`, `/usr/share/code-insiders`, `/opt/visual-studio-code`, and the snap installation (`/snap/code/current`)
 - Windows: `Program Files` and each user's `AppData\Local\Programs`, for both VS Code and VS Code Insiders
 
 If Agent Plus finds no matching copy, it doesn't ask and leaves the limit alone. The **Agent Plus** channel of the **Output** panel shows `webview request limit: no installation found`. To raise the limit yourself, edit the `service-worker.js` line described above in the VS Code on your computer, then quit and reopen it.

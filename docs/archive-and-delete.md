@@ -12,7 +12,7 @@ To archive or restore conversations together, [select several conversations](org
 
 ## What the list archives and deletes on its own
 
-By default, the list archives a conversation after 14 days without a message and deletes it 90 days later, unless the table below says No.
+By default, the list archives a conversation after 14 days without a message and deletes it 90 days later. The table and the paragraphs after it say which conversations it leaves alone.
 
 | A conversation that is | Archived on its own | Deleted on its own, once archived | Deleted by hand, once archived |
 | --- | --- | --- | --- |
@@ -23,15 +23,13 @@ By default, the list archives a conversation after 14 days without a message and
 | Unread, or with a question for you | No | Yes | Yes |
 | None of these | After `agentPlus.sessions.archiveAfterDays` days without a message | After `agentPlus.sessions.deleteAfterDays` days | Yes |
 
-When more than one row applies, a No in any of them wins.
-
-Both automatic and manual deletion require support from the agent's extension.
+When more than one row applies, a No in any of them wins. Both automatic and manual deletion require support from the agent's extension.
 
 `agentPlus.sessions.archiveAfterDays` sets how many days a conversation can go without a message before the list archives it: 14 by default, or 0 to turn automatic archiving off.
 
 `agentPlus.sessions.deleteArchived` is on by default. While it's on, the list deletes an eligible archived conversation after `agentPlus.sessions.deleteAfterDays` days (90 by default). The count starts when the conversation is archived or at its last message, whichever is later.
 
-In a trusted workspace, the list checks each project at most once an hour, in one window at a time. It also checks half a second after you change any of these three settings. Neither check touches [temporary conversations](temporary-conversations.md).
+In a trusted workspace, the list checks each project on a schedule, at most once an hour and in one window at a time. It also checks half a second after you change any of these three settings. Neither check touches [temporary conversations](temporary-conversations.md).
 
 You don't receive a notification. The **Agent Plus** channel of the **Output** panel lists what the checks archive and delete, for example: `session list: archived 3 conversation(s) inactive for 14 days or more`.
 

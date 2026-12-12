@@ -34,7 +34,7 @@ If you mark the conversation in front unread, it stays unread until you switch t
 
 Ctrl+click a row (Cmd+click on macOS) to add it to or remove it from your selection. Shift+click another row to select the range between the two rows. Press Escape to clear the selection.
 
-Right-click a selected row to act on the whole selection. Menu items include the number of selected conversations, for example `Pin 3 Conversations` and `Archive 3 Conversations`. Dragging a selected row onto a group or **Ungrouped** moves all selected rows together.
+Right-click a selected row to act on the whole selection. Menu items include the number of selected conversations, for example `Pin 3 Conversations` and `Archive 3 Conversations`. Dragging a selected row onto a [group](#group-conversations) or **Ungrouped** moves all selected rows together.
 
 ## Use the keyboard
 
@@ -65,13 +65,13 @@ The group header's menu also includes `Rename Group`, `Move Up` and `Move Down`.
 
 ## The row menu
 
-Right-click a row to open its menu. In Restricted Mode, the menu offers only `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`.
+Right-click a row to open its menu. In [Restricted Mode](conversations.md#restricted-mode), the menu offers only `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`.
 
 | Item | When it is there |
 | --- | --- |
-| `Open in Tab`, `Open in Sidebar` | It is not open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
+| `Open in Tab`, `Open in Sidebar` | The conversation is not open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
 | `Rename` | Its agent can rename conversations |
-| `Title Color` | Always |
+| `Title Color` | Always, except in Restricted Mode |
 | `Pin`, `Unpin` | `Pin` when it is neither pinned nor archived; `Unpin` when it is pinned |
 | `New Group from Conversation` | It is not archived |
 | `Add to Group` | It is not archived, and there is a group to add it to |

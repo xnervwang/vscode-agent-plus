@@ -27,7 +27,7 @@ The features are described in [What each feature adds](#what-each-feature-adds).
 | Interface features | Nothing: it adds nothing to the agent's context. Claude Code and Codex stop loading the work plan plugin in conversations started after the switch; in OpenCode the plugin stays loaded but gives the model no tools |
 | Essential features | The work plan, the time-zone note, the image note, the supervisor note and the note on a message from another conversation |
 | All features (default) | Essential features, plus the conversation brief, wake-ups and detached-command notices |
-| Custom | Each feature follows its own setting; all are on until you turn one off |
+| Custom | Each feature with a setting follows it, and all are on until you turn one off; the notes without a setting stay on |
 
 ![The token mode entry's hover, listing what the mode adds to the agent's context](../images/shots/token-mode-hover.png)
 
@@ -55,7 +55,7 @@ Sizes are in characters of English text, measured from the plugin code with a sm
 
 | Feature | What it adds to the agent's context | About how much | Interface features | Essential features | All features | Custom |
 | --- | --- | --- | --- | --- | --- | --- |
-| Work plan | The plan's open rows (those not done or dropped) with each message: in full on the first message and after the context is compacted, shorter when rows changed, one line when nothing changed. Reminders to keep the plan up to date during and at the end of a turn, a note after compaction, one offer of a plan in a conversation with none, after your third message and a turn of at least 25 tool calls, and the plan tools and skills | In full 2,100 to 3,200 characters, shorter 900 to 1,200, unchanged 350, at most 6,000; 300 to 1,000 for each reminder | Off, plugin unloaded | On | On | `claudeCodePlus.workPlan`, `codexPlus.workPlan`, `opencodeAgentPlus.workPlan` |
+| Work plan | The plan's open rows (those not done or dropped) with each message: in full on the first message and after the context is compacted, shorter when rows changed, one line when nothing changed. Reminders to keep the plan up to date during and at the end of a turn, a note after compaction, one offer of a plan in a conversation with none, after your third message and a turn of at least 25 tool calls, and the plan tools and skills | In full 2,100 to 3,200 characters, shorter 900 to 1,200, unchanged 350, at most 6,000; 300 to 1,000 for each reminder | Off, with no plan tools | On | On | `claudeCodePlus.workPlan`, `codexPlus.workPlan`, `opencodeAgentPlus.workPlan` |
 | Time-zone note | Your time zone, when it differs from the machine the agent runs on: on the first message, after compaction, when the offset or a date changes, and every 100,000 tokens of context | 300 | Off | On | On | `claudeCodePlus.tellClaudeYourTimeZone`, `codexPlus.tellCodexYourTimeZone`, `opencodeAgentPlus.tellOpenCodeYourTimeZone` |
 | Conversation brief | A request to keep the conversation's summary and status up to date, and the brief itself, with the plan | 80 to 500 with each message, plus up to 640 for the brief; 400 to 700 at the end of a turn when an update of the brief is due | Off | Off | On | `claudeCodePlus.conversationBrief`, `codexPlus.conversationBrief`, `opencodeAgentPlus.conversationBrief` |
 | Wake-ups (Codex Plus) | A prompt the model scheduled, sent to its conversation when it is due | The prompt | Off | Off | On | `codexPlus.wakeUps` |

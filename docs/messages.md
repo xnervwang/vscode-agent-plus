@@ -4,7 +4,7 @@ One of your conversations can send a message to another conversation on this mac
 
 ## How a message arrives
 
-If the receiving conversation is idle, the message starts a new turn, unless its extension [holds it for you](#messages-held-for-you-to-review). If a turn is in progress, some agents take the message during that turn and others after it ends. The first line is `Message from "<title>" (<key>), not from the user:`, and the message text starts on the next line. `<key>` is the sender's `<agent id>:<session id>`: the agent it runs in and its session ID.
+If the receiving conversation is idle, the message starts a new turn, unless the receiving agent's extension [holds it for you](#messages-held-for-you-to-review). If a turn is in progress, some agents take the message during that turn and others after it ends. The first line is `Message from "<title>" (<key>), not from the user:`, and the message text starts on the next line. `<key>` is the sender's `<agent id>:<session id>`: the agent it runs in and its session ID.
 
 Only the complete first line marks a message from another conversation. You can start your own message with `Message from` without marking it as one.
 

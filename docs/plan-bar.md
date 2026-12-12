@@ -1,6 +1,6 @@
 # Plan bar
 
-Claude Code Plus, Codex Plus and OpenCode Agent Plus show a bar just above your conversation's message box with counts of work plan rows by state, the number of questions waiting for you and which conversation supervises it. Agent Plus works out what the bar shows, and each extension draws it on its own page.
+Claude Code Plus, Codex Plus and OpenCode Agent Plus show a bar just above your conversation's message box with counts of work plan rows by state, the number of questions waiting for you and which conversation supervises yours. Agent Plus works out what the bar shows, and each extension draws it on its own page.
 
 ![The plan bar above Claude Code's message box, with 11 rows being discussed, 5 to do and 4 questions to decide](../images/shots/plan-bar.png)
 
@@ -10,14 +10,14 @@ From left to right, you see the plan's states, then your questions, the supervis
 
 | Part | What it shows | Hover | Click |
 | --- | --- | --- | --- |
-| The list icon and `Plan` | | The current row (see below the table), `N rows not done` (every open row, parked ones included) and the first 30 open rows, indented by level, then `and N more open` | Shows the plan in the [Work plan view](work-plan.md) |
+| The list icon and `Plan` | | The current row (see below the table), `N rows not done` (every open row, [parked](work-plan.md#rows-and-states) ones included) and the first 30 open rows, indented by level, then `and N more open` | Shows the plan in the [Work plan view](work-plan.md) |
 | A bubble for doing, waiting, discussing or to do | The state's icon and how many rows are in it, for each of these states that has rows; rows that wait for your answer are counted in `to decide` instead | The state and its count, such as `N doing`, and up to 30 rows of that state, wherever they are in the plan, then `and N more` | Shows the plan in the Work plan view |
 | `All rows done`, with a green check | No row is open | | Shows the plan in the Work plan view |
 | `N to decide`, with a question mark, in a solid amber capsule | How many rows wait for your answer | `N questions for you` and each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
 | The supervisor label | The lead supervisor, or in a supervisor what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor; with no lead, shows the plan in the Work plan view. In a supervisor, opens Claude Code Plus's Supervisor panel, where you choose the conversations it manages; in Codex Plus and OpenCode Agent Plus, shows the plan |
 | The arrow | | | Shows the plan in the Work plan view |
 
-You see state bubbles in this order: doing, waiting, discussing, to do. [Parked](work-plan.md#rows-and-states) rows have no bubble. The counts in the state bubbles and `to decide` add up to the number of open rows that are not parked. The `Plan` hover starts with the conversation's current row: the most deeply nested doing row, or the first in plan order if several are equally deep. If there's no doing row, the conversation has no current row and the list starts with `N rows not done`. Parked rows appear in a fainter grey in the hover lists.
+You see state bubbles in this order: doing, waiting, discussing, to do. Parked rows have no bubble. The counts in the state bubbles and `to decide` add up to the number of open rows that are not parked. The `Plan` hover starts with the conversation's current row: the most deeply nested doing row, or the first in plan order if several are equally deep. If there's no doing row, the conversation has no current row and the list starts with `N rows not done`. Parked rows appear in a fainter grey in the hover lists.
 
 A list opens after you rest your pointer on the bar for 350 ms, above the bar if there is room and below it otherwise.
 
@@ -51,7 +51,7 @@ In a supervisor's own conversation, the label counts the conversations it leads 
 
 When the bar gets narrower, the supervisor label gives way before anything else on it.
 
-If the label does not fit, it shows the lead's title alone or shortens the counts to `Lead 2 · Obs 1`, then `L2 · O1`. After that, it cuts the text with an ellipsis, then hides `not open`. As the bar narrows further, the label shows only the compass until the compass no longer fits and the whole label disappears.
+If the label does not fit, it drops `Supervisor:` and shows the lead's title, or shortens the counts to `Lead 2 · Obs 1`, then `L2 · O1`. After that, it cuts the text with an ellipsis, then hides `not open`. As the bar narrows further, the label shows only the compass until the compass no longer fits and the whole label disappears.
 
 Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows done`. The `to decide` capsule shows only its question mark and number. The bar leaves this compact layout when its width goes back above 424 pixels, so that it does not switch back and forth around 400.
 

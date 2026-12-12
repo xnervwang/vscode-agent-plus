@@ -26,7 +26,7 @@ For projects that aren't open in any VS Code window on this machine, the count i
 
 Hover over the status bar entry for the list. Click the entry to focus the **Conversations** view in the panel.
 
-The hover groups conversations under two headings: `Waiting for your answer to a question in their plan:` and `Waiting for you to approve something or answer:`. Each group lists up to 10 conversations, followed by `and N more` for the rest of that group. A conversation from another project has ` · in <project>` at the end of its line.
+The hover groups conversations under two headings: `Waiting for your answer to a question in their plan:` and `Waiting for you to approve something or answer:`. Each group lists up to 10 conversations, followed by a line counting the rest of that group, such as `and 3 more`. A conversation from another project has ` · in <project>` at the end of its line.
 
 With `agentPlus.conversationsView` off, the entry appears only when `N` is above zero. Clicking it opens a list of conversations to pick from. It includes those that need you and those that stopped with an unread reply.
 
@@ -56,7 +56,7 @@ A window shows no notifications during its first 10 seconds. Changes within 2 se
 | Waits for you without saying why | `"<title>" is waiting for you.` |
 | Stopped with a reply you have not read | `"<title>" finished.` |
 
-Each notification starts with the time in your time zone, such as `[14:05]`. For a notification from another day, the timestamp includes the date: `[Nov 25 20:05]`. If you have more than one agent installed, the text after the timestamp starts with the agent's name: `Codex: "<title>" finished.`
+Each notification starts with the time in your time zone, such as `[14:05]` (see [Limits](#limits) for the time before Agent Plus knows your time zone). For a notification from another day, the timestamp includes the date: `[Nov 25 20:05]`. If you have more than one agent installed, the text after the timestamp starts with the agent's name: `Codex: "<title>" finished.`
 
 ## Which window shows a notification
 
