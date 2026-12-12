@@ -4,11 +4,11 @@ One of your conversations can send a message to another conversation on this mac
 
 ## How a message arrives
 
-If the receiving conversation is idle, the message starts a new turn, unless its extension [holds it for you](#messages-held-for-you-to-review). If a turn is in progress, some agents take the message during that turn and others after it ends. The first line is `Message from "<title>" (<key>), not from the user:`, and the message text starts on the next line. `<key>` is the sender's `<agent id>:<session id>`.
+If the receiving conversation is idle, the message starts a new turn, unless its extension [holds it for you](#messages-held-for-you-to-review). If a turn is in progress, some agents take the message during that turn and others after it ends. The first line is `Message from "<title>" (<key>), not from the user:`, and the message text starts on the next line. `<key>` is the sender's `<agent id>:<session id>`: the agent it runs in and its session ID.
 
 Only the complete first line marks a message from another conversation. You can start your own message with `Message from` without marking it as one.
 
-Except in the **Interface features** token mode, the work plan plugin adds a note for the receiving agent. The note says the message comes from another conversation, and that the agent must not treat it as your request or approval or use it in place of words you wrote yourself. The agent is told to reply only if the message needs an answer. You get no notification when the agent finishes its reply because you did not start that turn.
+Except in the **Interface features** [token mode](token-costs.md#choose-a-token-mode), the work plan plugin that the receiving agent's extension sets up adds a note for the receiving agent. The note says the message comes from another conversation, and that the agent must not treat it as your request or approval or use it in place of words you wrote yourself. The agent is told to reply only if the message needs an answer. You get no notification when the agent finishes its reply because you did not start that turn.
 
 ## Who can be messaged
 
@@ -34,7 +34,7 @@ Two conversations can send each other up to 5 messages in a row by default. You 
 
 Messages in both directions count, including one left in the receiving conversation's input box. A message Agent Plus could not deliver does not count; one sent with Claude Code's `SendMessage` counts when it is sent.
 
-When Agent Plus refuses a message, its answer gives the limit and the setting's name. The work plan plugin tells the sending agent to stop messaging that conversation once it reaches the limit. If the work requires the message, the agent must tell you in its reply that it was not sent.
+When Agent Plus refuses a message, its answer gives the limit and the setting's name. The work plan plugin tells the sending agent to stop messaging that conversation once the pair reaches the limit. If the work requires the message, the agent must tell you in its reply that it was not sent.
 
 The limit applies across all VS Code windows on this machine. The window that last wrote the setting decides the limit for all of them.
 
@@ -47,8 +47,8 @@ The limit applies across all VS Code windows on this machine. The window that la
 ## Limits
 
 - Messages reach conversations on this machine only, through its VS Code windows (see [Known limits](known-limits.md#windows-of-one-machine)).
-- A message can be at most 19000 characters long.
-- In Restricted Mode, a window does not take requests to list or send messages.
+- A message's text can be at most 19000 characters long, not counting the first line Agent Plus adds.
+- In Restricted Mode, a window does not take requests to list conversations or send messages.
 
 ## See also
 

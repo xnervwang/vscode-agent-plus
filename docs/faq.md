@@ -6,7 +6,7 @@ Agent Plus shows the views for Claude Code Plus, Codex Plus and OpenCode Agent P
 
 ### A conversation is missing from the Conversations sidebar. Where is it?
 
-Check the chips, the search box and the agent filter in the **Conversations** sidebar. The list leaves out temporary conversations and, by default, background runs, sub-agents and empty conversations. Look in **Archived**, which is collapsed, or check another workspace. Each agent's extension decides [which conversations belong to this workspace](conversations.md#what-the-list-shows).
+Check the chips (`All`, `Open`, `Running`, `Needs you`, `Pinned`), the search box and the agent filter in the **Conversations** sidebar. The list leaves out temporary conversations and, by default, background runs, sub-agents and empty conversations. Look in **Archived**, which is collapsed, or check another workspace. Each agent's extension decides [which conversations belong to this workspace](conversations.md#what-the-list-shows).
 
 ### Why did I get no notification?
 
@@ -22,7 +22,7 @@ In the **Work plan** view's title bar, select **Agent Plus: Open the Work Plan F
 
 ### My Claude Code or Codex tab stays blank.
 
-The likely cause is VS Code's limit of 32 requests in flight across all webview tabs. [Raise the request limit, then quit and reopen VS Code](request-limit.md).
+The likely cause is VS Code's limit of 32 requests in flight across all webview tabs, such as Claude Code's and Codex's. [Raise the request limit, then quit and reopen VS Code](request-limit.md).
 
 ### How do I keep the agent from spending tokens on these features?
 
@@ -30,7 +30,7 @@ Click the token mode entry in the status bar, which shows a dashboard icon and t
 
 ### Does it work over Remote-SSH?
 
-Yes. Install Agent Plus and the extension that uses it on the remote machine. Windows share notifications and states only with [other windows connected to the same machine](known-limits.md#windows-of-one-machine).
+Yes. Install Agent Plus and the extension that uses it on the remote machine. Windows share notifications and conversation states only with [other windows connected to the same machine](known-limits.md#windows-of-one-machine).
 
 ### What happens to an archived conversation?
 

@@ -4,11 +4,11 @@ Before you can uninstall Agent Plus, you must remove the extensions that depend 
 
 ## Before you uninstall
 
-If you let Agent Plus raise VS Code's request limit, put it back.
+If you let Agent Plus raise [VS Code's request limit](request-limit.md), put it back.
 
 Run [**Agent Plus: Put Back VS Code's Request Limit**](request-limit.md#put-the-limit-back) from the **Command Palette**. The command stays there after you uninstall the extensions that use Agent Plus.
 
-Agent Plus has no uninstall script. In a remote window, an uninstall script would run on the remote machine where the extension is installed, but the limit is in VS Code on your own computer. By the time VS Code turns off an extension, it has already lost its connection to the window.
+Agent Plus has no uninstall script. In a remote window, an uninstall script would run on the remote machine where the extension is installed, but the limit is in VS Code on your own computer. By the time VS Code turns off an extension, the extension has already lost its connection to the window.
 
 ## Uninstall it
 
@@ -22,7 +22,7 @@ Then uninstall Agent Plus in the **Extensions** view.
 
 | Where | What is in it |
 | --- | --- |
-| `~/.agent-work-plan/session-list/` | The Conversations sidebar's records for each project: groups, archive marks, pins, title colours, read marks and temporary marks |
+| `~/.agent-work-plan/session-list/` | The Conversations sidebar's records for each project: groups, archive marks, pins, title colours, read marks, and which conversations are temporary |
 | `~/.agent-work-plan/attention/`, `open/`, `answers/`, `messages/` | What VS Code windows tell each other; most of it is removed as windows close or after a few minutes |
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
@@ -30,7 +30,7 @@ Then uninstall Agent Plus in the **Extensions** view.
 
 VS Code removes Agent Plus's own storage folder, which holds the icons for the conversation lists, with the extension.
 
-Work plans and the agents' plugin files belong to the extensions that use Agent Plus. See their handbooks for removal instructions.
+Work plans and the work plan plugin files belong to the extensions that use Agent Plus. See those extensions' handbooks for removal instructions.
 
 When you uninstall Agent Plus, any remaining temporary conversations and any archived conversations waiting for deletion stay in their agent's storage. Nothing deletes them after that.
 

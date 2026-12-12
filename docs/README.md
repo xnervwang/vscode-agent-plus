@@ -14,7 +14,7 @@ What Agent Plus adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, on
 - [Temporary conversations](temporary-conversations.md): conversations deleted a few minutes after you close them
 - [Work plan](work-plan.md): the plan of the conversation in front, its rows and states, and how you or the agent change them
 - [Plan bar](plan-bar.md): the summary of the plan above an agent's message box
-- [Conversations panel](conversations-panel.md): the questions your plans ask, the Answer view, and a conversation's brief
+- [Conversations panel](conversations-panel.md): the questions your plans ask, the Answer view where you answer them, and each conversation's brief
 - [Notifications and the status bar](notifications.md): the count of conversations that need you, and when and in which window a notification appears
 - [Messages between conversations](messages.md): how one conversation messages another, and the limit on messages in a row
 - [VS Code's request limit](request-limit.md): raising the limit that can leave a webview tab blank
@@ -22,9 +22,9 @@ What Agent Plus adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, on
 ## Reference
 
 - [Settings and commands](settings.md): every setting and command, with the chapter that explains it
-- [Token costs](token-costs.md): the token mode, and what each feature adds to the agent's context
-- [Known limits](known-limits.md): limits across features, such as windows of one machine and Restricted Mode
-- [Uninstall](uninstall.md): putting the request limit back, and what stays on disk
+- [Token costs](token-costs.md): the token mode, which picks the features that may add to the agent's context, and what each one adds
+- [Known limits](known-limits.md): limits across features, such as what only windows of one machine share, and Restricted Mode
+- [Uninstall](uninstall.md): putting VS Code's request limit back if Agent Plus raised it, and what stays on disk
 - [FAQ](faq.md): questions such as why a conversation is missing from the list or a tab stays blank
 
 ## For extension authors

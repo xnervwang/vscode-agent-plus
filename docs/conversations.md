@@ -6,7 +6,7 @@ The **Conversations** sidebar shows this workspace's conversations from Claude C
 
 ## Open the sidebar
 
-Click `Agent Plus - Conversations` in the activity bar. Its icon is a box over two boxes, above the Agent Plus icon for the **Work plan** view. Its badge counts the conversations in this project that are waiting for you, those with a red dot or red ring, including conversations from agents you hide in the list.
+Click `Agent Plus - Conversations` in the activity bar. Its icon is a box over two boxes, above the Agent Plus icon for the **Work plan** view. The icon's badge counts the conversations in this project that are waiting for you, those with a red dot or red ring, including conversations from agents you hide in the list.
 
 Hover over the icon to see the count as text, for example `3 conversations need you`. The [status bar count](notifications.md#the-status-bar-count) covers every project on this machine.
 
@@ -22,7 +22,7 @@ If an agent takes too long to respond, its previous rows stay in the list with `
 
 ## Start a conversation
 
-The logo beside the small arrow in the New bar at the top shows which agent you'll use. On the split button next to it, choose `New in tab` for an editor tab or `New in sidebar` for the sidebar. Click the hourglass beside these buttons to make your next conversation [temporary](temporary-conversations.md). It is deleted soon after you close it.
+The logo beside the small arrow in the New bar at the top shows which agent you'll use. On the split button beside the logo, choose `New in tab` for an editor tab or `New in sidebar` for the sidebar. Click the hourglass beside these buttons to make your next conversation [temporary](temporary-conversations.md). It is deleted soon after you close it.
 
 To switch agents, click the logo. The menu lists the agents that can start conversations, with a tick beside the current agent. Your choice carries across windows and reloads. Until you pick one, the bar uses the first agent that can start a conversation in this order: Claude Code, Codex, OpenCode.
 
@@ -32,9 +32,9 @@ If the conversation doesn't start, you see `No new conversation: <reason>`. To s
 
 ## Sections of the list
 
-Each conversation belongs in exactly one section: its group, `Ungrouped` or `Archived`. From top to bottom, the sections are `Account & usage`, `Recently closed`, your groups in the order you set, `Ungrouped` and `Archived`. `Recently closed` repeats conversations that also appear in their own sections.
+Each conversation belongs in exactly one section: its group, `Ungrouped` or `Archived`. From top to bottom, the sections are `Account & usage`, `Recently closed`, your groups in the order you set, `Ungrouped` and `Archived`. `Recently closed` repeats conversations you closed in this window, which also appear in their own sections.
 
-Each header shows how many rows match your current filter. Click the header to fold or unfold the section. `Account & usage`, `Recently closed` and `Archived` start folded. Your choice carries across reloads.
+Each header shows how many rows match your [current filter](#narrow-the-list). Click the header to fold or unfold the section. `Account & usage`, `Recently closed` and `Archived` start folded. Your choice carries across reloads.
 
 `Recently closed` and `Archived` are hidden when empty. An empty group shows `Drag conversations here`. While a filter or search is on, groups with no matching rows are hidden. An empty `Ungrouped` section appears only when you have no groups and no filter is on.
 
@@ -138,7 +138,7 @@ This command uses the same search rules as the search box. If you enter part of 
 
 `Recently closed` lists conversations you close in this window. If the last thing you closed in this window was a conversation, Ctrl+Shift+T (Cmd+Shift+T on macOS) reopens it. Otherwise the shortcut keeps its usual VS Code action.
 
-`agentPlus.sessions.recentlyClosed` sets how many conversations appear here. The default is 10; set it to 0 to hide the section. The section lists only conversations that aren't open in this window. The most recently closed conversation comes first, and each row shows `closed <age>`. In their own sections, a grey stripe marks the last 50 conversations you closed. Reloading the window keeps this record of closed conversations. Temporary conversations don't appear in it.
+`agentPlus.sessions.recentlyClosed` sets how many conversations appear here. The default is 10; set it to 0 to hide the section. The section lists only conversations that aren't open in this window. The most recently closed conversation comes first, and each row shows `closed <age>`. In their own sections, a grey stripe marks the last 50 conversations you closed. Reloading the window keeps the record of closed conversations behind both lists. Temporary conversations don't appear in it.
 
 Run **Agent Plus: Reopen Closed Conversation** from the view's `...` menu or the **Command Palette** to open the most recently closed conversation that isn't open here. It opens where you last had it. If there's none to reopen, the command runs VS Code's **Reopen Closed Editor**.
 

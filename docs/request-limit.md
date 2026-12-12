@@ -4,7 +4,7 @@ VS Code shares a limit of 32 requests in flight across all webview tabs in all y
 
 ## When Agent Plus asks
 
-About 8 seconds after you open a window, Agent Plus checks the limit. While `agentPlus.webviewRequestLimit` is `ask`, it offers to raise it once for each VS Code build on your computer. If you open several windows at once, only one asks. You see the notice only in a trusted workspace and only when VS Code's files contain the limit (VS Code 1.130 and later).
+About 8 seconds after you open a window, Agent Plus checks the limit. While the setting `agentPlus.webviewRequestLimit` is `ask`, its default, it offers to raise it once for each VS Code build on your computer. If you open several windows at once, only one asks. You see the notice only in a trusted workspace and only when VS Code's files contain the limit (VS Code 1.130 and later).
 
 `Across all windows, VS Code lets webview tabs such as Claude Code's and Codex's have 32 requests in flight at once, and a tab can stay blank waiting for one. Raise the limit to 1000000 in VS Code's own files?`
 
@@ -56,7 +56,7 @@ From a Remote-SSH window, Agent Plus reaches files on your computer through VS C
 - Linux: `/usr/share/code`, `/usr/share/code-insiders`, `/opt/visual-studio-code`, and the snap installation
 - Windows: `Program Files` and each user's `AppData\Local\Programs`, for both VS Code and VS Code Insiders
 
-If Agent Plus finds no matching copy, it doesn't ask and leaves the limit alone. The **Agent Plus** output shows `webview request limit: no installation found`. To raise the limit yourself, edit the `service-worker.js` line described above in that copy of VS Code, then quit and reopen it.
+If Agent Plus finds no matching copy, it doesn't ask and leaves the limit alone. The **Agent Plus** channel of the **Output** panel shows `webview request limit: no installation found`. To raise the limit yourself, edit the `service-worker.js` line described above in the VS Code on your computer, then quit and reopen it.
 
 ## Settings
 

@@ -28,13 +28,13 @@ Choose `Title Color` from the row menu. The current choice has a tick beside it.
 
 Choose `Mark as Unread` or `Mark as Read` from the row menu. Unread rows show an envelope.
 
-If you mark the conversation in front unread, it stays unread until you switch to another conversation or open it from the list.
+If you mark the conversation in front unread, it stays unread until you switch to another conversation or open that conversation from the list.
 
 ## Select several conversations
 
 Ctrl+click a row (Cmd+click on macOS) to add it to or remove it from your selection. Shift+click another row to select the range between the two rows. Press Escape to clear the selection.
 
-Right-click a selected row to act on the whole selection. Menu items include the number of selected conversations, for example `Pin 3 Conversations` and `Archive 3 Conversations`. Dragging a selected row moves all selected rows together.
+Right-click a selected row to act on the whole selection. Menu items include the number of selected conversations, for example `Pin 3 Conversations` and `Archive 3 Conversations`. Dragging a selected row onto a group or **Ungrouped** moves all selected rows together.
 
 ## Use the keyboard
 
@@ -44,8 +44,8 @@ Right-click a selected row to act on the whole selection. Menu items include the
 | Enter | [Opens](conversations.md#open-a-conversation) the highlighted conversation |
 | F2 | Renames it |
 | Shift+F10, or the context menu key | Opens its menu |
-| Escape | One at a time: closes a menu, empties the search box, closes it, clears the selection, clears the highlight |
-| Up, Down, Right, Left, Enter, Space in a menu | Up and Down move; Right opens a submenu and Left closes it; Enter or Space picks. A submenu also opens when the pointer rests on it |
+| Escape | One at a time: closes a menu, empties the list's search box, closes it, clears the selection, clears the highlight |
+| Up, Down, Right, Left, Enter, Space in a menu | Up and Down move; Right opens a submenu and Left closes it; Enter or Space picks. A submenu also opens when the pointer rests on its item |
 
 ## Group conversations
 
@@ -69,7 +69,7 @@ Right-click a row to open its menu. In Restricted Mode, the menu offers only `Op
 
 | Item | When it is there |
 | --- | --- |
-| `Open in Tab`, `Open in Sidebar` | It is not open in this window, and its agent can open it there |
+| `Open in Tab`, `Open in Sidebar` | It is not open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
 | `Rename` | Its agent can rename conversations |
 | `Title Color` | Always |
 | `Pin`, `Unpin` | `Pin` when it is neither pinned nor archived; `Unpin` when it is pinned |
@@ -86,7 +86,7 @@ Right-click a row to open its menu. In Restricted Mode, the menu offers only `Op
 
 To include them in the list, turn off `agentPlus.sessions.hideBackground`. These conversations appear indented beneath the conversation that started them when both are in the same section. The list shows up to three levels of indentation.
 
-By default the setting is on, and these conversations don't appear in any section, chip or **Find Conversation** entry. Counts and badges exclude them, and so does the status bar in every other window.
+By default the setting is on, and these conversations don't appear in any section, chip or **Find Conversation** result. Counts and badges exclude them, and so does the status bar in every other window.
 
 ## Settings
 
