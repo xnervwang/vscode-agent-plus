@@ -222,6 +222,8 @@ MAYBE_CALL = ('"function_call"', '"custom_tool_call"')
 MAYBE_USER = ('"UserMessage"', '"user_message"')
 NOTE_WORD = "note"
 AFTER_OFFER = " Otherwise finish as you were."
+# The skill the one offer of a plan names for what a row holds and what the states mean.
+MAINTAIN_SKILL = "agent-work-plan:maintain"
 # Codex's Stop hook can only keep the turn going with a reason, so the Stop that follows its own output comes back to
 # it.
 STOP_REENTERS = True

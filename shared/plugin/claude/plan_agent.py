@@ -148,6 +148,8 @@ MAYBE_CALL = ('"tool_use"',)
 MAYBE_USER = ('"user"',)
 NOTE_WORD = "--note"
 AFTER_OFFER = ""
+# The skill the one offer of a plan names for what a row holds and what the states mean.
+MAINTAIN_SKILL = "agent-work-plan:maintain"
 # Context a Stop hook adds keeps the turn going: the model answers it before the turn ends, and the Stop after that
 # answer carries stop_hook_active.
 STOP_REENTERS = True
