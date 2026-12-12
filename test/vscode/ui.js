@@ -49,7 +49,8 @@ const Q2 = 'Should the log keep JSON lines or plain text?';
 const ALL_FEATURES = ['work plan', 'time-zone note', 'conversation brief', 'wake-ups', 'notices when a detached command stops'];
 /* What the work plan plugin adds in every mode that loads it, listed after the features. */
 const PLUGIN_NOTES = ['image note', 'supervisor note'];
-/* Skill search ends the hover's list; agentPlus.skillSearch is auto in these steps, so on the side of what is added it reads (auto). */
+/* Skill search ends the hover's list. No step changes agentPlus.skillSearch, so it stays at auto and the item reads
+   skill search (auto) wherever the mode adds it. */
 const SEARCH_AUTO = 'skill search (auto)';
 const CODEX_SWITCHES = ['codexPlus.workPlan', 'codexPlus.tellCodexYourTimeZone', 'codexPlus.conversationBrief', 'codexPlus.wakeUps',
   'codexPlus.detachedEndNotices'];
@@ -2378,7 +2379,7 @@ async function run({ exe, vsix, profile, env, playwright, out, check: report, no
     await pickRows();
     await pick('Essential features');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Essential'; }, 5000, 200), 'choosing Essential features the same way shows Essential', await entry('tokenMode'));
-    check(!!await tipIs(tipFor('Essential features', [...ALL_FEATURES.slice(0, 2), ...PLUGIN_NOTES, SEARCH_AUTO], ALL_FEATURES.slice(2))), 'with the work plan, the time-zone note and the plugin\'s notes only', await tip());
+    check(!!await tipIs(tipFor('Essential features', [...ALL_FEATURES.slice(0, 2), ...PLUGIN_NOTES, SEARCH_AUTO], ALL_FEATURES.slice(2))), 'with the work plan, the time-zone note, the plugin\'s notes and skill search only', await tip());
     await unhover();
     await setting('agentPlus.tokenMode', 'all');
     check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'All'; }, 5000, 200), 'and the entry follows the setting changed by hand back to All', await entry('tokenMode'));

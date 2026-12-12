@@ -18,7 +18,7 @@ const sync = require('../build/sync-shared.js');
 module.exports = async ({ ok, bad, eq, note }, root, core = sync.coreDir(root)) => {
   const m = sync.readManifest(root);
   eq(sync.checkCopies(root), [], `the ${m.files.length} files copied from Agent Plus are as shared.json records them`);
-  /* A vendored file is another project's, as it released it, and names nothing. */
+  /* A vendored file is copied as its project released it, so it carries no line naming its source. */
   const unnamed = m.files.filter((f) => !f.vendor && fs.existsSync(path.join(root, f.path))
     && !sync.namesSource(fs.readFileSync(path.join(root, f.path), 'utf8'), f.from)).map((f) => f.path);
   eq(unnamed, [], 'and each names the Agent Plus file it is copied from, unless it is vendored');

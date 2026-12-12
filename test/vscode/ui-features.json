@@ -74,7 +74,7 @@
     "settings": ["agentPlus.tokenMode"], "commands": ["agentPlus.chooseTokenMode"], "views": [] },
   { "id": "skill-search", "what": "agentPlus.skillSearch: auto, on or off, which the extensions that use Agent Plus read to tell their plugins whether the model is given the command that searches its skills",
     "steps": [], "looks": [], "settings": ["agentPlus.skillSearch"], "commands": [], "views": [],
-    "notInWindow": "Agent Plus shows nothing for it: the extensions that use it write the value into their plugins' config.json. test/parts/76-token-mode.js covers the setting and the value, test/parts/83b-shared-skill-search.js the search." },
+    "notInWindow": "Its effect is in the plugins: the extensions that use Agent Plus write the value into their plugins' config.json, which no window shows. The token mode steps check only its item at the end of the hover, with the setting at its default, auto. test/parts/76-token-mode.js covers the setting, the value and that item for each value, test/parts/83b-shared-skill-search.js the search." },
   { "id": "view-settings", "what": "agentPlus.workPlanView hiding the Work plan view, and agentPlus.conversationsView hiding the Conversations and Answer views and the Conversations status bar entry",
     "steps": ["view-settings"], "looks": ["view-settings-off"], "settings": ["agentPlus.workPlanView", "agentPlus.conversationsView"], "commands": [], "views": [] },
   { "id": "show-status", "what": "Show Status writing the version, the extensions using Agent Plus, the token mode and every registered agent to the Agent Plus output",

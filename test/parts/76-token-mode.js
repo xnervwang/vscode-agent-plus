@@ -79,7 +79,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'nothing set is auto, and so is a value the setting does not have');
     const changed = (keys) => tm.affectsSkillSearch({ affectsConfiguration: (k) => keys.includes(k) });
     eq([changed(['agentPlus.skillSearch']), changed(['agentPlus.tokenMode']), changed(['agentPlus.workPlanView'])], [true, true, false],
-      'a change of the setting or of the token mode is one to write config.json again for, another setting is not');
+      'a change to the setting or to the token mode calls for config.json to be written again, a change to another setting does not');
     eq(/\| `agentPlus\.skillSearch` \| `auto` \|/.test(settingsDoc), true, 'and the settings chapter has a row for it');
   }
 
@@ -392,7 +392,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       said[v] = lastOf();
     }
     eq([/supervisor note, skill search \|/.test(said.on), /Left out: skill search$/.test(said.off), /skill search \(auto\) \|/.test(said.auto)], [true, true, true],
-      'skill search ends the list: on, left out when off, and marked auto when it depends on the conversation; the hover is drawn again when that setting changes');
+      'skill search ends the list: added when on, left out when off, and marked (auto) when it depends on the conversation; the hover is drawn again when the setting changes');
     searching.close();
     const alone = host({ memento: earlier(), extensions: [] });
     await wait(20);

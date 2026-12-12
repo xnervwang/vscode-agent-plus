@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Skill search's shared part: skillfind kept as released in shared/vendor/ and its record, the vendored entries of
- * build/sync-shared.js, the search command (shared/plugin/hooks/skill-search.py) run on a few made-up skills with each
- * agent's plan_agent.py, laid out as an extension ships it, and the files it and its note keep beside a plan.
+ * The shared part of skill search. shared/vendor/skillfind/ holds skillfind as released, each file matching the sha256
+ * that shared/vendor/skillfind.json records, and sync-shared.js copies vendored files byte for byte. The skill list and
+ * the other files kept beside a plan have suffixes of their own, and the plugin reads skillSearch from config.json. The
+ * search command, shared/plugin/hooks/skill-search.py, is run on a few made-up skills with each agent's plan_agent.py.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -78,7 +79,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq(/is vendored, so it is copied as it is and takes no fill/.test(err), true, 'and a vendored entry takes no fill');
     manifest([{ path: 'plugin/x.py', from: 'shared/vendor/tool/tool/run.py', vendor: 'shared/vendor/gone.json' }]);
     try { err = ''; sync.sync(ext, core); } catch (e) { err = e.message; }
-    eq(/shared\/vendor\/gone\.json is not in/.test(err), true, 'nor one whose record is missing');
+    eq(/shared\/vendor\/gone\.json is not in/.test(err), true, 'and a vendored entry whose record is missing stops the sync');
   }
 
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
@@ -102,7 +103,7 @@ print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffix
     let got = null;
     try { got = JSON.parse(r.stdout); } catch (_) { got = r.stderr || r.stdout; }
     eq(got, [[`${SIDS.claude}.skills`, `${SIDS.claude}.skills-seen`, `${SIDS.claude}.skill-search-told`], [false, false, false], true],
-      'the skill list, the extension\'s record of reading for it and the note\'s record sit beside the plan under suffixes of their own, none taken for a plan');
+      'the skill list, how far the extension has read to write it, and whether the model was told about skill search each sit beside the plan under a suffix of its own, none taken for a plan');
     const settingsOf = (config) => {
       const d = tmp('skill-settings');
       if (config) fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify(config));
@@ -136,7 +137,7 @@ print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffix
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.copyFileSync(path.join(vendor, 'skillfind', f), to);
     }
-    /* Where each agent's plan_common finds its data directory when the command is given none. */
+    /* The command takes no data directory: each agent's plan_common derives it from these variables, giving `data`. */
     const home = tmp(`skill-search-home-${agent}`);
     const env = { claude: { CLAUDE_CONFIG_DIR: home, CLAUDE_PLUGIN_DATA: '' }, codex: { CODEX_HOME: home, PLUGIN_DATA: '', CLAUDE_PLUGIN_DATA: '' },
       opencode: { OPENCODE_AGENT_PLUS_HOME: home } }[agent];
@@ -161,7 +162,7 @@ print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffix
     eq([found.status, lines[0], lines[1], lines[2], lines[3], /gone.*not found/.test(found.err)],
       [0, 'Best matches for pdf tables among the 2 skills this conversation can use:', '1. docs:pdf-tools (named pdf-tools)',
         '   Extract text and tables from PDF files.', `   ${pdf}`, true],
-      `${agent}: a search lists the best match first: the name to load it by and its own name, its description and its SKILL.md; a listed file that is gone is reported apart`);
+      `${agent}: a search lists the best match first: the name to load it by and its own name, its description and its SKILL.md; a listed file that is gone is reported on standard error`);
     const chinese = search([SID, '日志'], { PYTHONIOENCODING: 'ascii' });
     eq([chinese.status, chinese.out.split('\n')[1], chinese.out.split('\n')[2]], [0, '1. log-rotate', '   Rotate log files and compress the old ones (回收旧日志).'],
       `${agent}: a Chinese keyword matches as a substring, a skill whose name is the one to load it by is named once, and its description comes out in UTF-8 whatever the pipe's encoding`);
@@ -172,7 +173,7 @@ print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffix
       `${agent}: each search goes into skillfind's search log`);
     search([SID, 'pdf'], { SKILLFIND_NO_LOG: '1' });
     eq(fs.readFileSync(path.join(cache, 'searches.jsonl'), 'utf8').trim().split('\n').length, 3, `${agent}: and none does while SKILLFIND_NO_LOG is set`);
-    eq([search([SID]).status, search([]).status, search(['../x', 'pdf']).status], [2, 2, 2], `${agent}: without keywords or a session id the command only says how to run it`);
+    eq([search([SID]).status, search([]).status, search(['../x', 'pdf']).status], [2, 2, 2], `${agent}: without keywords or a valid session id the command stops and says how to run it`);
     const cached = [];
     const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.name === '__pycache__') cached.push(path.join(d, e.name)); else if (e.isDirectory()) walk(path.join(d, e.name)); } };
     walk(base);

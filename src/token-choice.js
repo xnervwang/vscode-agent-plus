@@ -55,7 +55,8 @@ function settingsQuery(installed = []) {
 /* Notes the work plan plugin adds whenever it is loaded. They have no setting of their own, and the plugin is loaded in
    every mode but Interface. */
 const PLUGIN_NOTES = Object.freeze(['image note', 'supervisor note']);
-/* Skill search, last in the hover: on, on only where an agent cuts its skill list (auto), or left out. */
+/* Skill search ends the hover's list. At auto it is on only where an agent cuts its skill list, so it is
+   marked (auto). */
 const SKILL_SEARCH_NAME = 'skill search';
 const skillSearchItem = (value) => (value === 'auto' ? `${SKILL_SEARCH_NAME} (auto)` : SKILL_SEARCH_NAME);
 
