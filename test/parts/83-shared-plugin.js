@@ -218,6 +218,9 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
     let offer = '';
     try { offer = said(JSON.parse(r.stdout)); } catch (_) { offer = r.stdout || r.stderr; }
     eq([/keeping no work plan/.test(offer), offer.endsWith(NOTE)], [true, true], `${agent}: the one offer of a plan ends by asking for the user's language too`);
+    const ships = fs.existsSync(path.join(shared, agent, 'maintain-skill.txt'));
+    eq([offer.includes('agent-work-plan:maintain'), /\.\.|  /.test(offer)], [ships, false],
+      `${agent}: the offer names the maintain skill only where the agent's part ships it, and reads as whole sentences either way`);
 
     /* The walk for the offer stops early and gives the same result as a walk through the whole tail: at the turn's
        start when the turn has too few tool calls, otherwise as soon as enough user turns are counted. */
