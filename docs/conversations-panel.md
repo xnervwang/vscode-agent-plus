@@ -2,6 +2,8 @@
 
 The **Conversations** tab in VS Code's bottom panel has two views side by side. In **Conversations**, you see your workspace's running conversations, the questions their plans ask you and the rows they're working on. In **Answer**, you can answer a question or see where a conversation stands.
 
+![The Conversations view with a conversation's questions, and the Answer view showing one of them](../images/shots/panel.png)
+
 ## The Conversations view
 
 The **Conversations** view lists the conversations running in this workspace, with the conversation in front first. Under each conversation, you see its questions for you, followed by the plan rows it's working on.
@@ -102,6 +104,8 @@ At the top, you see the title and **Go to the conversation**. While the conversa
 Text drawn from the plan is marked `Put together from the work plan, not written by the conversation.` If the conversation leaves the list, its last brief stays visible with `This conversation is no longer in the list. This is how it stood when it last was.`
 
 The conversation [uses tokens](token-costs.md) to write its own summary and status. The conversation brief is on in **All features**.
+
+![A conversation's brief in the Answer view, with its summary and where it stands](../images/shots/brief.png)
 
 ## Restricted Mode
 

@@ -2,6 +2,8 @@
 
 Agent Plus counts conversations that need you across all VS Code windows on this machine. The window you're working in shows a notification when a conversation starts waiting for you or finishes with a reply you haven't read.
 
+![The status bar entry and its hover, listing a conversation that waits for an answer to a question in its plan](../images/shots/status.png)
+
 ## The status bar count
 
 The status bar reads `N conversations need you` when at least one conversation is waiting for you. Otherwise, it reads `Conversations M`, where `M` is the number of running conversations in your workspace.

@@ -2,6 +2,8 @@
 
 Once your conversation's agent has work to record, it writes a plan with one row for each task it takes on and a state for each row. Click the **Agent Plus** icon in the activity bar to see the plan for the conversation in front in the **Work plan** view.
 
+![The Work plan view with rows in several states and questions waiting for an answer](../images/shots/work-plan.png)
+
 ## Open the Work plan view
 
 The **Work plan** view shows the plan for the conversation in front and follows you when you switch conversation tabs. It's the only view under the **Agent Plus** icon.
@@ -44,6 +46,8 @@ The hover shows the title, state, time in that state and any state note, for exa
 The dialog also shows the rows above it, for example `in: Release › Rewrite the parser`, and how many rows under it have to finish first. If the row has no description, you see `No description was written for this one.`
 
 If the row waits for your answer, clicking it opens its question in the **Answer** view instead. [Type and send your answer](conversations-panel.md#answer-a-question) there to send it to the conversation.
+
+![The dialog of a parked row, with its state, why it is parked and when](../images/shots/work-plan-dialog.png)
 
 ## Rows that wait for something
 

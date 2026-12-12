@@ -2,6 +2,8 @@
 
 In the **Conversations** sidebar, you can use a row's buttons and right-click menu to pin, rename, colour and group conversations from any agent. Your changes apply across the project's windows.
 
+![A row's menu in the Conversations sidebar with the Title Color submenu open](../images/shots/conversations-menu.png)
+
 ## Pin a conversation
 
 Click the pin button on the row or choose `Pin` from its menu. The row buttons replace the time when you point at the row or highlight it with the keyboard. A purple pin marks a pinned row.

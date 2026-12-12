@@ -2,6 +2,8 @@
 
 Some features of Claude Code Plus, Codex Plus and OpenCode Agent Plus add text to your agent's context and use tokens. You choose which features run with one Agent Plus setting, the token mode. What the extensions show in VS Code costs no tokens.
 
+![The list of token modes, with All features current](../images/shots/token-mode.png)
+
 ## Choose a token mode
 
 The token mode entry in the status bar shows your current mode. Hover over it to see what the mode adds, or click it to choose a mode.
@@ -26,6 +28,8 @@ Choose a mode based on the features you want to run.
 | Essential features | The work plan, the time-zone note, the image note and the supervisor note |
 | All features (default) | Essential features, plus the conversation brief, wake-ups and detached-command notices |
 | Custom | Each feature follows its own setting; all are on until you turn one off |
+
+![The hover of the token mode entry, listing what the mode adds to the agent's context](../images/shots/token-mode-hover.png)
 
 ## The first time
 

@@ -2,6 +2,8 @@
 
 The **Conversations** sidebar brings together this workspace's conversations from Claude Code Plus, Codex Plus and OpenCode Agent Plus so you can start, find, open and organize them in one list. Each extension decides which of its conversations belong to the workspace and reports them to the list.
 
+![The Conversations sidebar with a Claude Code conversation that waits for an answer and a Codex conversation](../images/shots/conversations.png)
+
 ## Open the sidebar
 
 Click `Agent Plus - Conversations` in the activity bar. Its icon is a box over two boxes, above the Agent Plus icon for the **Work plan** view. Its badge counts conversations in this project that are waiting for you.
@@ -91,6 +93,8 @@ Rest your pointer on a row for 600 ms to see its details.
 
 The details box appears below the row or, if there isn't room, above it. Rest your pointer on a button in the New bar or on a row button for 400 ms to see its name in the same kind of box.
 
+![The details box of a conversation in the Conversations sidebar](../images/shots/conversations-hover.png)
+
 ## Open a conversation
 
 Click a row or press Enter on a highlighted row to open its conversation. If it's already open, Agent Plus doesn't open a second copy.
@@ -120,6 +124,8 @@ To search, click the search icon in the view's title bar, run **Agent Plus: Sear
 
 Click the filter icon or run **Agent Plus: Choose the Agents Shown**. The menu has a checkbox for each agent. Clear a checkbox to hide that agent's rows. If no rows match your filters, you see `No conversations match`.
 
+![A search for "budget" in the Conversations sidebar, which leaves the one conversation whose title has the word](../images/shots/conversations-search.png)
+
 ## Jump to a conversation by title or ID
 
 Run **Agent Plus: Find Conversation by Title or ID...** and pick a conversation to open it. The command is in the view's `...` menu and the **Command Palette**.
@@ -127,6 +133,8 @@ Run **Agent Plus: Find Conversation by Title or ID...** and pick a conversation 
 You can choose from up to 200 conversations, with open conversations first, followed by the newest. Archived conversations are marked. Temporary conversations and hidden background conversations don't appear.
 
 Type to match conversations as you would in the search box. When part of a session ID matches, the list highlights the part you type. Picking a conversation has the same effect as clicking its row.
+
+![Find Conversation by Title or ID with "budget" typed](../images/shots/conversations-find.png)
 
 ## Reopen a closed conversation
 
