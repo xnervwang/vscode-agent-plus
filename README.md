@@ -1,6 +1,6 @@
 # Agent Plus
 
-The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the work plan view, one list of every agent's conversations, and the notifications when a conversation needs you. Installing any of them installs Agent Plus; on its own it does nothing.
+The part that Claude Code Plus, Codex Plus and OpenCode Agent Plus share: the work plan view, one list of every agent's conversations, and the notifications when a conversation needs you. On its own it does nothing.
 
 ![The Agent Plus sidebar, a Claude Code conversation with its plan bar, and the Conversations panel](images/shots/overview.png)
 

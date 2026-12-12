@@ -16,7 +16,7 @@ The conversation in front comes first even if it's stopped. The other running co
 
 ### What a row shows
 
-Each conversation has the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. If more than one agent is registered, the dot sits on the agent's logo. Beside the title, you can see `N questions`, `N open` for rows that aren't done, `N in a state this version does not know`, the conversation's state, or `no work plan`. An envelope at the end of the row means you have an unread reply.
+Each conversation has the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. If more than one agent is registered, the dot sits on the agent's logo. Beside the title, you can see `N questions`, `N open` for rows that are neither done nor dropped, `N in a state this version does not know`, the conversation's state, or `no work plan`. An envelope at the end of the row means you have an unread reply.
 
 Hover over a conversation to see its agent, its folder and what it's doing: `Running a turn`, `Turn over, only background work running`, `Waiting for you` or `Stopped`.
 
@@ -24,7 +24,7 @@ Hover over a conversation to see its agent, its folder and what it's doing: `Run
 
 Conversations that need you, are at a permission prompt or are working start expanded. Each question shows its age, for example `asked 5m ago`. A row the conversation is working on has a blue triangle and `doing for <age>` while the turn is running. Otherwise it has a grey pause icon and `doing (conversation idle <age>)`. Click that row to go to the conversation.
 
-Click a conversation's title to see its brief in **Answer** if its agent keeps one. Otherwise, the title takes you to the conversation. The arrow at the end of the row always takes you to the conversation.
+Click a conversation's title to see [its brief](#see-where-a-conversation-stands) in **Answer** if its agent keeps one. Otherwise, the title takes you to the conversation. The arrow at the end of the row always takes you to the conversation.
 
 ### The badge, and when an agent cannot list
 
@@ -35,8 +35,6 @@ If an agent can't list its conversations, the first row says `Could not list the
 ## Answer a question
 
 Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**. Your answer reaches the conversation as your own message.
-
-### Other ways to open a question
 
 You can also click a row with an amber question mark in the **Work plan** view. Click `to decide` on a plan bar to open that plan's first question.
 
@@ -87,7 +85,7 @@ A [supervisor conversation](https://github.com/xnervwang/vscode-claude-code-plus
 
 While you leave the suggestion unchanged, `Suggested by supervisor "<title>".` appears above the box. A newer suggestion can replace one you haven't touched. It won't replace text you type or fill a box you empty.
 
-Nothing is sent until you send it. Click **Send** to send the text in the box as your own answer.
+Click **Send** to send the text in the box as your own answer.
 
 ## See where a conversation stands
 
@@ -101,7 +99,16 @@ At the top, you see the title and **Go to the conversation**. While the conversa
 
 `Where it stands` shows `Doing`, `Latest` and `Next` in the conversation's words, with `written <age> ago`. If the conversation's last activity is more than 5 minutes after it wrote the status, you see `May be out of date: the conversation has run since this was written.` If there's no status from the conversation, you see the rows it's working on and when it was last active.
 
-The conversation has up to 400 columns for the summary, 80 for `Doing`, 100 for `Latest` and 60 for `Next`. A Chinese, Japanese or Korean character takes two columns; any other character takes one. Text over its limit is refused, and the agent writes a shorter version.
+The conversation can write each part up to a width in columns:
+
+| Part | Columns |
+| --- | --- |
+| `Summary` | 400 |
+| `Doing` | 80 |
+| `Latest` | 100 |
+| `Next` | 60 |
+
+A Chinese, Japanese or Korean character takes two columns; any other character takes one. Text over its limit is refused, and the agent writes a shorter version.
 
 Text drawn from the plan is marked `Put together from the work plan, not written by the conversation.` If the conversation leaves the list, its last brief stays visible with `This conversation is no longer in the list. This is how it stood when it last was.`
 

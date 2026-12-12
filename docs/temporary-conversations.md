@@ -2,6 +2,8 @@
 
 Use a temporary conversation for work you don't need to keep. If your agent's extension supports temporary conversations, you can keep a conversation out of the **Conversations** sidebar and have the extension delete it a few minutes after you close it.
 
+You won't see the temporary conversation in any section of the **Conversations** list, in **Recently closed**, or in **Find Conversation**. The list counts, the badge, and the status bar count all exclude it.
+
 ## Start a temporary conversation
 
 Turn on the hourglass beside the New bar. The next conversation you start from the bar is temporary. The hourglass turns off after that click.
@@ -12,13 +14,9 @@ From the **Command Palette**, run **Agent Plus: New Temporary Conversation** to 
 
 ## Make an open conversation temporary
 
-Choose `Make Temporary...` from the conversation's menu. This option is available when the conversation is open in this window and is not archived.
+Choose `Make Temporary...` from the conversation's menu. This option is available when the conversation is open in this window and is not archived, and its agent supports temporary conversations.
 
 The `Make "<title>" temporary?` dialog says the conversation leaves the list and is deleted `<n> minutes` after you close it unless you choose **Keep**. Select **Make Temporary** to confirm.
-
-## While it is open
-
-You won't see the temporary conversation in any section of the **Conversations** list, in **Recently closed**, or in **Find Conversation**. The list counts, the badge, and the status bar count all exclude it.
 
 ## After you close it
 

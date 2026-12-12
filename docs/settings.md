@@ -31,7 +31,7 @@ The commands marked "no" are not in the Command Palette: they run from the place
 | --- | --- | --- | --- |
 | **Agent Plus: Refresh** | yes | The Work plan view's title bar | [Work plan](work-plan.md#open-the-plan-file) |
 | **Agent Plus: Open the Work Plan File** | yes | The Work plan view's title bar, a row's right-click menu | [Work plan](work-plan.md#open-the-plan-file) |
-| **Agent Plus: Show Conversations** | yes | The Work plan view's title bar, a click on the status bar entry | [Conversations panel](conversations-panel.md#the-conversations-view) |
+| **Agent Plus: Show Conversations** | yes | The Work plan view's title bar, a click on the status bar entry while `agentPlus.conversationsView` is on | [Conversations panel](conversations-panel.md#the-conversations-view) |
 | **Agent Plus: Show Status** | yes | | [Getting started](getting-started.md#check-that-it-works) |
 | **Agent Plus: Put Back VS Code's Request Limit** | yes, also with nothing that uses Agent Plus | | [VS Code's request limit](request-limit.md#put-the-limit-back) |
 | **Agent Plus: Choose the Token Mode** | yes | A click on the token mode entry | [Token costs](token-costs.md#choose-a-token-mode) |
@@ -52,4 +52,4 @@ The commands marked "no" are not in the Command Palette: they run from the place
 | **Agent Plus: Find Conversation by Title or ID...** | yes | The Conversations sidebar's `...` menu | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Plus: New Temporary Conversation** | yes | | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
 
-The commands marked "yes" show in the Command Palette while an extension that uses Agent Plus is installed. **Agent Plus: Show Status**, **Agent Plus: Put Back VS Code's Request Limit** and the six Conversations sidebar commands show also when none is, and then only the first two do anything.
+The commands marked "yes" show in the Command Palette while an extension that uses Agent Plus is installed. **Agent Plus: Show Status**, **Agent Plus: Put Back VS Code's Request Limit** and the last six commands in the table show also when none is, and then only the first two do anything.

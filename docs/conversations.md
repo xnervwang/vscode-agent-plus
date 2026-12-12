@@ -1,14 +1,14 @@
 # Conversations sidebar
 
-The **Conversations** sidebar brings together this workspace's conversations from Claude Code Plus, Codex Plus and OpenCode Agent Plus so you can start, find, open and organize them in one list. Each extension decides which of its conversations belong to the workspace and reports them to the list.
+The **Conversations** sidebar brings together this workspace's conversations from Claude Code Plus, Codex Plus and OpenCode Agent Plus so you can start, find, open and organize them in one list.
 
 ![The Conversations sidebar with a Claude Code conversation that waits for an answer and a Codex conversation](../images/shots/conversations.png)
 
 ## Open the sidebar
 
-Click `Agent Plus - Conversations` in the activity bar. Its icon is a box over two boxes, above the Agent Plus icon for the **Work plan** view. Its badge counts conversations in this project that are waiting for you.
+Click `Agent Plus - Conversations` in the activity bar. Its icon is a box over two boxes, above the Agent Plus icon for the **Work plan** view. Its badge counts the conversations in this project that are waiting for you, those with a red dot or red ring, including conversations from agents you hide in the list.
 
-The badge counts rows with a red dot or red ring, including conversations from agents you hide in the list. Hover over the icon to see the count as text, for example `3 conversations need you`. The [status bar count](notifications.md#the-status-bar-count) covers every project on this machine.
+Hover over the icon to see the count as text, for example `3 conversations need you`. The [status bar count](notifications.md#the-status-bar-count) covers every project on this machine.
 
 ## What the list shows
 
@@ -46,7 +46,7 @@ Each row shows where the conversation is open, what it's doing and how long ago 
 | --- | --- |
 | Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else, in another VS Code window, a terminal or another program. Grey: closed in this window lately, one of the last 50 closed here |
 | Agent logo | The agent the conversation runs in |
-| Dot on the logo | Red: it waits for you, with a dialog or a question in its plan asked after your last message. Red ring: such a question while it is still working. Green: a turn is running. Green ring: only background work runs. No dot: stopped, with nothing asked |
+| Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Red ring: such a question while it is still working. Green: a turn is running. Green ring: only background work runs. No dot: stopped, with nothing asked |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
 | Crown | It supervises other conversations (see [Supervisors](#supervisors)) |
 | Badges | Labels from its agent, and the name of its worktree |
@@ -102,11 +102,11 @@ Click a row or press Enter on a highlighted row to open its conversation. If it'
 | Where it is now | What opening the row does |
 | --- | --- |
 | Open in this window | Brings it to the front, in its tab or in the side bar |
-| Open in another VS Code window on this machine | That window shows it and comes to the front. If that window does not answer within 5 seconds: `"<title>" is open in <place>, which did not answer. Close it there, or reload that window, to open it here.` |
+| Open in another VS Code window on this machine | That window shows it and comes to the front, except in the cases in [Known limits](known-limits.md#bringing-another-window-to-the-front). If that window does not answer within 5 seconds: `"<title>" is open in <place>, which did not answer. Close it there, or reload that window, to open it here.` |
 | Open only in a terminal or another program | Nothing opens. A notification asks you to close it there first, so that two programs do not write the same conversation |
 | Not open | It opens in this window, where you last had it, else where its agent opens conversations first, usually a tab |
 
-To choose where to open a conversation, use `Open in Tab` or `Open in Sidebar` in the row menu. Opening an [archived conversation](archive-and-delete.md) leaves it in `Archived`.
+To choose where to open a conversation, use `Open in Tab` or `Open in Sidebar` in the row's right-click menu. Opening an [archived conversation](archive-and-delete.md) leaves it in `Archived`.
 
 ## Narrow the list
 
@@ -144,17 +144,9 @@ Type to match conversations as you would in the search box. When part of a sessi
 
 **Agent Plus: Reopen Closed Conversation**, in the view's `...` menu and the **Command Palette**, opens the most recently closed conversation that isn't open here. It opens where you last had it. If there's none to reopen, the command runs VS Code's **Reopen Closed Editor**.
 
-## Organize conversations
+## Organize, archive and delete conversations
 
-You can pin, rename, colour or group conversations and mark them as read. See [Organize conversations](organize-conversations.md) to select several at once, use the keyboard and row menu, or show background runs.
-
-## Archive and delete conversations
-
-You can [archive a conversation](archive-and-delete.md) by hand or have it archived after 14 days idle. Archived conversations are deleted 90 days later, or you can delete one by hand.
-
-## Temporary conversations
-
-A [temporary conversation](temporary-conversations.md) stays out of the list and is deleted a few minutes after you close it.
+You can pin, rename, colour or group conversations and mark them as read. See [Organize conversations](organize-conversations.md) to select several at once, use the keyboard and row menu, or show background runs. You can also [archive a conversation](archive-and-delete.md) by hand or have the list archive it when it goes idle, and delete it once it is archived.
 
 ## Account & usage
 
@@ -166,9 +158,9 @@ Each block starts with the agent's logo and name and up to three links. Below th
 
 ## Supervisors
 
-A crown after the title marks a conversation that supervises others. Rest your pointer on a supervised conversation to see its supervisors in the row's details box.
+Rest your pointer on a supervised conversation to see its supervisors in the row's details box.
 
-The crown appears whichever agent the supervisor runs in. [Supervisors](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) are a feature of Claude Code Plus. A Claude Code supervisor can also close, reopen and archive Codex and OpenCode conversations.
+The crown appears whichever agent the supervisor runs in. [Supervisors](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) are a feature of Claude Code Plus.
 
 ## Restricted Mode
 

@@ -24,8 +24,8 @@ Choose a mode based on the features you want to run.
 
 | Mode | What it turns on |
 | --- | --- |
-| Interface features | Nothing: it adds nothing to the agent's context, and unloads the work plan plugin from the agent |
-| Essential features | The work plan, the time-zone note, the image note and the supervisor note |
+| Interface features | Nothing: it adds nothing to the agent's context. Claude Code and Codex stop loading the work plan plugin; in OpenCode the plugin stays loaded but gives the model no tools |
+| Essential features | The work plan, the time-zone note, the image note, the supervisor note and the note on a message from another conversation |
 | All features (default) | Essential features, plus the conversation brief, wake-ups and detached-command notices |
 | Custom | Each feature follows its own setting; all are on until you turn one off |
 
@@ -47,7 +47,7 @@ In **Custom**, each feature with its own setting follows that setting in its ext
 
 If you change a per-feature setting outside **Custom**, its extension shows a notice such as `Codex Plus: the token mode is All features, so codexPlus.wakeUps has no effect until the mode is Custom.` Select **Switch to Custom** to make the setting apply.
 
-Even if you turn off every per-feature setting in **Custom**, the work plan plugin stays loaded. The image and supervisor notes have no per-feature settings and stay on in **Custom**. **Interface features** unloads the plugin and turns off both notes.
+Even if you turn off every per-feature setting in **Custom**, the work plan plugin stays loaded. The image and supervisor notes have no per-feature settings and stay on in **Custom**. **Interface features** turns the plugin off, as in the table above, and both notes with it.
 
 ## What each feature adds
 
@@ -55,7 +55,7 @@ For each feature, you can see what it adds to the agent's context, when it adds 
 
 | Feature | What it adds to the agent's context | About how much | Interface features | Essential features | All features | Custom |
 | --- | --- | --- | --- | --- | --- | --- |
-| Work plan | The plan's open rows with each message: in full on the first message and after the context is compacted, shorter when rows changed, one line when nothing changed. Reminders to keep the plan up to date during and at the end of a turn, a note after compaction, one offer of a plan after 25 tool calls, and the plan tools and skills | In full 2,100 to 3,200 characters, shorter 900 to 1,200, unchanged 350, at most 6,000; 300 to 1,000 for each reminder | Off, plugin unloaded | On | On | `claudeCodePlus.workPlan`, `codexPlus.workPlan`, `opencodeAgentPlus.workPlan` |
+| Work plan | The plan's open rows with each message: in full on the first message and after the context is compacted, shorter when rows changed, one line when nothing changed. Reminders to keep the plan up to date during and at the end of a turn, a note after compaction, one offer of a plan in a conversation with none, after your third message and a turn of 25 tool calls, and the plan tools and skills | In full 2,100 to 3,200 characters, shorter 900 to 1,200, unchanged 350, at most 6,000; 300 to 1,000 for each reminder | Off, plugin unloaded | On | On | `claudeCodePlus.workPlan`, `codexPlus.workPlan`, `opencodeAgentPlus.workPlan` |
 | Time-zone note | Your time zone, when it differs from the machine the agent runs on: on the first message, after compaction, when the offset or a date changes, and every 100,000 tokens of context | 300 | Off | On | On | `claudeCodePlus.tellClaudeYourTimeZone`, `codexPlus.tellCodexYourTimeZone`, `opencodeAgentPlus.tellOpenCodeYourTimeZone` |
 | Conversation brief | A request to keep the conversation's summary and status up to date, and the brief itself, with the plan | 80 to 500 with each message, plus up to 640 for the brief; 400 to 700 at the end of a turn when one is due | Off | Off | On | `claudeCodePlus.conversationBrief`, `codexPlus.conversationBrief`, `opencodeAgentPlus.conversationBrief` |
 | Wake-ups (Codex Plus) | A prompt the model scheduled, sent to its conversation when it is due | The prompt | Off | Off | On | `codexPlus.wakeUps` |
@@ -70,7 +70,7 @@ For details on the features your extension adds, see its handbook, such as [Toke
 
 In a running conversation, the plan rows, reminders, time-zone note, conversation brief, wake-ups and detached-command notices follow your new mode from your next message.
 
-The change loads or unloads the work plan plugin and its tool definitions only in conversations you start after you switch modes. Agent Plus itself adds no text to your conversation. The text comes from the plugin that Claude Code Plus, Codex Plus and OpenCode Agent Plus install in their respective agents.
+In Claude Code and Codex, the change loads or unloads the work plan plugin and its tool definitions only in conversations you start after you switch modes; in OpenCode, the plugin's tools follow the new mode from your next message. Agent Plus itself adds no text to your conversation. The text comes from the plugin that Claude Code Plus, Codex Plus and OpenCode Agent Plus install in their respective agents.
 
 ## Settings
 

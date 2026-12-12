@@ -1,7 +1,9 @@
 # Contributing to Agent Plus
 
+How to test, build and try Agent Plus, and how to retake the handbook's screenshots.
+
 - [docs/protocol.md](docs/protocol.md): how an extension shows its agent's conversations in Agent Plus.
-- `node test/check.js` runs all the tests, with nothing to install first.
+- `node test/check.js` runs every check in `test/parts/`, with nothing to install first.
 - `node test/vscode/run.js <the Agent Plus .vsix> --local` runs the extension in real VS Code windows with a stand-in agent (`--local` lets it run outside CI); `--look` also saves a screenshot of each test step to review. `.github/workflows/vscode.yml` runs `test/vscode/run.js` on Linux, macOS and Windows.
 - `bash build/pack.sh` builds `build/xnervwang.agent-plus-<version>.vsix`. To try it, install it before the extension that uses it, with `code --install-extension <file> --force`; `--force` installs a `.vsix` whose version number is already installed, which a rebuilt one is. A rebuilt `.vsix` that changes a view's `when` clause needs VS Code quit and opened again, not only the window reloaded.
 - `bash build/pre-push.sh` runs `node test/check.js`, builds the package and installs it in a separate copy of VS Code to see that Agent Plus starts; `git config core.hooksPath .githooks` makes every `git push` from a clone run `build/pre-push.sh` first.

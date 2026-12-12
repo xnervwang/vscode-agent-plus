@@ -25,6 +25,8 @@ A conversation's state determines when you or the list can archive or delete it.
 | Unread, or with a question for you | No | Yes | Yes |
 | None of these | After `archiveAfterDays` days without a message | After `deleteAfterDays` days | Yes |
 
+When more than one row applies, a No in any of them wins.
+
 Deleting, on its own or by hand, also needs its agent's extension to support it. Archiving by hand works on every conversation.
 
 `agentPlus.sessions.archiveAfterDays` sets how many days a conversation can go without a message before the list archives it. The default is 14 days. Set it to 0 to turn off automatic archiving.

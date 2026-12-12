@@ -10,7 +10,7 @@ Check the chips, the search box and the agent filter in the **Conversations** si
 
 ### Why did I get no notification?
 
-Only the focused window shows notifications, and it skips conversations you can see in that window. You get at most one notification for a question in the plan. You don't get a notification for a reply to a turn you didn't start. Check the three settings that control [when you get a notification](notifications.md#when-a-notification-is-shown).
+Only the focused window shows notifications, and it skips conversations you can see in that window. You get at most one notification for a question in the plan. You don't get a notification for a reply to a turn you didn't start. Check the three settings in [Turn notifications off](notifications.md#turn-notifications-off), and see [when you get a notification](notifications.md#when-a-notification-is-shown).
 
 ### Why do the status bar and the sidebar's badge show different numbers?
 
@@ -18,7 +18,7 @@ The status bar counts conversations that need you across all projects on this ma
 
 ### Where is a conversation's plan file?
 
-In the **Work plan** view's title bar, select **Agent Plus: Open the Work Plan File**. Rows you or the agent closed more than a day ago are in a second file beside the [plan file](work-plan.md#open-the-plan-file).
+In the **Work plan** view's title bar, select **Agent Plus: Open the Work Plan File**. Rows that have been closed for more than a day, with all the rows under them, move to a second file beside the [plan file](work-plan.md#open-the-plan-file) the next time the agent changes the plan.
 
 ### My Claude Code or Codex tab stays blank.
 
@@ -26,7 +26,7 @@ The likely cause is VS Code's limit of 32 requests in flight across all webview 
 
 ### How do I keep the agent from spending tokens on these features?
 
-In the status bar, select the token mode entry with the dashboard icon and the mode's short name. Choose **Interface features** or **Essential features**. To turn features off one by one, choose **Custom**. See [token costs](token-costs.md).
+In the status bar, select the token mode entry with the dashboard icon and the mode's short name. Choose **Interface features** to add nothing, or **Essential features** to leave out the brief, wake-ups and detached-command notices. To turn features off one by one, choose **Custom**. See [token costs](token-costs.md).
 
 ### Does it work over Remote-SSH?
 
@@ -34,7 +34,7 @@ Yes. Install Agent Plus and the extension that uses it on the remote machine. Wi
 
 ### What happens to an archived conversation?
 
-You can still open the conversation from **Archived**. Agent Plus deletes it 90 days after you archive it or 90 days after its last message, whichever is later, unless the conversation is pinned, open or running. You can also [delete it by hand](archive-and-delete.md) sooner.
+You can still open the conversation from **Archived**. Agent Plus deletes it 90 days after you archive it or 90 days after its last message, whichever is later, unless the conversation is pinned, open, running or waiting for you. You can also [delete it by hand](archive-and-delete.md) sooner.
 
 ### How do I get back a conversation I just closed?
 
@@ -42,7 +42,7 @@ Open **Recently closed** in the sidebar and choose the conversation. Right after
 
 ### A row says "this version of Agent Plus does not know this state".
 
-A newer version of Agent Plus wrote the plan. Your version leaves that row out of every count. Update Agent Plus; see [when the plan looks wrong](work-plan.md#when-the-plan-looks-wrong).
+A newer version of Agent Plus wrote the plan. Your version counts that row in no state. Update Agent Plus; see [when the plan looks wrong](work-plan.md#when-the-plan-looks-wrong).
 
 ### Can I answer a question in another window's conversation?
 

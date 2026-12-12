@@ -13,13 +13,13 @@ From left to right, you see the plan's states, then your questions, the supervis
 | The list icon and `Plan` | | The row being done, `N rows not done` and the first 30 open rows, indented by level, then `and N more open` | Shows the plan in the [Work plan view](work-plan.md) |
 | A bubble for doing, waiting, discussing or to do | The state's icon and how many rows are in it, for each of these states that has rows; rows that wait for your answer are counted in `to decide` instead | `N doing` and up to 30 rows of that state, wherever they are in the plan, then `and N more` | Shows the plan in the Work plan view |
 | `All rows done`, with a green check | No row is open | | Shows the plan in the Work plan view |
-| `N to decide`, in a solid amber capsule | How many rows wait for your answer | `N questions for you` and each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
-| The supervisor label | The lead supervisor, or in a supervisor what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor; in a supervisor, shows the conversations it manages where the extension can |
+| `N to decide`, with a question mark, in a solid amber capsule | How many rows wait for your answer | `N questions for you` and each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
+| The supervisor label | The lead supervisor, or in a supervisor what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor; with no lead, shows the plan in the Work plan view. In a supervisor, opens Claude Code Plus's Supervisor panel, where you choose the conversations it manages; in Codex Plus and OpenCode Agent Plus, shows the plan |
 | The arrow | | | Shows the plan in the Work plan view |
 
-You see state bubbles in this order: doing, waiting, discussing, to do. Parked rows have no bubble, and states with no open rows have none. At the top of the `Plan` hover, you see the conversation's current row: the most deeply nested doing row, or the first in plan order if several are equally deep. If no row is doing, the conversation has no current row and the list starts with `N rows not done`. Parked rows appear in a fainter grey in the hover lists.
+You see state bubbles in this order: doing, waiting, discussing, to do. Parked rows have no bubble. At the top of the `Plan` hover, you see the conversation's current row: the most deeply nested doing row, or the first in plan order if several are equally deep. If no row is doing, the conversation has no current row and the list starts with `N rows not done`. Parked rows appear in a fainter grey in the hover lists.
 
-A list opens after you rest your pointer on the bar for a moment. It opens above the bar if there is room, or below it otherwise.
+A list opens after you rest your pointer on the bar for 350 ms. It opens above the bar if there is room, or below it otherwise.
 
 You see no bar if the conversation has no plan or its plan file is unreadable. The counts in the state bubbles and `to decide` add up to the number of open rows that are not parked.
 
@@ -27,7 +27,7 @@ You can also use Enter or Space to activate the bar, a state bubble or the `to d
 
 ## Rows that wait in the hover lists
 
-When a row waits for another conversation or another row, a second line in the hover list tells you which one. The second line starts under the row's title both in its state bubble's list and in the `Plan` list. You can click the line if the extension that draws the bar supports links. A list with a link stays open briefly after your pointer leaves the bar so you can reach the link.
+When a row waits for another conversation or another row, a second line in the hover list tells you which one. The second line starts under the row's title both in its state bubble's list and in the `Plan` list. You can click the line. A list with a link stays open briefly after your pointer leaves the bar so you can reach the link.
 
 For a conversation, the line reads `waiting for "<title>"`, with the same title you see in the **Work plan** view (see [Rows that wait for something](work-plan.md#rows-that-wait-for-something)). Rest your pointer on the line to see `It is doing: <title>`, with the title of the first doing row in that conversation's plan. If it has no doing row, nothing appears.
 
@@ -37,7 +37,7 @@ For a row, the line reads `waiting for row 3 "<title>"`. Once row 3 closes, the 
 
 ## The supervisor label
 
-The grey capsule before the arrow names your conversation's lead supervisor. In a supervisor's own conversation, it shows how many conversations the supervisor leads and observes.
+The grey capsule with a compass, before the arrow, names your conversation's lead supervisor. In a supervisor's own conversation, it shows how many conversations the supervisor leads and observes.
 
 The label reads `Supervisor: <title>`, followed by `not open` when no VS Code window shows the lead. If your conversation has only observers, you see `No lead supervisor`.
 
@@ -53,7 +53,7 @@ As the bar gets narrower, its parts get shorter. The supervisor label gives way 
 
 If the label does not fit, it shows the lead's title alone or shortens the counts to `Lead 2 · Obs 1`, then `L2 · O1`. If it still does not fit, the label cuts the text with an ellipsis, then hides `not open`. You can still see `not open` when you hover. Next, only the compass remains. If the compass does not fit, the whole label disappears.
 
-Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows done`. The `to decide` capsule shows only its number. The bar leaves this compact layout when its width goes back above 424 pixels.
+Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows done`. The `to decide` capsule shows only its question mark and number. The bar leaves this compact layout when its width goes back above 424 pixels.
 
 ## Colours
 

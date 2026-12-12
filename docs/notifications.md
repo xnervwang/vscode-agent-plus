@@ -10,19 +10,17 @@ The status bar reads `N conversations need you` when at least one conversation i
 
 A conversation needs you when it asks for permission, a choice, an answer on a question form, or a review of a plan or a message from another conversation. It also needs you if its plan asks a question after your last message. Look for a red dot or red ring in the **Conversations** sidebar.
 
-`N` counts each waiting conversation once across all projects and VS Code windows on this machine, including the conversation in front of you. A conversation that stops with an unread reply gets a notification and doesn't count toward `N`.
+`N` counts each waiting conversation once across all projects and VS Code windows on this machine, including the conversation in front of you. An unread reply alone does not count toward `N`; it can bring a notification instead (see [When a notification is shown](#when-a-notification-is-shown)).
 
-### What is left out
+The badge on the panel's **Conversations** tab shows the same `N` as the status bar. The badge on the **Conversations** sidebar icon and its `Needs you` chip count only conversations in this window's project.
 
-Temporary conversations don't count. When `agentPlus.sessions.hideBackground` is on, the count also excludes background runs, sub-agents and empty conversations.
+### Which conversations count
+
+Temporary conversations don't count. When [`agentPlus.sessions.hideBackground`](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) is on, the count also excludes background runs, sub-agents and empty conversations.
 
 A plan question still counts after the turn ends and after the conversation stops. If the stopped conversation isn't open in any window, it counts only if it was active in the last 14 days. Plan questions count only when the agent's extension reports when you last wrote.
 
 If no window has the project open, a conversation in that project counts only while it's running and a window reports that it's waiting for you.
-
-### Badges
-
-The badge on the panel's **Conversations** tab shows the same `N` as the status bar. The badge on the **Conversations** sidebar icon and its `Needs you` chip count only conversations in this window's project. Notification settings don't change the count.
 
 ## See which conversations need you
 
@@ -42,9 +40,11 @@ You get a notification when a conversation starts waiting for you, or when it st
 
 A plan question triggers one notification with the question's wording. If later turns leave the same question unanswered, you don't get another notification for it, even if a timer runs the conversation again after each turn. A newer question gets its own notification.
 
-You don't get a notification when another turn starts as soon as one ends, as with a queued message, or when only an envelope appears. You don't get one for a reply to a turn you didn't start, such as a turn started by a timer or a message from another conversation. Background work that ends more than 10 minutes after the reply doesn't trigger a notification either.
+You don't get a notification when another turn starts as soon as one ends, as with a queued message, or when only an envelope appears. You don't get one for a reply to a turn you didn't start, such as a turn started by a timer or a message from another conversation. A turn that a finished background command or sub-agent starts counts as yours, since it carries on work you asked for. Background work that ends more than 10 minutes after the reply doesn't trigger a notification either.
 
 A window shows no notifications during its first 10 seconds. Changes within 2 seconds arrive together, with one notification per conversation.
+
+### What the notification says
 
 The notification text depends on why the conversation needs you or whether it has finished.
 
@@ -98,6 +98,7 @@ Agent Plus drops notifications while they're turned off. Turning them back on wo
 - VS Code windows share all this through a folder in your home folder on the machine the extension runs on, so a Remote-SSH window hears only from the windows on that machine (see [Known limits](known-limits.md#windows-of-one-machine)).
 - **Open** brings the other window to the front with VS Code's `code` command, which needs that window to have a local folder or a saved workspace open, and does not reach a VS Code started with its own `--user-data-dir` (see [Known limits](known-limits.md#bringing-another-window-to-the-front)).
 - The notifications are in English.
+- Until Agent Plus learns your time zone from the **Answer** view or from the agent's extension, a notification's time is in the time zone of the machine the extension runs on, followed by the zone's name, such as `[14:05 UTC]`.
 
 ## See also
 

@@ -1,5 +1,7 @@
 # Agent Plus handbook
 
+What Agent Plus adds to Claude Code Plus, Codex Plus and OpenCode Agent Plus, one chapter for each feature.
+
 ## Start here
 
 - [Getting started](getting-started.md): what you need, installing, what you see afterwards, and checking that it works
@@ -25,6 +27,10 @@
 - [Uninstall](uninstall.md): putting the request limit back, and what stays on disk
 - [FAQ](faq.md): answers to common questions, each with the chapter to read
 
+## For extension authors
+
+- [The protocol](protocol.md): how an extension shows its agent's conversations in Agent Plus
+
 ## Shared with the other extensions
 
 Claude Code Plus, Codex Plus and OpenCode Agent Plus install Agent Plus and link here for the parts they share:
@@ -34,7 +40,3 @@ Claude Code Plus, Codex Plus and OpenCode Agent Plus install Agent Plus and link
 - [Notifications and the status bar](notifications.md)
 - [Messages between conversations](messages.md)
 - [Token costs](token-costs.md)
-
-## For extension authors
-
-- [The protocol](protocol.md): how an extension shows its agent's conversations in Agent Plus

@@ -4,7 +4,7 @@ VS Code shares a limit of 32 requests in flight across all webview tabs in all y
 
 ## When Agent Plus asks
 
-About 8 seconds after you open a window, Agent Plus checks the limit and asks once per VS Code build on your computer whether to raise it. If you open several windows at once, only one asks. You see the notice only in a trusted workspace and only when VS Code's files contain the limit (VS Code 1.130 and later).
+About 8 seconds after you open a window, Agent Plus checks the limit and, while `agentPlus.webviewRequestLimit` is `ask`, asks once per VS Code build on your computer whether to raise it. If you open several windows at once, only one asks. You see the notice only in a trusted workspace and only when VS Code's files contain the limit (VS Code 1.130 and later).
 
 `Across all windows, VS Code lets webview tabs such as Claude Code's and Codex's have 32 requests in flight at once, and a tab can stay blank waiting for one. Raise the limit to 1000000 in VS Code's own files?`
 

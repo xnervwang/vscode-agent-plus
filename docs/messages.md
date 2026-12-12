@@ -4,15 +4,15 @@ One of your conversations can send a message to another conversation on this mac
 
 ## How a message arrives
 
-If the receiving conversation is idle, the message starts a new turn. If a turn is already in progress, the message arrives during that turn. The first line is `Message from "<title>" (<key>), not from the user:`, and the message text starts on the next line. `<key>` is the sender's `<agent id>:<session id>`.
+If the receiving conversation is idle, the message starts a new turn, unless its extension [holds it for you](#messages-held-for-you-to-review). If a turn is already in progress, the agent takes the message during that turn or once it ends, depending on the agent. The first line is `Message from "<title>" (<key>), not from the user:`, and the message text starts on the next line. `<key>` is the sender's `<agent id>:<session id>`.
 
 Only the complete first line marks a message from another conversation. You can start your own message with `Message from` without marking it as one.
 
-Agent Plus tells the receiving agent to treat the message as a request from another conversation. It does not carry your request or approval. The agent is told to reply only if the message needs an answer. You get no notification when the agent finishes its reply because you did not start that turn.
+Except in the **Interface features** token mode, the work plan plugin tells the receiving agent to treat the message as a request from another conversation. It does not carry your request or approval, and it does not count as a message you wrote. The agent is told to reply only if the message needs an answer. You get no notification when the agent finishes its reply because you did not start that turn.
 
 ## Who can be messaged
 
-A conversation can message other conversations that are running or shown in a VS Code window on this machine. The sending agent can list up to 100 of them. The list puts conversations shown in a window first and uses recent activity to order conversations within each group.
+A conversation can list the other conversations that are running or shown in a VS Code window on this machine, up to 100 of them. The list puts conversations shown in a window first and uses recent activity to order conversations within each group.
 
 For delivery, the receiving conversation must be shown in a VS Code window. The message goes through a window that runs both Agent Plus and the sending agent's extension. Which agents can send and receive messages depends on their extensions.
 

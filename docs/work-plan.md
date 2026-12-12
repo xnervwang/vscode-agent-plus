@@ -1,12 +1,12 @@
 # Work plan
 
-Once your conversation's agent has work to record, it writes a plan with one row for each task it takes on and a state for each row. Click the **Agent Plus** icon in the activity bar to see the plan for the conversation in front in the **Work plan** view.
+Once your conversation's agent has work to record, it writes a plan with one row for each task it takes on and a state for each row. The plan is kept in a file, so it lasts from turn to turn and when the conversation is compacted. Click the **Agent Plus** icon in the activity bar to see the plan for the conversation in front in the **Work plan** view.
 
 ![The Work plan view with rows in several states and questions waiting for an answer](../images/shots/work-plan.png)
 
 ## Open the Work plan view
 
-The **Work plan** view shows the plan for the conversation in front and follows you when you switch conversation tabs. It's the only view under the **Agent Plus** icon.
+The **Work plan** view shows the plan for the conversation in front. It's the only view under the **Agent Plus** icon.
 
 The view follows a conversation you open in an editor tab or bring to the front in an agent's side bar. This works across agents. If you switch to a tab that isn't a conversation, such as a file, the view keeps showing the same plan. You can also [use the plan bar](plan-bar.md#read-the-bar) to bring a conversation's plan into the view.
 
@@ -35,7 +35,7 @@ The first two top-level rows have numbers `1` and `2`. The first row under row 2
 
 At each level, open rows come first, newest first, followed by closed rows, also newest first. A branch with open work under it is expanded. Other branches are folded, but a branch you expand stays expanded.
 
-After a waiting row's title, you see [what it waits for](#rows-that-wait-for-something). A doing or waiting row also shows how long it's been in that state, for example `for 10m`. Each row shows when it opened. A closed row also shows when it closed, as in `12/11 09:30 → 11:05`. Times are in your time zone, with the year shown only for dates outside this year.
+After a waiting row's title, you see [what it waits for](#rows-that-wait-for-something). A doing or waiting row also shows how long it's been in that state, for example `for 10m`. Each row shows when it opened. A closed row also shows when it closed, as in `12/11 09:30 → 11:05`. Times are in your time zone (in a remote window, see [Limits](#limits)), with the year shown only for dates outside this year.
 
 ## Look at a row
 
@@ -96,13 +96,9 @@ The view marks what it can't show, and your agent's extension can add a row you 
 | An orange warning row above the plan, such as `The work plan plugin is not installed` | The agent's extension reports a problem with the plugin it installs into the agent to keep plans | Click the row: it runs that extension's fix |
 | `This plan is in a newer format` | A newer version of Agent Plus wrote the plan, and the rows are drawn as far as this version reads them | Update Agent Plus |
 | `This work plan could not be read` | The file is not valid | Click the row to open the file |
-| A grey question mark and `this version of Agent Plus does not know this state` on a row | A state from a newer version; the row is left out of every count | Update Agent Plus |
+| A grey question mark and `this version of Agent Plus does not know this state` on a row | A state from a newer version; the row counts in no state | Update Agent Plus |
 | The plan as it was a moment ago | The file was being written | Nothing: it is read again 2 seconds later |
 | `No work plan for the conversation in front.` although the conversation has a plan file | The file is over 8 MB | See [Limits](#limits) |
-
-## The plan bar
-
-In Claude Code Plus, Codex Plus and OpenCode Agent Plus, you can see a summary of the plan in [the plan bar](plan-bar.md) above the message box.
 
 ## Steer the plan
 
@@ -115,7 +111,8 @@ Your agent keeps the plan by following instructions from the extension. You stee
 | You ask for something to be done now | Adds it, or moves it, to doing |
 | It starts work on a row | Moves the row to doing first |
 | It is held up | Moves the row to waiting, saying on whom, with a question when it waits on you |
-| It finishes or gives up a task | Marks the row done, or dropped with the reason |
+| It finishes a task | Marks the row done |
+| You decide against a task | Moves it to dropped, with the reason |
 
 Work the agent proposes starts in discussing and stays there until you agree. Only your agreement moves a row to to do. You also decide when to park or drop a row. If you say to leave something for later, the agent parks it. It records the reason in the note for a parked row or in the description for a dropped row. Once you agree to a task, the agent moves its row to doing, waiting or done on its own to report what happens.
 
@@ -126,9 +123,9 @@ You can refer to several rows by number in one message, in any order. The agent 
 3: go ahead
 ```
 
-Each conversation has one plan once there's work to record. Each row is a piece of work. The agent never deletes a row, even after it closes.
+The agent never deletes a row, even after it closes.
 
-The agent also keeps a short summary and status for the conversation. You can read both in [the conversation's brief](conversations-panel.md#see-where-a-conversation-stands).
+In **All features**, the agent also keeps a short summary and status for the conversation. You can read both in [the conversation's brief](conversations-panel.md#see-where-a-conversation-stands).
 
 The instructions and the plan both [add to the agent's context](token-costs.md).
 

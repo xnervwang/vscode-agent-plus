@@ -1,6 +1,6 @@
 # Getting started
 
-Agent Plus gives you a work plan, conversation lists and notifications in Claude Code Plus, Codex Plus and OpenCode Agent Plus. When you install one of these extensions, Agent Plus comes with it.
+Agent Plus gives you a work plan, conversation lists and notifications in Claude Code Plus, Codex Plus and OpenCode Agent Plus.
 
 ## What you need
 
@@ -12,9 +12,7 @@ Agent Plus gives you a work plan, conversation lists and notifications in Claude
 
 Install Claude Code Plus, Codex Plus or OpenCode Agent Plus from the Visual Studio Marketplace or Open VSX. VS Code installs Agent Plus with it.
 
-Agent Plus also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus). If you install Agent Plus on its own, it shows no view. It shows this notice once, with a button to install each extension it names: `Agent Plus is used by Claude Code Plus and Codex Plus, which install it themselves. On its own it does nothing.`
-
-VS Code updates Agent Plus like any other extension. Updating an extension that uses Agent Plus does not update Agent Plus.
+Agent Plus also has its own pages on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-plus) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-plus). If you install Agent Plus on its own, it shows no view. It shows this notice once, with a button to install each extension it names: `Agent Plus is used by Claude Code Plus, Codex Plus and OpenCode Agent Plus, which install it themselves. On its own it does nothing.`
 
 If you install from `.vsix` files, install Agent Plus first, then install the extension that uses it. To build a `.vsix` file, follow [the build instructions](../CONTRIBUTING.md).
 
@@ -50,6 +48,8 @@ For each registered agent, you can see which extension registers it and where it
 If no extension in the window uses Agent Plus, the output says `The views are not built: nothing here uses this extension.`
 
 ## Updates
+
+VS Code updates Agent Plus like any other extension. Updating an extension that uses Agent Plus does not update Agent Plus.
 
 Your window keeps running the version of Agent Plus it starts with until you reload it. In a trusted workspace, each window running an earlier version shows this notice once per later version: `Agent Plus <new> is installed. Reload the window once to start it; until then this window runs <old>.` Select **Reload Window** to start the new version.
 

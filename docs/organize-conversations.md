@@ -1,6 +1,6 @@
 # Organize conversations
 
-In the **Conversations** sidebar, you can use a row's buttons and right-click menu to pin, rename, colour and group conversations from any agent. Your changes apply across the project's windows.
+In the **Conversations** sidebar, you can use a row's buttons and right-click menu to pin, colour and group conversations from any agent, and to rename them where the agent's extension supports it. Your changes apply across the project's windows.
 
 ![A row's menu in the Conversations sidebar with the Title Color submenu open](../images/shots/conversations-menu.png)
 
@@ -59,7 +59,7 @@ Groups are sections you create to hold conversations from any agent. To create a
 
 The group appears last as `New group`, with its name ready to edit. Press Enter or click away to keep what you type. Press Escape to keep `New group`. You can have up to 100 groups, and a name can have up to 100 characters.
 
-Choose `Add to Group` from a row's menu, or drag rows onto a group's header or one of its rows. To take conversations out, choose `Remove from Group` or drag the rows onto **Ungrouped**. You can't add archived conversations. Conversations in a group are exempt from [automatic archiving](archive-and-delete.md).
+Choose `Add to Group` from a row's menu and pick the group, or drag rows onto a group's header or one of its rows. To take conversations out, choose `Remove from Group` or drag the rows onto **Ungrouped**. You can't add archived conversations. Conversations in a group are exempt from [automatic archiving](archive-and-delete.md).
 
 To start a conversation in a group, right-click its header, choose `New Conversation in This Group` and pick an agent. The conversation joins the group when its agent reports it.
 
@@ -67,7 +67,7 @@ The header menu also lets you rename the group with `Rename Group` or reorder it
 
 ## The row menu
 
-Right-click a row to see which actions are available for that conversation.
+Right-click a row to see which actions are available for that conversation. In Restricted Mode, the menu keeps only `Open in Tab`, `Open in Sidebar`, `Mark as Unread` and `Mark as Read`.
 
 | Item | When it is there |
 | --- | --- |

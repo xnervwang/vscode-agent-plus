@@ -20,8 +20,6 @@ Then uninstall Agent Plus in the **Extensions** view.
 
 ## What stays on disk
 
-Some files and settings stay on disk after you uninstall Agent Plus.
-
 | Where | What is in it |
 | --- | --- |
 | `~/.agent-work-plan/session-list/` | The Conversations sidebar's records for each project: groups, archive marks, pins, title colours, read marks and temporary marks |
@@ -29,17 +27,16 @@ Some files and settings stay on disk after you uninstall Agent Plus.
 | `~/.agent-work-plan/asked/` | Small marker files, one for each VS Code build asked about the request limit |
 | VS Code's `service-worker.js` | The raised request limit, until the next VS Code update or until you put it back |
 | Your settings | The `agentPlus.*` entries in your settings.json |
-| Agent Plus's storage folder in VS Code | Icons for the conversation lists; VS Code removes it with the extension |
 
-`~/.agent-work-plan/` is on each machine where Agent Plus ran, remote machines included.
+VS Code removes Agent Plus's own storage folder, which holds the icons for the conversation lists, with the extension.
 
-Work plans and the agents' plugin files belong to Claude Code Plus, Codex Plus and OpenCode Agent Plus. Each extension installs the plugin into its agent. See their handbooks for removal instructions.
+Work plans and the agents' plugin files belong to Claude Code Plus, Codex Plus and OpenCode Agent Plus. Each extension sets up the plugin for its own agent. See their handbooks for removal instructions.
 
 Any temporary conversation that has not yet been deleted stays in its agent's storage. Archived conversations waiting for deletion also stay there. Nothing deletes them once Agent Plus is gone.
 
 ## Remove what is left
 
-Delete `~/.agent-work-plan/` on each machine, including remotes, only after you uninstall Agent Plus, Claude Code Plus, Codex Plus and OpenCode Agent Plus from that machine. All four extensions use the directory. On Linux and macOS, run `rm -rf ~/.agent-work-plan`.
+Delete `~/.agent-work-plan/` on each machine, including remotes, only after you uninstall Agent Plus, Claude Code Plus, Codex Plus and OpenCode Agent Plus from that machine. All four extensions use the directory. On Linux and macOS, run `rm -rf ~/.agent-work-plan`; on Windows, run `Remove-Item -Recurse -Force ~\.agent-work-plan` in PowerShell.
 
 You can also remove the `agentPlus.*` entries from your settings.
 
