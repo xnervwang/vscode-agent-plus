@@ -183,6 +183,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listed.control.state.onQuickPick = (qp) => qp.hide();
     await wait(20);
     eq([listed.control.state.quickPicks.length, listed.control.state.configWrites], [1, []], 'closing the list it opens changes nothing either');
+    eq(listed.control.state.quickPicks[0].placeholder, 'What Codex Plus may add to the agent\'s context', 'the list says which installed extension adds to the context');
     listed.close();
   }
   {

@@ -188,7 +188,9 @@ function create(host, opts = {}) {
     const items = pickItems(now);
     const qp = vscode.window.createQuickPick();
     qp.title = 'Token mode';
-    qp.placeholder = `What ${nameList(KNOWN.map((k) => k.name))} may add to the agent's context`;
+    /* The installed extensions by name, all known ones when none is seen; three names no longer fit the box. */
+    const names = installed().length ? installed().map((id) => nameOf(id, seen())) : KNOWN.map((k) => k.name);
+    qp.placeholder = names.length < 3 ? `What ${nameList(names)} may add to the agent's context` : 'What each extension may add to the agent\'s context';
     qp.matchOnDetail = true;
     qp.items = items;
     qp.activeItems = items.filter((i) => i.mode === now);
