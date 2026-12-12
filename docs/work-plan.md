@@ -27,7 +27,7 @@ Each row has a number for its place in the plan and an icon and colour for its s
 | parked | Faint grey pause | Set aside, with the reason in its note |
 | done | Green check | Finished |
 | dropped | Grey slashed circle | Given up, with the reason |
-| A row that waits for your answer | Amber question mark | It has a question for you; the question mark takes the place of its state's icon |
+| A waiting row with a question for you | Amber question mark | The question mark takes the place of the clock. A discussing row with a question for you keeps its speech bubbles; the Conversations panel and the plan bar still count it as a question for you |
 
 Done and dropped rows are closed; the others are open.
 
