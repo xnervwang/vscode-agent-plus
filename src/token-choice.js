@@ -22,7 +22,8 @@ const START_KEY = 'agentPlus.tokenModeStart';
 const EARLIER_KEYS = ['agentPlus.hadDependents', 'agentPlus.oldSettingsAdopted', 'agentPlus.toldAlone', 'agentPlus.timeZone',
   'agentPlus.webviewLimitAsked', 'agentPlus.updateOffered'];
 const COMMAND = 'agentPlus.chooseTokenMode';
-const README_TOKENS = 'https://github.com/xnervwang/vscode-agent-plus#what-it-costs-in-tokens';
+/* The handbook chapter on what each mode adds, which the first-install notice's Learn More opens. */
+const TOKEN_COSTS = 'https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md';
 const MORE = 'Learn More';
 /* One button for the list rather than one per mode: a notification shortens five buttons until none can be read. */
 const CHOOSE = 'Choose a Mode...';
@@ -153,7 +154,7 @@ function create(host, opts = {}) {
     const mode = pick === CHOOSE ? await pickMode() : '';
     if (mode) await cfg().update(tokenMode.NAME, mode, vscode.ConfigurationTarget.Global);
     if (mode === tokenMode.CUSTOM) await openSwitches();
-    else if (pick === MORE) await vscode.env.openExternal(vscode.Uri.parse(README_TOKENS));
+    else if (pick === MORE) await vscode.env.openExternal(vscode.Uri.parse(TOKEN_COSTS));
     say(`token mode: the first-install notice was ${mode ? `answered with ${tokenMode.labelOf(mode)}`
       : pick === MORE ? 'answered with Learn More' : pick === CHOOSE ? 'answered with the list, which was closed' : 'closed'}`);
     return mode || pick || '';
@@ -229,4 +230,4 @@ function create(host, opts = {}) {
   };
 }
 
-module.exports = { create, pickItems, settingsQuery, features, tipLines, START_KEY, EARLIER_KEYS, COMMAND, README_TOKENS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };
+module.exports = { create, pickItems, settingsQuery, features, tipLines, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };

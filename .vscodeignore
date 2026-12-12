@@ -2,6 +2,10 @@ build/**
 .githooks/**
 test/**
 docs/**
+CONTRIBUTING.md
+# The screenshots of the README and the handbook. Packaging rewrites the README's image links to GitHub, so a copy in the
+# package would never be shown.
+images/shots/**
 *.vsix
 .gitignore
 .github/**

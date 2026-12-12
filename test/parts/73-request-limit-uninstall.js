@@ -19,9 +19,9 @@ module.exports = async ({ eq, root, tmp, wait }) => {
   const entry = (pkg.contributes.menus.commandPalette || []).find((m) => m.command === 'agentPlus.restoreWebviewRequestLimit');
   eq(!entry || !/agentPlus\.alone/.test(entry.when || ''), true, 'the put-back command is in the command palette when nothing uses this extension');
 
-  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  eq(readme.split('\n').some((l) => /uninstall/i.test(l) && l.includes("Agent Plus: Put Back VS Code's Request Limit")), true,
-    'README says to put the limit back before uninstalling');
+  const doc = fs.readFileSync(path.join(root, 'docs', 'uninstall.md'), 'utf8');
+  eq(doc.split('\n').some((l) => /uninstall/i.test(l) && l.includes("Agent Plus: Put Back VS Code's Request Limit")), true,
+    'the handbook\'s Uninstall chapter says to put the limit back before uninstalling');
 
   const wl = require(path.join(root, 'src', 'webview-limit.js'));
   const APP = '/opt/code/resources/app';

@@ -350,7 +350,7 @@
             "Each feature follows its own setting; all are on until you turn one off."
           ],
           "default": "all",
-          "markdownDescription": "Choose which Claude Code Plus and Codex Plus features may add text to the agent's context, which costs tokens. Outside Custom, each feature's own setting has no effect. [What it costs in tokens](https://github.com/xnervwang/vscode-agent-plus#what-it-costs-in-tokens)"
+          "markdownDescription": "Choose which Claude Code Plus, Codex Plus and OpenCode Agent Plus features may add text to the agent's context, which costs tokens. Outside Custom, each feature's own setting has no effect. [Token costs](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md)"
         },
         "agentPlus.workPlanView": {
           "type": "boolean",
@@ -365,7 +365,7 @@
         "agentPlus.notifications.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show a notification in the focused VS Code window when a conversation in any window on this machine waits for you or stops with a reply you have not read, and count those conversations in the status bar. The focused window skips notifications for conversations it shows in any tab or in its side bar; if a conversation needs your attention while no VS Code window has the focus, the notification appears once a window has the focus again. The two settings below turn off only notifications, not the count."
+          "markdownDescription": "Show a notification in the focused VS Code window when a conversation in any window on this machine waits for you or stops with a reply you have not read. The focused window skips notifications for conversations it shows in any tab or in its side bar; if a conversation needs your attention while no VS Code window has the focus, the notification appears once a window has the focus again. This setting and the two below turn off only notifications, not the count."
         },
         "agentPlus.notifications.finished": {
           "type": "boolean",

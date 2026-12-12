@@ -29,7 +29,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const tm = require(path.join(root, 'src', 'token-mode.js'));
   const choice = require(path.join(root, 'src', 'token-choice.js'));
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  const costs = fs.readFileSync(path.join(root, 'docs', 'token-costs.md'), 'utf8');
+  const settingsDoc = fs.readFileSync(path.join(root, 'docs', 'settings.md'), 'utf8');
 
   /* ── The setting ── */
   {
@@ -39,15 +40,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([s.enumItemLabels, s.enumDescriptions], [tm.MODES.map((m) => m.label), tm.MODES.map((m) => m.detail)],
       'its labels and descriptions are the ones src/token-mode.js gives the status bar\'s list');
     eq(s.enumItemLabels, ['Interface features', 'Essential features', 'All features', 'Custom'], 'and the labels are the four names agreed on');
-    const link = /\]\((https:\/\/github\.com\/xnervwang\/vscode-agent-plus#([\w-]+))\)/.exec(s.markdownDescription || '') || [];
-    eq([link[1], choice.README_TOKENS], [choice.README_TOKENS, 'https://github.com/xnervwang/vscode-agent-plus#what-it-costs-in-tokens'],
-      'its description links to the README\'s token section, as the first-install notice does');
-    eq(/^## What it costs in tokens$/m.test(readme), true, 'and the README has that section');
-    const table = /## What it costs in tokens\n\n([\s\S]*?)\n\n/.exec(readme);
-    eq(!!table && tm.MODES.every((m) => table[1].includes(`| ${m.label} |`)), true, 'which opens with a table of the four modes');
-    const named = [...(table ? table[1] : '').matchAll(/`(\w+Plus\.\w+)`/g)].map((m) => m[1]);
+    const link = /\]\((https:\/\/github\.com\/xnervwang\/vscode-agent-plus\/blob\/main\/docs\/[\w-]+\.md)\)/.exec(s.markdownDescription || '') || [];
+    eq([link[1], choice.TOKEN_COSTS], [choice.TOKEN_COSTS, 'https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md'],
+      'its description links to the handbook\'s token chapter, as the first-install notice does');
+    const section = /^## What each feature adds$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(costs);
+    const table = section ? section[1].split('\n').filter((l) => l.startsWith('|')).join('\n') : '';
+    eq(!!table && tm.MODES.every((m) => table.includes(`| ${m.label} |`)), true,
+      'the token chapter has a table of what each feature adds, with a column for each of the four modes');
+    const named = [...table.matchAll(/`(\w+Plus\.\w+)`/g)].map((m) => m[1]);
     eq(named.sort(), tm.SWITCHES.map((sw) => sw.key).sort(), 'whose Custom column names each extension\'s setting for each feature, once');
-    eq(/\| `agentPlus\.tokenMode` \| `all` \|/.test(readme), true, 'and the settings table has a row for it');
+    eq(/\| `agentPlus\.tokenMode` \| `all` \|/.test(settingsDoc), true, 'and the settings chapter has a row for it');
     const cmd = pkg.contributes.commands.find((c) => c.command === choice.COMMAND);
     eq([!!cmd, (pkg.contributes.menus.commandPalette.find((c) => c.command === choice.COMMAND) || {}).when],
       [true, '!agentPlus.alone'], 'the command behind the status bar entry is declared and in the palette while something uses this extension');
@@ -150,7 +152,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([choice.askText(['Claude Code Plus', 'Codex Plus', 'OpenCode Agent Plus']).includes('Choose which Claude Code Plus, Codex Plus and OpenCode Agent Plus features run.'),
       choice.askText([]).includes('Choose which Agent Plus features run.')], [true, true], 'and lists several, or says Agent Plus when the list is empty');
     eq(asked.map((s) => s.buttons), [[choice.CHOOSE, 'Learn More']],
-      'a first install asks for a mode once, with one button for the list of modes, since five would be cut short, and one for the README');
+      'a first install asks for a mode once, with one button for the list of modes, since five would be cut short, and one for the handbook');
     eq([a.control.state.configWrites, a.memento.get(choice.START_KEY)], [[['agentPlus.tokenMode', 'essential']], 'asked'],
       'the mode picked is written to the user settings, and the notice is not owed any more');
     a.close();
@@ -162,7 +164,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const a = host({ answers: [[choice.ASK_HEAD, 'Learn More']] });
     await wait(20);
-    eq([a.control.state.external, a.control.state.configWrites], [[choice.README_TOKENS], []], 'Learn More opens the README\'s token section and changes nothing');
+    eq([a.control.state.external, a.control.state.configWrites], [[choice.TOKEN_COSTS], []], 'Learn More opens the handbook\'s token chapter and changes nothing');
     a.close();
     const custom = host({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     custom.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'custom'));
