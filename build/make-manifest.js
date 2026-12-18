@@ -1,7 +1,6 @@
 // BSD 3-Clause License
 // Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
-// Source: vscode-agent-plus shared/build/make-manifest.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
 /*
@@ -10,8 +9,7 @@
  *
  *   node make-manifest.js <staging-dir> [<package.json>]
  *
- * It reads the staged extension/package.json, or the one given as the second argument (build/pack-shim.sh in Claude
- * Code Plus passes the shim's).
+ * It reads the staged extension/package.json, or the one given as the second argument.
  */
 const fs = require('fs');
 const path = require('path');

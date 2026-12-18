@@ -18,8 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The window tests run on main, by hand on the three systems before a release is tagged; the publish job checks that
-  # the tagged commit is on main.
+  # The publish job checks that the tagged commit is on main.
 
   publish:
     runs-on: ubuntu-latest

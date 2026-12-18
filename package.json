@@ -1,8 +1,8 @@
 {
   "name": "agent-plus",
   "displayName": "Agent Plus",
-  "description": "Work plan sidebar, Conversations panel and Answer view shared by Claude Code Plus, Codex Plus and OpenCode Agent Plus.",
-  "version": "1.27.0",
+  "description": "Agent Plus is now part of Agent Tower, and you can uninstall Agent Plus once Agent Tower is installed.",
+  "version": "1.28.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -18,8 +18,8 @@
     "Chat"
   ],
   "keywords": [
+    "agent-tower",
     "work-plan",
-    "plan",
     "conversations",
     "claude-code",
     "codex"
@@ -29,8 +29,7 @@
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": "limited",
-      "description": "In Restricted Mode the views are read only: answers are not sent and nothing is written to disk."
+      "supported": true
     }
   },
   "activationEvents": [
@@ -38,294 +37,12 @@
   ],
   "main": "./extension.js",
   "agentPlus": {
-    "protocol": 1,
-    "accepts": [
-      1
-    ],
-    "planFormat": 1,
-    "answerFormat": 1,
     "sourceIds": 2
   },
+  "extensionDependencies": [
+    "xnervwang.agent-tower"
+  ],
   "contributes": {
-    "commands": [
-      {
-        "command": "agentPlus.refreshWorkPlan",
-        "title": "Agent Plus: Refresh",
-        "icon": "$(refresh)"
-      },
-      {
-        "command": "agentPlus.openWorkPlanFile",
-        "title": "Agent Plus: Open the Work Plan File",
-        "icon": "$(go-to-file)"
-      },
-      {
-        "command": "agentPlus.showConversations",
-        "title": "Agent Plus: Show Conversations",
-        "icon": "$(list-tree)"
-      },
-      {
-        "command": "agentPlus.showStatus",
-        "title": "Agent Plus: Show Status"
-      },
-      {
-        "command": "agentPlus.restoreWebviewRequestLimit",
-        "title": "Agent Plus: Put Back VS Code's Request Limit"
-      },
-      {
-        "command": "agentPlus.chooseTokenMode",
-        "title": "Agent Plus: Choose the Token Mode"
-      },
-      {
-        "command": "agentPlus.showWorkPlanDetail",
-        "title": "Agent Plus: Show a Row of the Work Plan"
-      },
-      {
-        "command": "agentPlus.answerQuestion",
-        "title": "Agent Plus: Answer a Question"
-      },
-      {
-        "command": "agentPlus.openConversation",
-        "title": "Agent Plus: Go to a Conversation"
-      },
-      {
-        "command": "agentPlus.showBrief",
-        "title": "Agent Plus: Show Where a Conversation Stands"
-      },
-      {
-        "command": "agentPlus.goToConversation",
-        "title": "Agent Plus: Go to the Conversation",
-        "icon": "$(arrow-right)"
-      },
-      {
-        "command": "agentPlus.showAttention",
-        "title": "Agent Plus: Show the Conversations That Need You"
-      },
-      {
-        "command": "agentPlus.openAttention",
-        "title": "Agent Plus: Open a Conversation That Needs You"
-      },
-      {
-        "command": "agentPlus.showWorkPlanOf",
-        "title": "Agent Plus: Show a Conversation's Work Plan"
-      },
-      {
-        "command": "agentPlus.answerQuestionOf",
-        "title": "Agent Plus: Answer a Question in a Conversation's Plan"
-      },
-      {
-        "command": "agentPlus.writeAboutRow",
-        "title": "%agentPlus.writeAboutRow.title%",
-        "icon": "$(edit)"
-      },
-      {
-        "command": "agentPlus.searchSessions",
-        "title": "Agent Plus: Search Conversations",
-        "icon": "$(search)"
-      },
-      {
-        "command": "agentPlus.filterSessions",
-        "title": "Agent Plus: Choose the Agents Shown",
-        "icon": "$(filter)"
-      },
-      {
-        "command": "agentPlus.newSessionGroup",
-        "title": "Agent Plus: New Group",
-        "icon": "$(new-folder)"
-      },
-      {
-        "command": "agentPlus.reopenClosedConversation",
-        "title": "Agent Plus: Reopen Closed Conversation"
-      },
-      {
-        "command": "agentPlus.findConversation",
-        "title": "Agent Plus: Find Conversation by Title or ID...",
-        "icon": "$(search-fuzzy)"
-      },
-      {
-        "command": "agentPlus.newTemporaryConversation",
-        "title": "Agent Plus: New Temporary Conversation"
-      }
-    ],
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "agentPlusSessions",
-          "title": "Agent Plus - Conversations",
-          "icon": "images/sessions.svg"
-        },
-        {
-          "id": "agentPlus",
-          "title": "Agent Plus",
-          "icon": "images/sidebar.svg"
-        }
-      ],
-      "panel": [
-        {
-          "id": "agentPlusPanel",
-          "title": "Conversations",
-          "icon": "images/sidebar.svg"
-        }
-      ]
-    },
-    "views": {
-      "agentPlus": [
-        {
-          "id": "agentPlus.workPlan",
-          "name": "Work plan",
-          "when": "!agentPlus.alone && config.agentPlus.workPlanView"
-        }
-      ],
-      "agentPlusPanel": [
-        {
-          "id": "agentPlus.conversations",
-          "name": "Conversations",
-          "when": "!agentPlus.alone && config.agentPlus.conversationsView"
-        },
-        {
-          "type": "webview",
-          "id": "agentPlus.answer",
-          "name": "Answer",
-          "when": "!agentPlus.alone && config.agentPlus.conversationsView"
-        }
-      ],
-      "agentPlusSessions": [
-        {
-          "type": "webview",
-          "id": "agentPlus.sessions",
-          "name": "Agent Plus - Conversations",
-          "when": "!agentPlus.alone"
-        }
-      ]
-    },
-    "viewsWelcome": [
-      {
-        "view": "agentPlus.workPlan",
-        "contents": "No work plan for the conversation in front."
-      },
-      {
-        "view": "agentPlus.conversations",
-        "contents": "No conversation of this workspace is running or has open rows."
-      }
-    ],
-    "menus": {
-      "view/title": [
-        {
-          "command": "agentPlus.showConversations",
-          "when": "view == agentPlus.workPlan",
-          "group": "navigation@0"
-        },
-        {
-          "command": "agentPlus.openWorkPlanFile",
-          "when": "view == agentPlus.workPlan",
-          "group": "navigation@1"
-        },
-        {
-          "command": "agentPlus.refreshWorkPlan",
-          "when": "view == agentPlus.workPlan",
-          "group": "navigation@2"
-        },
-        {
-          "command": "agentPlus.searchSessions",
-          "when": "view == agentPlus.sessions",
-          "group": "navigation@0"
-        },
-        {
-          "command": "agentPlus.filterSessions",
-          "when": "view == agentPlus.sessions",
-          "group": "navigation@1"
-        },
-        {
-          "command": "agentPlus.newSessionGroup",
-          "when": "view == agentPlus.sessions",
-          "group": "1_groups@0"
-        },
-        {
-          "command": "agentPlus.reopenClosedConversation",
-          "when": "view == agentPlus.sessions",
-          "group": "2_closed@0"
-        },
-        {
-          "command": "agentPlus.findConversation",
-          "when": "view == agentPlus.sessions",
-          "group": "2_closed@1"
-        }
-      ],
-      "view/item/context": [
-        {
-          "command": "agentPlus.writeAboutRow",
-          "when": "view == agentPlus.workPlan && viewItem == agentPlusNode && agentPlus.workPlanCanPrefill",
-          "group": "inline"
-        },
-        {
-          "command": "agentPlus.openWorkPlanFile",
-          "when": "view == agentPlus.workPlan && viewItem == agentPlusNode",
-          "group": "navigation"
-        },
-        {
-          "command": "agentPlus.goToConversation",
-          "when": "view == agentPlus.conversations && viewItem == agentPlusConversation",
-          "group": "inline"
-        }
-      ],
-      "commandPalette": [
-        {
-          "command": "agentPlus.refreshWorkPlan",
-          "when": "!agentPlus.alone"
-        },
-        {
-          "command": "agentPlus.openWorkPlanFile",
-          "when": "!agentPlus.alone"
-        },
-        {
-          "command": "agentPlus.showConversations",
-          "when": "!agentPlus.alone"
-        },
-        {
-          "command": "agentPlus.chooseTokenMode",
-          "when": "!agentPlus.alone"
-        },
-        {
-          "command": "agentPlus.showWorkPlanDetail",
-          "when": "false"
-        },
-        {
-          "command": "agentPlus.answerQuestion",
-          "when": "false"
-        },
-        {
-          "command": "agentPlus.openConversation",
-          "when": "false"
-        },
-        {
-          "command": "agentPlus.showBrief",
-          "when": "false"
-        },
-        {
-          "command": "agentPlus.goToConversation",
-          "when": "false"
-        },
-        {
-          "command": "agentPlus.showAttention",
-          "when": "!agentPlus.alone"
-        },
-        {
-          "command": "agentPlus.openAttention",
-          "when": "false"
-        },
-        {
-          "command": "agentPlus.showWorkPlanOf",
-          "when": "false"
-        },
-        {
-          "command": "agentPlus.answerQuestionOf",
-          "when": "false"
-        },
-        {
-          "command": "agentPlus.writeAboutRow",
-          "when": "false"
-        }
-      ]
-    },
     "configuration": {
       "title": "Agent Plus",
       "properties": {
@@ -351,7 +68,7 @@
             "Each feature follows its own setting; all are on until you turn one off."
           ],
           "default": "all",
-          "markdownDescription": "Choose which Claude Code Plus, Codex Plus and OpenCode Agent Plus features may add text to the agent's context, which costs tokens. Outside Custom, each feature's own setting has no effect. [Token costs](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md)"
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.tokenMode#` instead."
         },
         "agentPlus.skillSearch": {
           "type": "string",
@@ -367,32 +84,32 @@
             "Off in every conversation."
           ],
           "default": "auto",
-          "markdownDescription": "In which conversations the model may search its skills by keyword. The **Interface features** token mode turns search off. [Skill search](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/skill-search.md)"
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.skillSearch#` instead."
         },
         "agentPlus.workPlanView": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the **Work plan** view: the plan of the conversation in front."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.workPlanView#` instead."
         },
         "agentPlus.conversationsView": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the **Conversations** and **Answer** views in the panel, and the Conversations entry in the status bar. When off, the entry still appears while a conversation waits for your approval or answer."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.conversationsView#` instead."
         },
         "agentPlus.notifications.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show a notification in the focused VS Code window when a conversation in any window on this machine waits for you or stops with a reply you have not read. The focused window skips notifications for conversations it shows in any tab or in its side bar; if a conversation needs your attention while no VS Code window has the focus, the notification appears once a window has the focus again. This setting and the two below turn off only notifications, not the count."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.notifications.enabled#` instead."
         },
         "agentPlus.notifications.finished": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Notify about conversations that stopped with a reply you have not read (an envelope). Needs `#agentPlus.notifications.enabled#`."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.notifications.finished#` instead."
         },
         "agentPlus.notifications.waiting": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Notify about conversations waiting for your permission or answer (a red dot). Needs `#agentPlus.notifications.enabled#`."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.notifications.waiting#` instead."
         },
         "agentPlus.webviewRequestLimit": {
           "type": "string",
@@ -408,62 +125,54 @@
             "Do not change it"
           ],
           "default": "ask",
-          "markdownDescription": "VS Code's limit on requests in flight for all webview tabs together (32). Raising it to 1000000 edits VS Code's `service-worker.js`. Takes effect after VS Code is restarted; VS Code updates reset it. `Agent Plus: Put Back VS Code's Request Limit` returns it to 32."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.webviewRequestLimit#` instead."
         },
         "agentPlus.sessions.archiveAfterDays": {
           "type": "number",
           "default": 14,
           "minimum": 0,
           "maximum": 3650,
-          "markdownDescription": "Archive a conversation in the **Conversations** list once it has been inactive for this many days. 0 turns this off. Conversations that are open, running, waiting for your approval or answer, unread, pinned or in a group are never archived."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.sessions.archiveAfterDays#` instead."
         },
         "agentPlus.sessions.deleteArchived": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Delete archived conversations from disk after the number of days in `#agentPlus.sessions.deleteAfterDays#`. Pinned, open and running conversations are never deleted."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.sessions.deleteArchived#` instead."
         },
         "agentPlus.sessions.deleteAfterDays": {
           "type": "number",
           "default": 90,
           "minimum": 1,
           "maximum": 3650,
-          "markdownDescription": "Days until an archived conversation is deleted while `#agentPlus.sessions.deleteArchived#` is on, counted from when it was archived or from its last message, whichever is later."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.sessions.deleteAfterDays#` instead."
         },
         "agentPlus.sessions.recentlyClosed": {
           "type": "number",
           "default": 10,
           "minimum": 0,
           "maximum": 50,
-          "markdownDescription": "The number of conversations closed in this window that the **Recently closed** section of the **Conversations** list shows. 0 hides the section."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.sessions.recentlyClosed#` instead."
         },
         "agentPlus.sessions.hideBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Hide background runs, sub-agents and empty conversations in the **Conversations** list."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.sessions.hideBackground#` instead."
         },
         "agentPlus.temporaryConversations.deleteAfterMinutes": {
           "type": "number",
           "default": 10,
           "minimum": 1,
           "maximum": 1440,
-          "markdownDescription": "How long, in minutes, a closed temporary conversation is kept before it is deleted from disk, unless you choose **Keep**. Temporary conversations stay out of the **Conversations** list."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.temporaryConversations.deleteAfterMinutes#` instead."
         },
         "agentPlus.messages.maxInARow": {
           "type": "integer",
           "default": 5,
           "minimum": 1,
           "maximum": 100,
-          "markdownDescription": "How many messages two conversations can send each other in a row before the next one is refused; messages through Agent Plus and through Claude Code's `SendMessage` both count. The count starts again once you write in either conversation."
+          "markdownDescription": "Agent Plus is now part of Agent Tower. Use `#agentTower.messages.maxInARow#` instead."
         }
       }
-    },
-    "keybindings": [
-      {
-        "command": "agentPlus.reopenClosedConversation",
-        "key": "ctrl+shift+t",
-        "mac": "cmd+shift+t",
-        "when": "agentPlus.lastClosedWasConversation"
-      }
-    ]
+    }
   }
 }

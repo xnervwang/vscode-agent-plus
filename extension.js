@@ -4,57 +4,45 @@
 
 'use strict';
 /*
- * Claude Code Plus and Codex Plus list this extension in extensionDependencies, and VS Code starts neither until
- * this activate() has returned. So it returns the registration interface at once, waits for no other extension, and
- * never throws: anything that fails, loading the modules included, is logged and an interface still comes back,
- * refusing registrations with the reason.
+ * Agent Plus is now part of Agent Tower (xnervwang.agent-tower). This release only lists Agent Tower in
+ * extensionDependencies, so VS Code installs it alongside. Agent Tower brings over this extension's data and offers to
+ * uninstall it.
+ *
+ * Activation removes nothing:
+ *   - The work plan plugin, its hooks and their registration in Claude Code and Codex were never in this package
+ *     (shared/ was left out of it). Each extension that depends on Agent Plus ships and registers its own copy.
+ *   - Agent Tower raises VS Code's webview request limit in service-worker.js too, with identical lock, backup and
+ *     temporary file names, and keeps it raised. Putting 32 back would undo Agent Tower's change.
+ *   - ~/.agent-work-plan, ~/.agent-plus, the agentPlus.* settings, globalState, workspaceState and globalStorage are
+ *     data.
+ *
+ * Earlier releases of Claude Code Plus, Codex Plus and OpenCode Agent Plus register with Agent Plus when they start.
+ * The agentPlus interface returned here refuses them, and those releases log it without showing anything. With no
+ * interface at all, Codex Plus would warn the user to install or update Agent Plus.
  */
-const vscode = require('vscode');
 
-/*
- * Kept here rather than in src/ so that it exists even when a module under src/ fails to load. It carries every member
- * of the interface, `version` included: a dependent reads that to work out what to tell the user, and undefined there
- * would read as a version older than any release.
- */
-function refusing(error) {
-  const reason = 'Agent Plus could not start: ' + String((error && error.message) || error || 'unknown error');
-  let version = '';
-  try { version = String(require('./package.json').version || ''); } catch (_) { version = ''; }
+const REASON = 'Agent Plus is now part of Agent Tower and takes no registrations';
+
+function retired(version) {
   return Object.freeze({
     family: 'agent-plus', version, protocol: 1, accepts: [1], features: [],
-    registerSource: () => Object.freeze({ accepted: false, code: 'failed', reason, registration: null }),
+    registerSource: () => Object.freeze({ accepted: false, code: 'retired', reason: REASON, registration: null }),
   });
 }
 
 function activate(context) {
-  let log = null;
+  let version = '';
+  try { version = String(context.extension.packageJSON.version || ''); } catch (_) { version = ''; }
   try {
-    log = vscode.window.createOutputChannel('Agent Plus');
+    const vscode = require('vscode');
+    const log = vscode.window.createOutputChannel('Agent Plus');
     context.subscriptions.push(log);
-  } catch (_) { log = null; }
-  try {
-    const host = require('./src/host');
-    const views = require('./src/views');
-    /* The zone a page reported in an earlier session, for a notification shown before the views start; they hand over
-       the fuller answer once they do. */
-    require('./src/notice-time').setReaderZone(() => (context.globalState && context.globalState.get(views.ZONE_KEY, '')) || '');
-    const limit = require('./src/request-limit');
-    const tokenChoice = require('./src/token-choice');
-    const agentPlus = host.start(context, log, { views: views.create, limit: limit.create, tokenMode: tokenChoice.create });
-    const adopt = () => require('./src/old-settings').adopt(vscode, context).then((written) => {
-      for (const [key, scope, value] of written) if (log) log.appendLine(`took over ${key} = ${value} (${scope}) from the old Claude Code extension's setting`);
-    }, (e) => { if (log) log.appendLine(`taking over old settings: ${(e && e.message) || e}`); });
-    if (vscode.workspace.isTrusted !== false) adopt();
-    else if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') {
-      context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => adopt()));
-    }
-    return { agentPlus };
-  } catch (e) {
-    try { if (log) log.appendLine(`could not start: ${(e && e.stack) || e}`); } catch (_) { /* nothing left to report to */ }
-    return { agentPlus: refusing(e) };
-  }
+    log.appendLine(`Agent Plus ${version} is now part of Agent Tower. Earlier releases left nothing outside this`
+      + ' extension\'s folder for it to remove; its data stays where it is for Agent Tower.');
+  } catch (_) { /* no output channel to report to */ }
+  return { agentPlus: retired(version) };
 }
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, refusing };
+module.exports = { activate, deactivate, retired, REASON };

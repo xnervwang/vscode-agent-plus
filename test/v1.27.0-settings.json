@@ -1,0 +1,94 @@
+{
+  "title": "Agent Plus",
+  "properties": {
+    "agentPlus.tokenMode": {
+      "type": "string",
+      "scope": "application",
+      "enum": [
+        "interface",
+        "essential",
+        "all",
+        "custom"
+      ],
+      "default": "all"
+    },
+    "agentPlus.skillSearch": {
+      "type": "string",
+      "scope": "application",
+      "enum": [
+        "auto",
+        "on",
+        "off"
+      ],
+      "default": "auto"
+    },
+    "agentPlus.workPlanView": {
+      "type": "boolean",
+      "default": true
+    },
+    "agentPlus.conversationsView": {
+      "type": "boolean",
+      "default": true
+    },
+    "agentPlus.notifications.enabled": {
+      "type": "boolean",
+      "default": true
+    },
+    "agentPlus.notifications.finished": {
+      "type": "boolean",
+      "default": true
+    },
+    "agentPlus.notifications.waiting": {
+      "type": "boolean",
+      "default": true
+    },
+    "agentPlus.webviewRequestLimit": {
+      "type": "string",
+      "scope": "application",
+      "enum": [
+        "ask",
+        "raise",
+        "leave"
+      ],
+      "default": "ask"
+    },
+    "agentPlus.sessions.archiveAfterDays": {
+      "type": "number",
+      "default": 14,
+      "minimum": 0,
+      "maximum": 3650
+    },
+    "agentPlus.sessions.deleteArchived": {
+      "type": "boolean",
+      "default": true
+    },
+    "agentPlus.sessions.deleteAfterDays": {
+      "type": "number",
+      "default": 90,
+      "minimum": 1,
+      "maximum": 3650
+    },
+    "agentPlus.sessions.recentlyClosed": {
+      "type": "number",
+      "default": 10,
+      "minimum": 0,
+      "maximum": 50
+    },
+    "agentPlus.sessions.hideBackground": {
+      "type": "boolean",
+      "default": true
+    },
+    "agentPlus.temporaryConversations.deleteAfterMinutes": {
+      "type": "number",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 1440
+    },
+    "agentPlus.messages.maxInARow": {
+      "type": "integer",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 100
+    }
+  }
+}
