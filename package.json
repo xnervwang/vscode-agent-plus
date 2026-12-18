@@ -1,7 +1,7 @@
 {
   "name": "agent-plus",
   "displayName": "Agent Plus",
-  "description": "Agent Plus is now part of Agent Tower, and you can uninstall Agent Plus once Agent Tower is installed.",
+  "description": "Agent Plus is now part of Agent Tower, which VS Code installs when you update Agent Plus.",
   "version": "1.28.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",

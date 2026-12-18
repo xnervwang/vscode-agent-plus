@@ -1,7 +1,5 @@
 # Agent Plus
 
-Agent Plus is now part of Agent Tower (`xnervwang.agent-tower`), available on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower). Agent Tower replaces Claude Code Plus, Codex Plus and OpenCode Agent Plus.
+Agent Plus (`xnervwang.agent-plus`) drew the Work plan view, the Conversations list and the Answer view for Claude Code Plus, Codex Plus and OpenCode Agent Plus. It is now part of Agent Tower (`xnervwang.agent-tower`), available on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) and [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower). This release has no features of its own. Updating to this release installs Agent Tower as a dependency.
 
-This release has no views or commands. VS Code installs Agent Tower when it installs or updates Agent Plus.
-
-Your work plans carry over to Agent Tower, and your Conversations list keeps its groups, pins, colors and archive state. You can then uninstall Agent Plus. Report problems in [Agent Tower's issue tracker](https://github.com/xnervwang/agent-tower/issues).
+On startup, Agent Plus removes nothing, because everything it left outside its own folder is data or a change Agent Tower also makes (raising VS Code's webview request limit). Agent Tower copies Agent Plus's VS Code storage to its own storage and reads the groups, pins, colors and archive state of the Conversations list from the same file Agent Plus used, and Agent Plus leaves the originals untouched. You can accept Agent Tower's prompt to uninstall Agent Plus.
